@@ -1364,7 +1364,7 @@ class StaticQrcode {
             $qrcode = $this->getQrcode($id);
 
             if(!isset($qrcode["id_owner"]))
-                $this->failure("You cannot delete this qrcode");
+                $this->failure("You cannot delete this qrcode", $async);
 
             require_once BASE_PATH . '/lib/Users/Users.php';
             $users = new Users();
@@ -1373,16 +1373,19 @@ class StaticQrcode {
             if(isset($user['id']) && (int)$user["id"] === (int)$qrcode["id_owner"])
                 $this->qrcode_instance->deleteQrcode($id, $async);
             else
-                $this->failure("You cannot delete this qrcode because it's of another user");
+                $this->failure("You cannot delete this qrcode because it's of another user", $async);
         } else {
-            $this->failure("Unauthorized");
+            $this->failure("Unauthorized", $async);
         }
     }
     
     /**
      * Flash message Failure process
      */
-    private function failure($message) {
+    private function failure($message, $async = false) {
+        if ($async) {
+            throw new \RuntimeException($message, 403);
+        }
         $_SESSION['failure'] = $message;
         header('Location: static_qrcodes.php');
     	exit();

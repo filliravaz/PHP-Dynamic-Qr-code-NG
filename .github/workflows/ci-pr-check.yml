@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   lint-and-smoke-test:
-    name: PHP 8.4 Lint, DB Migration & QR Smoke Test
+    name: PHP 8.5 Lint, DB Migration & QR Smoke Test
     runs-on: ubuntu-latest
 
     services:
@@ -39,7 +39,7 @@ jobs:
       - name: Set up PHP 8.4
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: '8.5'
           extensions: bcmath, bz2, calendar, exif, gd, gettext, imagick, intl, mysqli, pdo_mysql, zip
           coverage: none
           tools: composer:v2

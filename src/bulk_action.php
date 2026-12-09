@@ -103,7 +103,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $existingZips = scandir($zipDir);
         if ($existingZips !== false) {
             foreach ($existingZips as $ez) {
-                if ($ez === '.' || $ez === '..' || $ez === '.htaccess') continue;
+                if (!preg_match('/^qrcodes_[a-f0-9]{32}\.zip$/i', $ez)) continue;
                 $targetFile = $zipDir . '/' . $ez;
                 if (is_file($targetFile) && ($now - filemtime($targetFile) > 3600)) {
                     @unlink($targetFile);
@@ -120,7 +120,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $download_file = file_get_contents($fileInfo['path']);
                 $zip->addFromString($fileInfo['name'], $download_file);
             }
-            $zip->close();
+            if (!$zip->close() || !file_exists($relative_dir)) {
+                http_response_code(500);
+                echo json_encode([
+                    'data' => 'Failed to finalize zip archive.',
+                    'status' => 500,
+                    'csrf_token' => getCsrfToken()
+                ]);
+                exit();
+            }
 
             regenerateCsrfToken();
             echo json_encode([
@@ -145,11 +153,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $instance = new StaticQrcode();
         }
 
-        foreach ($params as $param) {
-            $paramId = filter_var($param, FILTER_VALIDATE_INT);
-            if ($paramId) {
-                $instance->deleteQrcode($paramId, true);
+        try {
+            foreach ($params as $param) {
+                $paramId = filter_var($param, FILTER_VALIDATE_INT);
+                if ($paramId) {
+                    $instance->deleteQrcode($paramId, true);
+                }
             }
+        } catch (\RuntimeException $e) {
+            $status = $e->getCode() === 403 ? 403 : 500;
+            http_response_code($status);
+            echo json_encode([
+                'data' => $e->getMessage(),
+                'status' => $status,
+                'csrf_token' => getCsrfToken()
+            ]);
+            exit();
         }
 
         regenerateCsrfToken();

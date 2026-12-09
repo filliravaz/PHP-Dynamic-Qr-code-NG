@@ -732,3 +732,14 @@ function getAppVersionInfo(): array {
 
     return $cached;
 }
+
+/**
+ * Return a per-request cryptographic nonce for Content-Security-Policy script tags.
+ */
+function cspNonce(): string {
+    static $nonce = null;
+    if ($nonce === null) {
+        $nonce = base64_encode(random_bytes(16));
+    }
+    return $nonce;
+}

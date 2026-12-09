@@ -171,6 +171,7 @@ class vCard
 
             return $this;
         }
+        return $this;
     }
 
     /**

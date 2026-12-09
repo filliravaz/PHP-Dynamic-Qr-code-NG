@@ -85,7 +85,7 @@
                 <div class="row">
                     <div class="col-12 col-md-3 mb-2">
                         <label class="text-sm">Color Mode</label>
-                        <select name="gradient_type" class="form-control select-gradient-type" onchange="window.updateQrGradientVisibility && window.updateQrGradientVisibility()">
+                        <select name="gradient_type" class="form-control select-gradient-type">
                             <option value="none" selected>Solid Single Color</option>
                             <option value="linear">Linear Gradient (Dual Color)</option>
                             <option value="radial">Radial Gradient (Center Outward)</option>
@@ -130,7 +130,7 @@
 
                 <div class="border-top pt-2 mt-2">
                     <div class="custom-control custom-checkbox mb-2">
-                        <input type="checkbox" class="custom-control-input toggle-custom-eyes" id="toggle_eyes_dyn" name="custom_eyes_enabled" value="1" onchange="window.updateQrGradientVisibility && window.updateQrGradientVisibility()">
+                        <input type="checkbox" class="custom-control-input toggle-custom-eyes" id="toggle_eyes_dyn" name="custom_eyes_enabled" value="1">
                         <label class="custom-control-label text-sm font-weight-normal toggle-custom-eyes-label" for="toggle_eyes_dyn" style="cursor: pointer;">
                             Customize Eye / Corner Marker Colors independently
                         </label>
