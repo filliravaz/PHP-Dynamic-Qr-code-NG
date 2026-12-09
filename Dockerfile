@@ -1,4 +1,4 @@
-FROM php:8.4-apache
+FROM php:8.5-apache@sha256:256c25149bca6639f538ece3c5dda90684409227dec546b87ca174950569b8f1
 
 # Download script to install PHP extensions and dependencies
 ADD https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/
@@ -29,11 +29,11 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update -q \
       imagick \
       intl \
       mysqli \
-      opcache \
       pdo_mysql \
       zip \
     " \
     && install-php-extensions $PHP_EXTENSIONS \
+    && rm -f /usr/local/etc/php/conf.d/*pdo_sqlite*.ini \
     && a2enmod rewrite headers \
     && sed -ri -e 's!AllowOverride None!AllowOverride All!g' /etc/apache2/apache2.conf \
     && echo "LimitRequestBody 10485760" > /etc/apache2/conf-available/limits.conf \
@@ -44,16 +44,18 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update -q \
         echo "upload_max_filesize = 5M"; \
         echo "post_max_size = 10M"; \
     } > /usr/local/etc/php/conf.d/uploads.ini \
-    && echo "expose_php = Off" > /usr/local/etc/php/conf.d/security.ini \
+    && { \
+        echo "expose_php = Off"; \
+        echo "session.upload_progress.enabled = 0"; \
+    } > /usr/local/etc/php/conf.d/security.ini \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Composer.
 ENV PATH=$PATH:/root/composer/vendor/bin \
   COMPOSER_ALLOW_SUPERUSER=1 \
   COMPOSER_HOME=/root/composer
-RUN cd /opt \
-  # Download installer and check for its integrity.
-  && curl -sSL https://getcomposer.org/installer > composer-setup.php \
+WORKDIR /opt
+RUN curl -sSL https://getcomposer.org/installer > composer-setup.php \
   && curl -sSL https://composer.github.io/installer.sha384sum > composer-setup.sha384sum \
   && sha384sum --check composer-setup.sha384sum \
   # Install Composer 2.
@@ -62,7 +64,7 @@ RUN cd /opt \
   && rm /opt/composer-setup.php /opt/composer-setup.sha384sum
 
 WORKDIR /var/www/html
-COPY composer.json ./
+COPY composer.json composer.lock ./
 RUN composer install --no-dev --optimize-autoloader --no-interaction
 COPY ./src ./
 
@@ -92,4 +94,5 @@ RUN sed -ri -e 's!^Listen 80$!Listen 8080!' /etc/apache2/ports.conf \
 USER www-data
 
 EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD curl -fsS http://localhost:8080/login.php >/dev/null || exit 1
 CMD ["apache2-foreground"]
