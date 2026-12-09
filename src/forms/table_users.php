@@ -69,7 +69,7 @@
 </div>
 <!-- /.Delete Confirmation Modal -->
 
-<script>
+<script nonce="<?php echo cspNonce(); ?>">
     const deleteButtons = document.querySelectorAll('.delete_btn');
 
     deleteButtons.forEach(button => {

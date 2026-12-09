@@ -1149,6 +1149,10 @@
             document.body.removeChild(link);
         });
 
+        $(document).on('change', '.select-gradient-type, .toggle-custom-eyes', function () {
+            window.updateQrGradientVisibility();
+        });
+
         // Initial setup
         window.updateQrGradientVisibility();
         scheduleRender();

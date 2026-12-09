@@ -40,7 +40,7 @@
         <tbody>
             <?php foreach ($rows as $row): ?>
             <tr>
-                <td><input type="checkbox" name="action[]" value="<?=(int)$row['id']?>" onchange="updateBulkActionVisibility()"></td>
+                <td><input type="checkbox" name="action[]" value="<?=(int)$row['id']?>"></td>
                 <td><?php echo (int)$row['id']; ?></td>
                 <td>
                     <?php
@@ -122,7 +122,7 @@
 </div>
 <!-- /.Delete Confirmation Modal -->
 
-<script>
+<script nonce="<?php echo cspNonce(); ?>">
     const deleteButtons = document.querySelectorAll('.delete_btn');
 
     deleteButtons.forEach(button => {
@@ -135,7 +135,7 @@
     });
 </script>
 
-<script>
+<script nonce="<?php echo cspNonce(); ?>">
     function updateBulkActionVisibility() {
         const checkboxes = document.querySelectorAll('input[name="action[]"]');
         const bulkActionDiv = document.getElementById('bulk-action-div');
@@ -149,5 +149,8 @@
         }
     }
 
+    document.querySelectorAll('input[name="action[]"]').forEach(cb => {
+        cb.addEventListener('change', updateBulkActionVisibility);
+    });
     updateBulkActionVisibility();
 </script>

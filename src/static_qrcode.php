@@ -228,7 +228,7 @@ if (isset($_SESSION['type']) && $_SESSION['type'] === 'super') {
 <script src="dist/js/qr-preview.js?v=<?php echo urlencode($appVersionInfo['tag'] ?? '2.3.0'); ?>"></script>
 
 <!-- Page script -->
-<script type="text/javascript">
+<script type="text/javascript" nonce="<?php echo cspNonce(); ?>">
 $(document).ready(function(){
    if ($('#static_form').length && $.fn.validate) {
    $('#static_form').validate({
@@ -242,7 +242,7 @@ $(document).ready(function(){
 });
 </script>
 
-    <script>
+    <script nonce="<?php echo cspNonce(); ?>">
         $(function () {
 
             //Colorpicker

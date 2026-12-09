@@ -245,7 +245,7 @@ foreach ($createdQrcode_static as $row) {
         <!-- ChartJS -->
         <script src="plugins/chart.js/Chart.min.js"></script>
         <!-- Created Qr code Chart script -->
-        <script>
+        <script nonce="<?php echo cspNonce(); ?>">
         $(function () {
   'use strict'
 
@@ -347,7 +347,7 @@ foreach ($createdQrcode_static as $row) {
         </script>
         <!-- /.Created Chart script -->
         <!-- Scan Chart -->
-        <script>
+        <script nonce="<?php echo cspNonce(); ?>">
             /*
  * Author: Abdullah A Almsaeed
  * Date: 4 Jan 2014
