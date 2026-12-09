@@ -10,7 +10,7 @@ if (is_dir($zipDir)) {
     $files = scandir($zipDir);
     if ($files !== false) {
         foreach ($files as $f) {
-            if ($f === '.' || $f === '..' || $f === '.htaccess') {
+            if (!preg_match('/^qrcodes_[a-f0-9]{32}\.zip$/i', $f)) {
                 continue;
             }
             $target = $zipDir . '/' . $f;
@@ -37,7 +37,7 @@ if (isset($_GET['zip'])) {
 
     $realZipDir = realpath($zipDir);
     $realZipPath = realpath($zipPath);
-    if ($realZipDir === false || $realZipPath === false || strpos($realZipPath, $realZipDir) !== 0) {
+    if ($realZipDir === false || $realZipPath === false || !str_starts_with($realZipPath, $realZipDir . DIRECTORY_SEPARATOR)) {
         http_response_code(403);
         exit('Access denied.');
     }
@@ -91,7 +91,7 @@ if (!file_exists($filePath) || !is_file($filePath)) {
 
 $realStorageDir = realpath(SAVED_QRCODE_DIRECTORY);
 $realFilePath   = realpath($filePath);
-if ($realStorageDir === false || $realFilePath === false || strpos($realFilePath, $realStorageDir) !== 0) {
+if ($realStorageDir === false || $realFilePath === false || !str_starts_with($realFilePath, $realStorageDir . DIRECTORY_SEPARATOR)) {
     http_response_code(403);
     exit('Access denied.');
 }
