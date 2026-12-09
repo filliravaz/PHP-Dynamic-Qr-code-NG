@@ -76,7 +76,7 @@ services:
     # On first startup with an empty database, the app automatically seeds the schema and superadmin account.
     # On subsequent versions, schema changes are automatically migrated on application boot.
     # -------------------------------------------------------------------------
-    image: "mariadb:11.4"
+    image: "mariadb:11.4.14@sha256:221c31c85c2243416cd7067326bc803694243bcf1d1edd3e655bee3e3124a476"
     restart: "unless-stopped"
     volumes:
       - php_dynamic_qrcode_db_data:/var/lib/mysql
