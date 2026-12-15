@@ -52,6 +52,45 @@ class Qrcode {
         else
             $this->failure("Qrcode not found");
     }
+
+    /**
+     * Fetches multiple QR code records by their IDs in chunked IN queries.
+     *
+     * @param array $ids List of QR code database identifiers.
+     * @param int|null $ownerId Optional owner ID filter for non-superadmin users.
+     * @return array List of matching QR code record associative arrays.
+     */
+    public function getQrcodesByIds(array $ids, ?int $ownerId = null): array {
+        $validIds = [];
+        foreach ($ids as $id) {
+            $intId = filter_var($id, FILTER_VALIDATE_INT);
+            if ($intId !== false && $intId > 0) {
+                $validIds[] = (int)$intId;
+            }
+        }
+        $validIds = array_values(array_unique($validIds));
+
+        if (empty($validIds)) {
+            return [];
+        }
+
+        $db = getDbInstance();
+        $results = [];
+        foreach (array_chunk($validIds, 500) as $chunk) {
+            $db->where('id', $chunk, 'IN');
+            if ($ownerId !== null) {
+                $db->where('id_owner', $ownerId);
+            }
+            $rows = $db->get($this->table);
+            if (is_array($rows)) {
+                foreach ($rows as $row) {
+                    $results[] = $row;
+                }
+            }
+        }
+
+        return $results;
+    }
     
     /**
      * Set option for qr code like:
@@ -369,8 +408,58 @@ class Qrcode {
      * 
      */
     public function deleteQrcode($id, $async = false) {
-        $intId = filter_var($id, FILTER_VALIDATE_INT);
-        if ($intId === false || $intId <= 0) {
+        $this->deleteQrcodes([$id], (bool)$async);
+    }
+
+    /**
+     * Safely deletes multiple QR code database records in chunks and removes their image files using staged deletion.
+     *
+     * @param array $ids List of QR code IDs to delete.
+     * @param bool $async Whether the deletion request is asynchronous (throws RuntimeException on failure).
+     * @param array|null $prefetchedRows Optional prefetched database rows to avoid a second SELECT query.
+     * @return void
+     */
+    public function deleteQrcodes(array $ids, bool $async = false, ?array $prefetchedRows = null): void {
+        $validIds = [];
+        foreach ($ids as $id) {
+            $intId = filter_var($id, FILTER_VALIDATE_INT);
+            if ($intId !== false && $intId > 0) {
+                $validIds[] = (int)$intId;
+            }
+        }
+        $validIds = array_values(array_unique($validIds));
+
+        if (empty($validIds)) {
+            if (!$async) {
+                $this->failure('QR code not found.');
+            }
+            return;
+        }
+
+        $rows = ($prefetchedRows !== null) ? $prefetchedRows : $this->getQrcodesByIds($validIds);
+        if (empty($rows)) {
+            if (!$async) {
+                $this->failure('QR code not found.');
+            }
+            return;
+        }
+
+        $rowsById = [];
+        $existingIds = [];
+        foreach ($rows as $row) {
+            if (isset($row['id'])) {
+                $rowId = filter_var($row['id'], FILTER_VALIDATE_INT);
+                if ($rowId !== false && $rowId > 0) {
+                    $rowId = (int)$rowId;
+                    if (!isset($rowsById[$rowId])) {
+                        $rowsById[$rowId] = $row;
+                        $existingIds[] = $rowId;
+                    }
+                }
+            }
+        }
+
+        if (empty($existingIds)) {
             if (!$async) {
                 $this->failure('QR code not found.');
             }
@@ -378,33 +467,85 @@ class Qrcode {
         }
 
         $db = getDbInstance();
-
-        $db->where('id', (int)$intId);
-        $qrcode = $db->getOne($this->table);
-        if (!$qrcode) {
-            if (!$async) {
-                $this->failure('QR code not found.');
+        foreach (array_chunk($existingIds, 500) as $chunk) {
+            $stagedFiles = [];
+            foreach ($chunk as $rowId) {
+                $filePath = $this->resolveDiskFilePath($rowsById[$rowId]);
+                if (isset($stagedFiles[$filePath])) {
+                    continue;
+                }
+                if (file_exists($filePath) && is_file($filePath)) {
+                    $stagedPath = $filePath . '.deleting.' . bin2hex(random_bytes(6));
+                    if (!@rename($filePath, $stagedPath)) {
+                        $this->restoreStagedFiles($stagedFiles);
+                        $this->failure('Unable to stage QR code file for deletion.', $async);
+                    }
+                    $stagedFiles[$filePath] = $stagedPath;
+                }
             }
-            return;
+
+            $status = false;
+            try {
+                $db->where('id', $chunk, 'IN');
+                $status = (bool)$db->delete($this->table);
+            } catch (\Throwable $e) {
+                $status = false;
+            }
+
+            if (!$status) {
+                if (!$this->restoreStagedFiles($stagedFiles)) {
+                    $this->failure('Unable to delete qr code and failed to restore file.', $async);
+                }
+                $this->failure('Unable to delete qr code', $async);
+            }
+
+            $unlinkFailed = false;
+            foreach ($stagedFiles as $stagedPath) {
+                if (file_exists($stagedPath)) {
+                    if (!@unlink($stagedPath)) {
+                        $unlinkFailed = true;
+                    }
+                }
+            }
+            if ($unlinkFailed) {
+                $this->failure('Unable to finalize deletion of QR code file.', $async);
+            }
         }
 
-        $db->where('id', (int)$intId);
-        $status = $db->delete($this->table);
-        
-        $diskName = !empty($qrcode['qrcode']) ? basename($qrcode['qrcode']) : ($this->sanitizeFilename($qrcode['filename'] ?? '') . '.' . preg_replace('/[^a-zA-Z0-9]/', '', strtolower($qrcode['format'] ?? 'png')));
-        $filePath = SAVED_QRCODE_DIRECTORY . $diskName;
-        if (file_exists($filePath)) {
-            @unlink($filePath);
+        if (!$async) {
+            $this->info('Qr code deleted successfully!');
         }
+    }
 
-        if ($status)
-            if (!$async) {
-                $this->info('Qr code deleted successfully!');
+    /**
+     * Resolves the disk file path for a QR code record using stored qrcode name or sanitized fallback.
+     *
+     * @param array $qrcode Database row for the QR code.
+     * @return string Full path on disk.
+     */
+    private function resolveDiskFilePath(array $qrcode): string {
+        $diskName = !empty($qrcode['qrcode'])
+            ? basename($qrcode['qrcode'])
+            : ($this->sanitizeFilename($qrcode['filename'] ?? '') . '.' . preg_replace('/[^a-zA-Z0-9]/', '', strtolower($qrcode['format'] ?? 'png')));
+        return SAVED_QRCODE_DIRECTORY . $diskName;
+    }
+
+    /**
+     * Restores all staged .deleting.* files back to their original paths.
+     *
+     * @param array $stagedFiles Map of originalPath => stagedPath.
+     * @return bool True if all staged files were restored successfully, false otherwise.
+     */
+    private function restoreStagedFiles(array $stagedFiles): bool {
+        $allRestored = true;
+        foreach ($stagedFiles as $originalPath => $stagedPath) {
+            if (file_exists($stagedPath)) {
+                if (!@rename($stagedPath, $originalPath)) {
+                    $allRestored = false;
+                }
             }
-        else
-            if (!$async) {
-                $this->failure('Unable to delete qr code');
-            }
+        }
+        return $allRestored;
     }
     
     /**
@@ -448,7 +589,10 @@ class Qrcode {
     /**
      * Flash message Failure process
      */
-    private function failure($message) {
+    private function failure($message, $async = false) {
+        if ($async) {
+            throw new \RuntimeException($message, 500);
+        }
         $_SESSION['failure'] = $message;
         header('Location: ' . $this->redirect_url);
     	exit();

@@ -1281,6 +1281,17 @@ class StaticQrcode {
     public function getQrcode($id) {
         return $this->qrcode_instance->getQrcode($id);
     }
+
+    /**
+     * Retrieves multiple static QR code database records by their IDs.
+     *
+     * @param array $ids List of QR code database identifiers.
+     * @param int|null $ownerId Optional owner ID filter for non-superadmin users.
+     * @return array List of matching QR code records.
+     */
+    public function getQrcodesByIds(array $ids, ?int $ownerId = null): array {
+        return $this->qrcode_instance->getQrcodesByIds($ids, $ownerId);
+    }
     
     /**
      * Add qr code
@@ -1358,25 +1369,62 @@ class StaticQrcode {
      * @return void
      */
     public function deleteQrcode($id, $async = false) {
-        if($_SESSION['type'] === "super") {
-            $this->qrcode_instance->deleteQrcode($id, $async);
-        } else if ($_SESSION['type'] === "admin") {
-            $qrcode = $this->getQrcode($id);
+        $this->deleteQrcodes([$id], (bool)$async);
+    }
 
-            if(!isset($qrcode["id_owner"]))
-                $this->failure("You cannot delete this qrcode", $async);
-
-            require_once BASE_PATH . '/lib/Users/Users.php';
-            $users = new Users();
-            $user = $users->getUser($_SESSION['user_id']);
-
-            if(isset($user['id']) && (int)$user["id"] === (int)$qrcode["id_owner"])
-                $this->qrcode_instance->deleteQrcode($id, $async);
-            else
-                $this->failure("You cannot delete this qrcode because it's of another user", $async);
-        } else {
+    /**
+     * Delete multiple static QR code entries and remove their underlying generated files in batches.
+     *
+     * @param array $ids List of QR code identifiers.
+     * @param bool $async Whether to suppress user redirect on asynchronous deletion.
+     * @return void
+     */
+    public function deleteQrcodes(array $ids, bool $async = false): void {
+        $role = $_SESSION['type'] ?? '';
+        if ($role !== 'super' && $role !== 'admin') {
             $this->failure("Unauthorized", $async);
         }
+
+        $validIds = [];
+        foreach ($ids as $id) {
+            $intId = filter_var($id, FILTER_VALIDATE_INT);
+            if ($intId !== false && $intId > 0) {
+                $validIds[] = (int)$intId;
+            }
+        }
+        $validIds = array_values(array_unique($validIds));
+
+        if ($role === 'super') {
+            $this->qrcode_instance->deleteQrcodes($validIds, $async);
+            return;
+        }
+
+        if (empty($validIds)) {
+            if (!$async) {
+                $this->failure("You cannot delete this qrcode", $async);
+            }
+            return;
+        }
+
+        $rows = $this->qrcode_instance->getQrcodesByIds($validIds);
+        $rowsById = [];
+        foreach ($rows as $row) {
+            if (isset($row['id'])) {
+                $rowsById[(int)$row['id']] = $row;
+            }
+        }
+
+        $userId = isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
+        foreach ($validIds as $requestedId) {
+            if (!isset($rowsById[$requestedId]) || !isset($rowsById[$requestedId]['id_owner'])) {
+                $this->failure("You cannot delete this qrcode", $async);
+            }
+            if ((int)$rowsById[$requestedId]['id_owner'] !== $userId) {
+                $this->failure("You cannot delete this qrcode because it's of another user", $async);
+            }
+        }
+
+        $this->qrcode_instance->deleteQrcodes($validIds, $async, $rows);
     }
     
     /**

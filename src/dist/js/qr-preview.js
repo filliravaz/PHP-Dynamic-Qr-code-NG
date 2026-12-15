@@ -581,6 +581,9 @@
         if ($('#dynamic_form').length) {
             return $('#dynamic_form');
         }
+        if ($('#static_form').length) {
+            return $('#static_form');
+        }
         var activeTabPane = $('.tab-content .tab-pane.active');
         if (activeTabPane.length && activeTabPane.find('form').length) {
             return activeTabPane.find('form');
@@ -615,39 +618,41 @@
 
         // Extract QR payload based on form fields
         var payload = 'https://example.com';
-        var activeTab = $('.tab-content .tab-pane.active').attr('id');
+        var $activePane = $('.tab-content .tab-pane.active');
+        var activeTab = $activePane.attr('id');
+        var $payloadScope = $activePane.length ? $activePane : $form;
 
         if ($form.attr('id') === 'dynamic_form') {
             payload = $form.find('input[name="link"]').val() || 'https://example.com/dynamic-preview';
         } else if (activeTab === 'text') {
-            payload = $form.find('textarea[name="text"]').val() || 'Sample Text Preview';
+            payload = $payloadScope.find('textarea[name="text"]').val() || 'Sample Text Preview';
         } else if (activeTab === 'email') {
-            var email = $form.find('input[name="email"]').val() || 'user@example.com';
-            var sub = $form.find('input[name="subject"]').val() || '';
-            var body = $form.find('textarea[name="message"]').val() || '';
+            var email = $payloadScope.find('input[name="email"]').val() || 'user@example.com';
+            var sub = $payloadScope.find('input[name="subject"]').val() || '';
+            var body = $payloadScope.find('textarea[name="message"]').val() || '';
             payload = 'MATMSG:TO:' + email + ';SUB:' + sub + ';BODY:' + body + ';;';
         } else if (activeTab === 'phone') {
-            var cc = $form.find('select[name="country_code"]').val() || '+1';
-            var num = $form.find('input[name="phone_number"]').val() || '5550199';
+            var cc = $payloadScope.find('select[name="country_code"]').val() || '+1';
+            var num = $payloadScope.find('input[name="phone_number"]').val() || '5550199';
             payload = 'TEL:' + cc + num;
         } else if (activeTab === 'sms') {
-            var cc = $form.find('select[name="country_code"]').val() || '+1';
-            var num = $form.find('input[name="phone_number"]').val() || '5550199';
-            var msg = $form.find('textarea[name="message"]').val() || '';
+            var cc = $payloadScope.find('select[name="country_code"]').val() || '+1';
+            var num = $payloadScope.find('input[name="phone_number"]').val() || '5550199';
+            var msg = $payloadScope.find('textarea[name="message"]').val() || '';
             payload = 'SMSTO:' + cc + num + ':' + msg;
         } else if (activeTab === 'whatsapp') {
-            var cc = ($form.find('select[name="country_code"]').val() || '').replace('+', '');
-            var num = $form.find('input[name="phone_number"]').val() || '';
-            var msg = $form.find('textarea[name="message"]').val() || '';
+            var cc = ($payloadScope.find('select[name="country_code"]').val() || '').replace('+', '');
+            var num = $payloadScope.find('input[name="phone_number"]').val() || '';
+            var msg = $payloadScope.find('textarea[name="message"]').val() || '';
             payload = 'https://wa.me/' + cc + num + (msg ? '?text=' + encodeURIComponent(msg) : '');
         } else if (activeTab === 'telegram') {
-            var user = ($form.find('input[name="username"]').val() || 'telegram_user').replace('@', '');
-            var msg = $form.find('textarea[name="message"]').val() || '';
+            var user = ($payloadScope.find('input[name="username"]').val() || 'telegram_user').replace('@', '');
+            var msg = $payloadScope.find('textarea[name="message"]').val() || '';
             payload = 'https://t.me/' + user + (msg ? '?text=' + encodeURIComponent(msg) : '');
         } else if (activeTab === 'social') {
-            var plat = $form.find('select[name="platform"]').val() || 'instagram';
-            var usr = ($form.find('input[name="username"]').val() || 'username').replace('@', '');
-            var curl = $form.find('input[name="custom_url"]').val() || '';
+            var plat = $payloadScope.find('select[name="platform"]').val() || 'instagram';
+            var usr = ($payloadScope.find('input[name="username"]').val() || 'username').replace('@', '');
+            var curl = $payloadScope.find('input[name="custom_url"]').val() || '';
             if (curl) payload = curl;
             else if (plat === 'youtube') payload = 'https://youtube.com/@' + usr;
             else if (plat === 'instagram') payload = 'https://instagram.com/' + usr;
@@ -655,39 +660,39 @@
             else if (plat === 'linkedin') payload = 'https://linkedin.com/in/' + usr;
             else if (plat === 'tiktok') payload = 'https://tiktok.com/@' + usr;
         } else if (activeTab === 'wifi') {
-            var ssid = $form.find('input[name="ssid"]').val() || 'MyNetwork';
-            var pwd = $form.find('input[name="password"]').val() || '';
-            var enc = $form.find('select[name="encryption"]').val() || 'WPA';
+            var ssid = $payloadScope.find('input[name="ssid"]').val() || 'MyNetwork';
+            var pwd = $payloadScope.find('input[name="password"]').val() || '';
+            var enc = $payloadScope.find('select[name="encryption"]').val() || 'WPA';
             var escapeWifi = function(s) { return String(s).replace(/([\\;:,\"])/g, '\\$1'); };
             payload = 'WIFI:T:' + enc + ';S:' + escapeWifi(ssid) + ';P:' + escapeWifi(pwd) + ';;';
         } else if (activeTab === 'crypto') {
-            var cur = $form.find('select[name="currency"]').val() || 'ethereum';
-            var addr = $form.find('input[name="address"]').val() || '0x71C...';
+            var cur = $payloadScope.find('select[name="currency"]').val() || 'ethereum';
+            var addr = $payloadScope.find('input[name="address"]').val() || '0x71C...';
             payload = cur + ':' + addr;
         } else if (activeTab === 'sepa') {
-            var iban = ($form.find('input[name="iban"]').val() || 'DE89370400440532013000').replace(/\s+/g, '');
-            var name = $form.find('input[name="name"]').val() || 'Beneficiary';
+            var iban = ($payloadScope.find('input[name="iban"]').val() || 'DE89370400440532013000').replace(/\s+/g, '');
+            var name = $payloadScope.find('input[name="name"]').val() || 'Beneficiary';
             payload = 'BCD\n002\n1\nSCT\n\n' + name + '\n' + iban + '\nEUR10.00\n\nInvoice';
         } else if (activeTab === 'pix') {
-            var pixk = $form.find('input[name="pix_key"]').val() || 'pix@example.com';
+            var pixk = $payloadScope.find('input[name="pix_key"]').val() || 'pix@example.com';
             payload = '00020126360014br.gov.bcb.pix0114' + pixk + '5204000053039865802BR5911RECEIVER6009SAOPAULO62070503***6304';
         } else if (activeTab === 'meeting') {
-            var mid = $form.find('input[name="meeting_id"]').val() || '123456789';
-            var murl = $form.find('input[name="url"]').val() || '';
+            var mid = $payloadScope.find('input[name="meeting_id"]').val() || '123456789';
+            var murl = $payloadScope.find('input[name="url"]').val() || '';
             payload = murl || ('https://zoom.us/j/' + mid);
         } else if (activeTab === 'mecard') {
-            var mname = $form.find('input[name="name"]').val() || 'Doe, John';
+            var mname = $payloadScope.find('input[name="name"]').val() || 'Doe, John';
             payload = 'MECARD:N:' + mname + ';;';
         } else if (activeTab === 'medical') {
-            var medName = $form.find('input[name="name"]').val() || 'Emergency Contact';
+            var medName = $payloadScope.find('input[name="name"]').val() || 'Emergency Contact';
             payload = 'EMERGENCY MEDICAL ID\nName: ' + medName;
         } else if (activeTab === 'bookmark') {
-            payload = $form.find('input[name="url"]').val() || 'https://example.com';
+            payload = $payloadScope.find('input[name="url"]').val() || 'https://example.com';
         } else if (activeTab === 'bitcoin') {
-            var btcAddr = $form.find('input[name="address"]').val() || '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa';
+            var btcAddr = $payloadScope.find('input[name="address"]').val() || '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa';
             payload = 'bitcoin:' + btcAddr;
         } else {
-            var firstInput = $form.find('input[type="text"]:visible, input[type="url"]:visible, textarea:visible').not('.input-foreground, .input-background, .input-filename, .input-gradient-color, .input-eye-outer, .input-eye-inner').first();
+            var firstInput = $payloadScope.find('input[type="text"]:visible, input[type="url"]:visible, textarea:visible').not('.input-foreground, .input-background, .input-filename, .input-gradient-color, .input-eye-outer, .input-eye-inner').first();
             if (firstInput.length && firstInput.val()) {
                 payload = firstInput.val();
             }

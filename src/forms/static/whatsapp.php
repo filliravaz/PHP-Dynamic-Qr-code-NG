@@ -1,6 +1,3 @@
-<form class="form" action="static_qrcode.php?type=whatsapp" method="post" id="static_form" enctype="multipart/form-data">
-    <input type="hidden" name="csrf_token" value="<?php echo getCsrfToken(); ?>"/>
-    <?php include BASE_PATH.'/forms/qrcode_options.php'; ?>
 <!-- Input forms -->
 <div class="col-sm-12 mb-2">
     <div class="row">
@@ -8,9 +5,7 @@
     <div class="col-6 col-md-3">
         <div class="form-group">
             <label>Country Code *</label>
-            <select name="country_code" class="form-control">
-            <?php include BASE_PATH . '/forms/static/country-code.html'; ?> 
-            </select>
+            <select name="country_code" class="form-control" data-country-code-select="1"></select>
         </div>
     </div>
     
@@ -29,13 +24,3 @@
             <textarea class="form-control" name="message" value="" rows="5" placeholder=""></textarea>
         </div>
     </div>
-
-<div class="col-sm-12 mb-2">
-    <div class="row">
-        <div class="col-6 col-md-3">
-            <button type="submit" class="btn btn-primary">Submit</button>
-        </div>    
-    </div>
-</div>
-                
-</form>
