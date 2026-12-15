@@ -449,3 +449,30 @@ a.text-muted:focus,
     background-color: #343a40 !important;
     color: #e9ecef !important;
 }
+
+/* Accessible keyboard focus indicators (WCAG 2.2 SC 2.4.7) */
+.table .btn:focus-visible,
+.table .delete_btn:focus-visible,
+.table input[type="checkbox"]:focus-visible,
+#bulk-action select:focus-visible,
+#bulk-action button:focus-visible,
+#delete-modal .btn:focus-visible,
+#delete-modal .close:focus-visible,
+#delete-modal:focus-visible {
+    outline: 3px solid #005fcc;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #ffffff;
+}
+
+.dark-mode .table .btn:focus-visible,
+.dark-mode .table .delete_btn:focus-visible,
+.dark-mode .table input[type="checkbox"]:focus-visible,
+.dark-mode #bulk-action select:focus-visible,
+.dark-mode #bulk-action button:focus-visible,
+.dark-mode #delete-modal .btn:focus-visible,
+.dark-mode #delete-modal .close:focus-visible,
+.dark-mode #delete-modal:focus-visible {
+    outline: 3px solid #80bdff;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #212529;
+}

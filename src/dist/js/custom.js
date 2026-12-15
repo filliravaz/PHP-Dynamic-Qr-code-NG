@@ -715,17 +715,79 @@
     $(this).addClass('active');
   });
 
-  // Bulk actions handling
-  var bulk_action = $('input[name=bulk-select]');
-  if (bulk_action.length) {
-    bulk_action.on('change', function () {
-      var isChecked = $(this).prop('checked');
-      var bulkActionDiv = document.getElementById('bulk-action-div');
-      if (bulkActionDiv) {
-        bulkActionDiv.style.display = isChecked ? 'block' : 'none';
+  // Delete confirmation modal lifecycle & focus management
+  var $deleteModal = $('#delete-modal');
+  if ($deleteModal.length) {
+    // Move modal outside .wrapper so aria-hidden on .wrapper does not hide the dialog
+    if ($deleteModal.closest('.wrapper').length) {
+      $deleteModal.appendTo(document.body);
+    }
+
+    var lastDeleteTrigger = null;
+
+    $deleteModal.on('show.bs.modal', function (event) {
+      var trigger = event.relatedTarget || document.activeElement;
+      lastDeleteTrigger = (trigger && trigger !== document.body) ? trigger : null;
+
+      var delId = '';
+      if (event.relatedTarget) {
+        delId = $(event.relatedTarget).attr('data-del_id') || '';
       }
-      $('input[name^=action]').prop('checked', isChecked);
+      var delIdInput = document.getElementById('del_id');
+      if (delIdInput) {
+        delIdInput.value = delId;
+      }
+
+      $('.wrapper').attr('aria-hidden', 'true');
     });
+
+    $deleteModal.on('hidden.bs.modal', function () {
+      $('.wrapper').removeAttr('aria-hidden');
+
+      if (lastDeleteTrigger && typeof lastDeleteTrigger.focus === 'function' && document.contains(lastDeleteTrigger)) {
+        lastDeleteTrigger.focus();
+      }
+      lastDeleteTrigger = null;
+    });
+  }
+
+  // Bulk actions handling
+  var $bulkSelectAll = $('input[name="bulk-select"]');
+  var $rowActionCheckboxes = $('input[name="action[]"]');
+
+  function updateBulkActionVisibility() {
+    var bulkActionDiv = document.getElementById('bulk-action-div');
+    var checkboxes = document.querySelectorAll('input[name="action[]"]');
+    var checkedCount = 0;
+
+    checkboxes.forEach(function (cb) {
+      if (cb.checked) {
+        checkedCount++;
+      }
+    });
+
+    if (bulkActionDiv) {
+      bulkActionDiv.style.display = checkedCount > 0 ? 'block' : 'none';
+    }
+
+    if ($bulkSelectAll.length) {
+      var selectAllEl = $bulkSelectAll.get(0);
+      selectAllEl.checked = checkboxes.length > 0 && checkedCount === checkboxes.length;
+      selectAllEl.indeterminate = checkedCount > 0 && checkedCount < checkboxes.length;
+    }
+  }
+
+  if ($bulkSelectAll.length) {
+    $bulkSelectAll.on('change', function () {
+      var isChecked = $(this).prop('checked');
+      $('input[name="action[]"]').prop('checked', isChecked);
+      updateBulkActionVisibility();
+    });
+  }
+
+  if ($rowActionCheckboxes.length) {
+    $rowActionCheckboxes.on('change', updateBulkActionVisibility);
+    updateBulkActionVisibility();
   }
 
   function setBulkAlertMessage(message) {
@@ -748,7 +810,7 @@
   if (bulk_form.length) {
     bulk_form.on('submit', function (e) {
       e.preventDefault();
-      var paramsElements = document.querySelectorAll('input[name^=action]');
+      var paramsElements = document.querySelectorAll('input[name="action[]"]');
       var params = [];
 
       paramsElements.forEach(function (val) {
