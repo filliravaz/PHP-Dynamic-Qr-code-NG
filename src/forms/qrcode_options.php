@@ -55,7 +55,7 @@ $optUid = 'opt_' . bin2hex(random_bytes(4));
         <div class="card-header py-2">
             <h3 class="card-title text-sm"><i class="fas fa-fill-drip mr-1"></i> Color Styling, Gradients & Eye Markers</h3>
             <div class="card-tools">
-                <button type="button" class="btn btn-tool" data-card-widget="collapse"><i class="fas fa-minus"></i></button>
+                <button type="button" class="btn btn-tool" data-card-widget="collapse" aria-label="Collapse Color Styling, Gradients &amp; Eye Markers card" aria-expanded="true"><i class="fas fa-minus" aria-hidden="true"></i></button>
             </div>
         </div>
         <div class="card-body py-3">
@@ -84,11 +84,11 @@ $optUid = 'opt_' . bin2hex(random_bytes(4));
                     </div>
                     <input type="range" id="gradient_angle_<?php echo $optUid; ?>" class="custom-range input-gradient-angle" name="gradient_angle" min="0" max="360" step="5" value="45">
                     <div class="btn-group btn-group-toggle w-100 mt-1">
-                        <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-angle" data-angle="0">0°</button>
-                        <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-angle" data-angle="45">45°</button>
-                        <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-angle" data-angle="90">90°</button>
-                        <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-angle" data-angle="135">135°</button>
-                        <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-angle" data-angle="180">180°</button>
+                        <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-angle" data-angle="0" aria-pressed="false">0°</button>
+                        <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-angle active" data-angle="45" aria-pressed="true">45°</button>
+                        <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-angle" data-angle="90" aria-pressed="false">90°</button>
+                        <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-angle" data-angle="135" aria-pressed="false">135°</button>
+                        <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-angle" data-angle="180" aria-pressed="false">180°</button>
                     </div>
                 </div>
                 <div class="col-12 col-md-3 mb-2 gradient-balance-group" style="display: none;">
@@ -142,7 +142,7 @@ $optUid = 'opt_' . bin2hex(random_bytes(4));
         <div class="card-header py-2">
             <h3 class="card-title text-sm"><i class="fas fa-palette mr-1"></i> Advanced Customization & Embedded Emblem / Logo</h3>
             <div class="card-tools">
-                <button type="button" class="btn btn-tool" data-card-widget="collapse"><i class="fas fa-minus"></i></button>
+                <button type="button" class="btn btn-tool" data-card-widget="collapse" aria-label="Collapse Advanced Customization &amp; Embedded Emblem / Logo card" aria-expanded="true"><i class="fas fa-minus" aria-hidden="true"></i></button>
             </div>
         </div>
         <div class="card-body py-3">
