@@ -1,10 +1,6 @@
 .bulk-action-wrapper {
     padding: 10px 0;
 }
-#err-msg {
-    display: none;
-    color: red;
-}
 
 /* Align footer block on login / change-password pages */
 .login-page .main-footer {
@@ -83,6 +79,64 @@
     text-align: center;
 }
 
+/* Control sidebar color swatches & link-style action buttons */
+.theme-swatch-btn {
+    display: inline-block;
+    min-width: 36px;
+    min-height: 24px;
+    width: 36px;
+    height: 24px;
+    padding: 0;
+    border-radius: 12px;
+    border: 0;
+    margin-right: 8px;
+    margin-bottom: 8px;
+    opacity: 0.85;
+    cursor: pointer;
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16), 0 3px 6px rgba(0, 0, 0, 0.23);
+    transition: opacity 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+.theme-swatch-btn:hover {
+    opacity: 1;
+    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.25), 0 10px 10px rgba(0, 0, 0, 0.22);
+}
+
+.theme-swatch-btn[aria-pressed="true"] {
+    opacity: 1;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75);
+}
+
+.sidebar-link-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding: 0 4px;
+    line-height: 1.2;
+    border: 0;
+    text-decoration: none;
+    vertical-align: middle;
+}
+
+.sidebar-link-btn:hover {
+    color: #ffffff !important;
+    text-decoration: underline;
+}
+
+.sidebar-link-btn:focus {
+    box-shadow: none;
+}
+
+.theme-swatch-btn:focus-visible,
+.theme-preset-btn:focus-visible,
+.sidebar-link-btn:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 1px;
+    box-shadow: 0 0 0 4px #111827;
+    opacity: 1;
+}
+
 /* Preset emblem logo buttons */
 .btn-preset-logo {
     display: inline-flex;
@@ -101,6 +155,42 @@
     background-color: #007bff !important;
     border-color: #007bff !important;
     color: #ffffff !important;
+}
+
+/* Minimum pointer target sizing (WCAG 2.5.8) */
+.card-tools .btn-tool {
+    min-width: 24px;
+    min-height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.gradient-rotation-group .btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.btn-quick-angle {
+    min-width: 24px;
+    min-height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.gradient-rotation-group .btn-group > .btn-quick-angle {
+    margin-left: 0 !important;
+    border-radius: 0.2rem !important;
+    flex: 1 0 auto;
+}
+
+@supports not (gap: 4px) {
+    .gradient-rotation-group .btn-group > .btn-quick-angle {
+        margin-right: 4px;
+        margin-bottom: 4px;
+    }
 }
 
 /* Dark mode adjustment for live QR preview */

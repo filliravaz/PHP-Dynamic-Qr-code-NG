@@ -1,6 +1,3 @@
-<form class="form" action="static_qrcode.php?type=paypal" method="post" id="static_form" enctype="multipart/form-data">
-    <input type="hidden" name="csrf_token" value="<?php echo getCsrfToken(); ?>"/>
-    <?php include BASE_PATH.'/forms/qrcode_options.php'; ?>
 <!-- Input forms -->
 <div class="col-sm-12 mb-2">
     <div class="row">
@@ -99,31 +96,3 @@
         
     </div>
 </div>
-
-<div class="col-sm-12 mb-2">
-    <div class="row">
-        <div class="col-6 col-md-3">
-            <button type="submit" class="btn btn-primary">Submit</button>
-        </div>    
-    </div>
-</div>
-                
-</form>
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    var currencySelect = document.getElementById('paypal_currency');
-    var amountInput = document.getElementById('paypal_amount');
-    var shippingInput = document.getElementById('paypal_shipping');
-    if (!currencySelect || !amountInput || !shippingInput) return;
-
-    var zeroDecimalCurrencies = ['HUF', 'JPY'];
-    function updatePrecision() {
-        var curr = currencySelect.value;
-        var step = zeroDecimalCurrencies.indexOf(curr) !== -1 ? '1' : '0.01';
-        amountInput.setAttribute('step', step);
-        shippingInput.setAttribute('step', step);
-    }
-    currencySelect.addEventListener('change', updatePrecision);
-    updatePrecision();
-});
-</script>

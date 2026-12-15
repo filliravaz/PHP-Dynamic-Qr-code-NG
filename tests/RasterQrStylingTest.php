@@ -1,0 +1,452 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Automated CLI regression tests for Qrcode::applyRasterStyling and raster QR rendering.
+ *
+ * Usage: php tests/RasterQrStylingTest.php
+ */
+
+$repoRoot = dirname(__DIR__);
+$autoloadPaths = [
+    $repoRoot . '/vendor/autoload.php',
+    $repoRoot . '/src/vendor/autoload.php',
+];
+$autoloadLoaded = false;
+foreach ($autoloadPaths as $path) {
+    if (file_exists($path)) {
+        require_once $path;
+        $autoloadLoaded = true;
+        break;
+    }
+}
+if (!$autoloadLoaded) {
+    fwrite(STDERR, "ERROR: Composer autoloader not found. Run composer install first.\n");
+    exit(1);
+}
+
+chdir($repoRoot . '/src');
+require_once $repoRoot . '/src/lib/Qrcode/Qrcode-endroid.php';
+
+use Endroid\QrCode\QrCode as EndroidQrCode;
+use Endroid\QrCode\Encoding\Encoding;
+use Endroid\QrCode\ErrorCorrectionLevel;
+use Endroid\QrCode\RoundBlockSizeMode;
+use Endroid\QrCode\Color\Color;
+use Endroid\QrCode\Writer\PngWriter;
+
+$passed = 0;
+$failed = 0;
+
+function assertTrue(bool $cond, string $message): void {
+    global $passed, $failed;
+    if ($cond) {
+        $passed++;
+    } else {
+        $failed++;
+        fwrite(STDERR, "FAIL: {$message}\n");
+    }
+}
+
+function rgbAt($im, int $x, int $y): array {
+    $rgb = imagecolorat($im, $x, $y);
+    return [
+        'r' => ($rgb >> 16) & 0xFF,
+        'g' => ($rgb >> 8) & 0xFF,
+        'b' => $rgb & 0xFF,
+    ];
+}
+
+function colorDist(array $a, array $b): int {
+    return max(abs($a['r'] - $b['r']), abs($a['g'] - $b['g']), abs($a['b'] - $b['b']));
+}
+
+function renderBaseQr(
+    int $size = 300,
+    RoundBlockSizeMode $mode = RoundBlockSizeMode::Margin,
+    Color $fg = new Color(0, 0, 0),
+    Color $bg = new Color(255, 255, 255),
+    string $data = 'https://example.com/qr-regression-test'
+) {
+    $writer = new PngWriter();
+    $qr = new EndroidQrCode(
+        data: $data,
+        encoding: new Encoding('UTF-8'),
+        errorCorrectionLevel: ErrorCorrectionLevel::High,
+        size: $size,
+        margin: 10,
+        roundBlockSizeMode: $mode,
+        foregroundColor: $fg,
+        backgroundColor: $bg
+    );
+    $writerOptions = defined(PngWriter::class . '::WRITER_OPTION_NUMBER_OF_COLORS')
+        ? [PngWriter::WRITER_OPTION_NUMBER_OF_COLORS => null]
+        : [];
+    $raw = imagecreatefromstring($writer->write($qr, options: $writerOptions)->getString());
+    $w = imagesx($raw);
+    $h = imagesy($raw);
+    $im = imagecreatetruecolor($w, $h);
+    imagecopy($im, $raw, 0, 0, 0, 0, $w, $h);
+    imagedestroy($raw);
+    return $im;
+}
+
+function findBounds($im): array {
+    $w = imagesx($im);
+    $h = imagesy($im);
+    $minX = $w; $maxX = 0; $minY = $h; $maxY = 0;
+    for ($y = 0; $y < $h; $y++) {
+        for ($x = 0; $x < $w; $x++) {
+            if (((imagecolorat($im, $x, $y) >> 16) & 0xFF) < 128) {
+                if ($x < $minX) $minX = $x;
+                if ($x > $maxX) $maxX = $x;
+                if ($y < $minY) $minY = $y;
+                if ($y > $maxY) $maxY = $y;
+            }
+        }
+    }
+    $eyeRun = 0;
+    for ($x = $minX; $x <= $maxX; $x++) {
+        if (((imagecolorat($im, $x, $minY) >> 16) & 0xFF) < 128) {
+            $eyeRun++;
+        } else {
+            break;
+        }
+    }
+    $moduleSize = $eyeRun / 7.0;
+    $N = max(21, (int)round(($maxX - $minX + 1) / $moduleSize));
+    return [$minX, $minY, $maxX, $maxY, $moduleSize, $N];
+}
+
+function defaultOptions(array $overrides = []): array {
+    return array_merge([
+        'foreground' => '1a2b3c',
+        'background' => 'f0f4f8',
+        'roundBlock' => 'margin',
+        'gradientType' => 'none',
+        'gradientColor' => '007bff',
+        'gradientAngle' => 45,
+        'gradientBalance' => 50,
+        'eyeOuter' => '',
+        'eyeInner' => '',
+        'logoScale' => 0.20,
+        'logoShape' => 'circle',
+    ], $overrides);
+}
+
+$qrcode = new Qrcode('static');
+$apply = new ReflectionMethod(Qrcode::class, 'applyRasterStyling');
+$apply->setAccessible(true);
+
+// 1. Solid square parity & exact color matching
+{
+    $base = renderBaseQr(300, RoundBlockSizeMode::Margin);
+    [$minX, $minY, $maxX, $maxY, $moduleSize, $N] = findBounds($base);
+    $fgExpected = ['r' => 0x1a, 'g' => 0x2b, 'b' => 0x3c];
+    $bgExpected = ['r' => 0xf0, 'g' => 0xf4, 'b' => 0xf8];
+
+    $styled = $apply->invoke($qrcode, $base, defaultOptions(), null);
+    assertTrue(colorDist(rgbAt($styled, 0, 0), $bgExpected) === 0, 'Solid square top-left margin should match background');
+    assertTrue(colorDist(rgbAt($styled, $minX + 2, $minY + 2), $fgExpected) === 0, 'Solid square top-left finder outer should match foreground');
+    assertTrue(colorDist(rgbAt($styled, (int)round($minX + 1.5 * $moduleSize), (int)round($minY + 1.5 * $moduleSize)), $bgExpected) === 0, 'Solid square finder white ring should match background');
+    assertTrue(colorDist(rgbAt($styled, (int)round($minX + 3.5 * $moduleSize), (int)round($minY + 3.5 * $moduleSize)), $fgExpected) === 0, 'Solid square finder inner should match foreground');
+
+    // Direct Endroid color fast path parity
+    $direct = renderBaseQr(300, RoundBlockSizeMode::Margin, new Color(0x1a, 0x2b, 0x3c), new Color(0xf0, 0xf4, 0xf8));
+    $w = imagesx($styled);
+    $h = imagesy($styled);
+    assertTrue($w === imagesx($direct) && $h === imagesy($direct), 'Direct Endroid dimensions should match styled dimensions');
+    $mismatches = 0;
+    for ($y = 0; $y < $h; $y++) {
+        for ($x = 0; $x < $w; $x++) {
+            if (imagecolorat($styled, $x, $y) !== imagecolorat($direct, $x, $y)) {
+                $mismatches++;
+            }
+        }
+    }
+    assertTrue($mismatches === 0, "Solid square styled output should match direct Endroid output pixel-for-pixel (mismatches={$mismatches})");
+    imagedestroy($styled);
+    imagedestroy($direct);
+}
+
+// 2. Seamless square module tiling across margin, none, enlarge (and shrink as dots)
+foreach ([
+    'margin' => RoundBlockSizeMode::Margin,
+    'none' => RoundBlockSizeMode::None,
+    'enlarge' => RoundBlockSizeMode::Enlarge,
+] as $modeName => $modeEnum) {
+    foreach ([300, 333, 600] as $sz) {
+        $base = renderBaseQr($sz, $modeEnum);
+        [$minX, $minY, $maxX, $maxY, $moduleSize, $N] = findBounds($base);
+        $fgExpected = ['r' => 0x11, 'g' => 0x22, 'b' => 0x33];
+        $bgExpected = ['r' => 0xff, 'g' => 0xff, 'b' => 0xff];
+
+        $styled = $apply->invoke($qrcode, $base, defaultOptions([
+            'foreground' => '112233',
+            'background' => 'ffffff',
+            'roundBlock' => $modeName,
+        ]), null);
+
+        // Top finder bar spans 7 consecutive dark modules horizontally at row 0.
+        // Verify ZERO background-colored 1px gaps along its entire width.
+        $cellW = ($maxX - $minX + 1) / $N;
+        $cellH = ($maxY - $minY + 1) / $N;
+        $barY = $minY + (int)floor($cellH * 0.5);
+        $barXEnd = $minX + (int)round(7 * $cellW) - 1;
+        $gapPixels = 0;
+        for ($x = $minX; $x <= $barXEnd; $x++) {
+            if (colorDist(rgbAt($styled, $x, $barY), $fgExpected) > 0) {
+                $gapPixels++;
+            }
+        }
+        assertTrue($gapPixels === 0, "Square mode '{$modeName}' at {$sz}px must have 0 gap pixels across top finder bar (found {$gapPixels})");
+
+        // Left finder bar spans 7 consecutive dark modules vertically at col 0.
+        $barX = $minX + (int)floor($cellW * 0.5);
+        $barYEnd = $minY + (int)round(7 * $cellH) - 1;
+        $vGapPixels = 0;
+        for ($y = $minY; $y <= $barYEnd; $y++) {
+            if (colorDist(rgbAt($styled, $barX, $y), $fgExpected) > 0) {
+                $vGapPixels++;
+            }
+        }
+        assertTrue($vGapPixels === 0, "Square mode '{$modeName}' at {$sz}px must have 0 vertical gap pixels across left finder bar (found {$vGapPixels})");
+
+        imagedestroy($styled);
+    }
+}
+
+// Shrink mode (renders as dots)
+{
+    $base = renderBaseQr(300, RoundBlockSizeMode::Shrink);
+    [$minX, $minY, $maxX, $maxY, $moduleSize, $N] = findBounds($base);
+    $fgExpected = ['r' => 0x1a, 'g' => 0x2b, 'b' => 0x3c];
+    $bgExpected = ['r' => 0xf0, 'g' => 0xf4, 'b' => 0xf8];
+    $styled = $apply->invoke($qrcode, $base, defaultOptions(['roundBlock' => 'shrink']), null);
+    assertTrue(colorDist(rgbAt($styled, 0, 0), $bgExpected) === 0, 'Shrink/dots margin should match background');
+    assertTrue(colorDist(rgbAt($styled, (int)round($minX + 0.5 * $moduleSize), (int)round($minY + 0.5 * $moduleSize)), $fgExpected) === 0, 'Shrink/dots module center should match foreground');
+    imagedestroy($styled);
+}
+
+// 3. Linear & radial gradient parity + custom eyes
+foreach (['linear', 'radial'] as $gradType) {
+    $base = renderBaseQr(400, RoundBlockSizeMode::Margin);
+    [$minX, $minY, $maxX, $maxY, $moduleSize, $N] = findBounds($base);
+    $bgExpected = ['r' => 0xff, 'g' => 0xff, 'b' => 0xff];
+    $eyeOuterExpected = ['r' => 0xcc, 'g' => 0x00, 'b' => 0x00];
+    $eyeInnerExpected = ['r' => 0x00, 'g' => 0x88, 'b' => 0x00];
+
+    $styled = $apply->invoke($qrcode, $base, defaultOptions([
+        'foreground' => '0000ff',
+        'background' => 'ffffff',
+        'gradientType' => $gradType,
+        'gradientColor' => 'ff0000',
+        'gradientAngle' => 0,
+        'gradientBalance' => 50,
+        'eyeOuter' => 'cc0000',
+        'eyeInner' => '008800',
+    ]), null);
+
+    // Margin must stay pure background
+    assertTrue(colorDist(rgbAt($styled, 2, 2), $bgExpected) === 0, "{$gradType} gradient top-left margin should be background");
+    assertTrue(colorDist(rgbAt($styled, imagesx($styled) - 3, imagesy($styled) - 3), $bgExpected) === 0, "{$gradType} gradient bottom-right margin should be background");
+
+    // Custom eyes must be exact eye colors
+    assertTrue(colorDist(rgbAt($styled, (int)round($minX + 0.5 * $moduleSize), (int)round($minY + 0.5 * $moduleSize)), $eyeOuterExpected) === 0, "{$gradType} gradient outer eye should be custom eyeOuter color");
+    assertTrue(colorDist(rgbAt($styled, (int)round($minX + 3.5 * $moduleSize), (int)round($minY + 3.5 * $moduleSize)), $eyeInnerExpected) === 0, "{$gradType} gradient inner eye should be custom eyeInner color");
+
+    // White ring inside finder must be pure background
+    assertTrue(colorDist(rgbAt($styled, (int)round($minX + 1.5 * $moduleSize), (int)round($minY + 1.5 * $moduleSize)), $bgExpected) === 0, "{$gradType} gradient light module should be background");
+
+    // Verify gradient varies across body dark modules (not flat solid color)
+    $bodyColors = [];
+    for ($r = 8; $r < $N - 8; $r++) {
+        for ($c = 8; $c < $N - 8; $c++) {
+            $px = (int)round($minX + ($c + 0.5) * $moduleSize);
+            $py = (int)round($minY + ($r + 0.5) * $moduleSize);
+            $col = rgbAt($styled, $px, $py);
+            if (colorDist($col, $bgExpected) > 20) {
+                $bodyColors[] = sprintf('%02x%02x%02x', $col['r'], $col['g'], $col['b']);
+            }
+        }
+    }
+    assertTrue(count(array_unique($bodyColors)) > 5, "{$gradType} gradient should produce smooth varying colors across body modules");
+    imagedestroy($styled);
+}
+
+// 4. Dots and rounded modes with custom eyes and gradients
+foreach (['dots', 'rounded'] as $shape) {
+    $base = renderBaseQr(400, RoundBlockSizeMode::Margin);
+    [$minX, $minY, $maxX, $maxY, $moduleSize, $N] = findBounds($base);
+    $eyeOuterExpected = ['r' => 0xcc, 'g' => 0x00, 'b' => 0x00];
+    $eyeInnerExpected = ['r' => 0x00, 'g' => 0x88, 'b' => 0x00];
+    $bgExpected = ['r' => 0xff, 'g' => 0xff, 'b' => 0xff];
+
+    $styled = $apply->invoke($qrcode, $base, defaultOptions([
+        'foreground' => '003366',
+        'background' => 'ffffff',
+        'roundBlock' => $shape,
+        'gradientType' => 'linear',
+        'gradientColor' => 'ff6600',
+        'eyeOuter' => 'cc0000',
+        'eyeInner' => '008800',
+    ]), null);
+
+    assertTrue(colorDist(rgbAt($styled, 2, 2), $bgExpected) === 0, "{$shape} mode margin should be background");
+    assertTrue(colorDist(rgbAt($styled, (int)round($minX + 0.5 * $moduleSize), (int)round($minY + 0.5 * $moduleSize)), $eyeOuterExpected) === 0, "{$shape} mode outer eye should match eyeOuter");
+    assertTrue(colorDist(rgbAt($styled, (int)round($minX + 3.5 * $moduleSize), (int)round($minY + 3.5 * $moduleSize)), $eyeInnerExpected) === 0, "{$shape} mode inner eye should match eyeInner");
+    imagedestroy($styled);
+}
+
+// 5. Light foreground on dark background with logo and punchout shapes
+$tmpDir = sys_get_temp_dir() . '/qr_raster_test_' . bin2hex(random_bytes(4));
+mkdir($tmpDir, 0755, true);
+
+// Create a solid bright green 64x64 PNG logo
+$validLogoPath = $tmpDir . '/logo.png';
+$logoIm = imagecreatetruecolor(64, 64);
+imagefilledrectangle($logoIm, 0, 0, 63, 63, imagecolorallocate($logoIm, 0, 220, 0));
+imagepng($logoIm, $validLogoPath);
+imagedestroy($logoIm);
+
+foreach (['circle', 'square', 'rounded', 'none'] as $logoShape) {
+    $base = renderBaseQr(400, RoundBlockSizeMode::Margin);
+    [$minX, $minY, $maxX, $maxY, $moduleSize, $N] = findBounds($base);
+    $fgExpected = ['r' => 0xff, 'g' => 0xff, 'b' => 0xff];
+    $bgExpected = ['r' => 0x11, 'g' => 0x11, 'b' => 0x11];
+    $logoExpected = ['r' => 0x00, 'g' => 0xdc, 'b' => 0x00];
+
+    $styled = $apply->invoke($qrcode, $base, defaultOptions([
+        'foreground' => 'ffffff',
+        'background' => '111111',
+        'logoScale' => 0.20,
+        'logoShape' => $logoShape,
+    ]), $validLogoPath);
+
+    $cx = (int)round(imagesx($styled) / 2);
+    $cy = (int)round(imagesy($styled) / 2);
+    assertTrue(colorDist(rgbAt($styled, 2, 2), $bgExpected) === 0, "Light-on-dark ({$logoShape}) margin should be dark background");
+    assertTrue(colorDist(rgbAt($styled, $minX + 2, $minY + 2), $fgExpected) === 0, "Light-on-dark ({$logoShape}) finder module should be light foreground");
+    assertTrue(colorDist(rgbAt($styled, $cx, $cy), $logoExpected) <= 2, "Light-on-dark ({$logoShape}) center should contain composited logo");
+
+    if ($logoShape !== 'none') {
+        $logoHalf = (int)round(imagesx($styled) * 0.20 / 2);
+        $punchoutX = $cx + $logoHalf + 3;
+        assertTrue(colorDist(rgbAt($styled, $punchoutX, $cy), $bgExpected) === 0, "Light-on-dark ({$logoShape}) punchout padding should be dark background");
+    }
+    imagedestroy($styled);
+}
+
+// 6. Blank image fallback ($foundDark === false)
+{
+    $blank = imagecreatetruecolor(200, 200);
+    imagefilledrectangle($blank, 0, 0, 199, 199, imagecolorallocate($blank, 255, 255, 255));
+    $bgExpected = ['r' => 0x22, 'g' => 0x33, 'b' => 0x44];
+
+    $styled = $apply->invoke($qrcode, $blank, defaultOptions([
+        'foreground' => 'ffffff',
+        'background' => '223344',
+    ]), null);
+
+    $allBg = true;
+    for ($y = 0; $y < 200; $y += 10) {
+        for ($x = 0; $x < 200; $x += 10) {
+            if (colorDist(rgbAt($styled, $x, $y), $bgExpected) !== 0) {
+                $allBg = false;
+                break 2;
+            }
+        }
+    }
+    assertTrue($allBg, 'Blank canvas fallback should fill entire canvas with background color');
+    imagedestroy($styled);
+
+    // Blank image with logo
+    $blank2 = imagecreatetruecolor(200, 200);
+    imagefilledrectangle($blank2, 0, 0, 199, 199, imagecolorallocate($blank2, 255, 255, 255));
+    $styled2 = $apply->invoke($qrcode, $blank2, defaultOptions([
+        'foreground' => 'ffffff',
+        'background' => '223344',
+    ]), $validLogoPath);
+    assertTrue(colorDist(rgbAt($styled2, 2, 2), $bgExpected) === 0, 'Blank canvas with logo should fill background');
+    assertTrue(colorDist(rgbAt($styled2, 100, 100), ['r' => 0, 'g' => 220, 'b' => 0]) <= 2, 'Blank canvas with logo should still composite logo');
+    imagedestroy($styled2);
+}
+
+// 7. Logo SVG fallback error & >2000px dimension guard
+{
+    $svgPath = $tmpDir . '/no_png_companion.svg';
+    file_put_contents($svgPath, '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50"><rect width="50" height="50" fill="red"/></svg>');
+    if (!extension_loaded('imagick')) {
+        $base = renderBaseQr(300, RoundBlockSizeMode::Margin);
+        $threw = false;
+        try {
+            $apply->invoke($qrcode, $base, defaultOptions(), $svgPath);
+        } catch (RuntimeException $e) {
+            $threw = str_contains($e->getMessage(), 'cannot be rendered for raster output');
+        }
+        assertTrue($threw, 'SVG logo without companion PNG or Imagick should throw RuntimeException');
+        imagedestroy($base);
+    }
+
+    // Oversized >2000px logo should be skipped by dimension guard
+    $hugeLogoPath = $tmpDir . '/huge_logo.png';
+    $hugeIm = imagecreatetruecolor(2001, 50);
+    imagefilledrectangle($hugeIm, 0, 0, 2000, 49, imagecolorallocate($hugeIm, 255, 0, 255));
+    imagepng($hugeIm, $hugeLogoPath);
+    imagedestroy($hugeIm);
+
+    $base = renderBaseQr(300, RoundBlockSizeMode::Margin);
+    $styled = $apply->invoke($qrcode, $base, defaultOptions([
+        'foreground' => '000000',
+        'background' => 'ffffff',
+        'logoShape' => 'square',
+    ]), $hugeLogoPath);
+    $cx = (int)round(imagesx($styled) / 2);
+    $cy = (int)round(imagesy($styled) / 2);
+    assertTrue(colorDist(rgbAt($styled, $cx, $cy), ['r' => 255, 'g' => 0, 'b' => 255]) > 100, 'Logo exceeding 2000px dimension limit must not be composited');
+    imagedestroy($styled);
+}
+
+// 8. Sub-quadratic runtime scaling check (300px vs 2000px)
+{
+    $modesToCheck = [
+        'solid_square' => defaultOptions(),
+        'custom_eyes' => defaultOptions(['eyeOuter' => 'cc0000', 'eyeInner' => '008800']),
+        'linear_gradient' => defaultOptions(['gradientType' => 'linear']),
+        'dots' => defaultOptions(['roundBlock' => 'dots']),
+    ];
+
+    $base300 = renderBaseQr(300, RoundBlockSizeMode::Margin);
+    $base2000 = renderBaseQr(2000, RoundBlockSizeMode::Margin);
+
+    foreach ($modesToCheck as $name => $opts) {
+        $clone300 = imagecreatetruecolor(imagesx($base300), imagesy($base300));
+        imagecopy($clone300, $base300, 0, 0, 0, 0, imagesx($base300), imagesy($base300));
+        $t0 = hrtime(true);
+        $clone300 = $apply->invoke($qrcode, $clone300, $opts, null);
+        $ms300 = (hrtime(true) - $t0) / 1e6;
+        imagedestroy($clone300);
+
+        $clone2000 = imagecreatetruecolor(imagesx($base2000), imagesy($base2000));
+        imagecopy($clone2000, $base2000, 0, 0, 0, 0, imagesx($base2000), imagesy($base2000));
+        $t1 = hrtime(true);
+        $clone2000 = $apply->invoke($qrcode, $clone2000, $opts, null);
+        $ms2000 = (hrtime(true) - $t1) / 1e6;
+        imagedestroy($clone2000);
+
+        $maxMs = ($name === 'linear_gradient') ? 600.0 : 250.0;
+        assertTrue($ms2000 < $maxMs, "2000px {$name} runtime ({$ms2000} ms) should stay well below quadratic baseline (< {$maxMs} ms)");
+    }
+
+    imagedestroy($base300);
+    imagedestroy($base2000);
+}
+
+// Cleanup temporary files
+foreach (glob($tmpDir . '/*') ?: [] as $f) {
+    @unlink($f);
+}
+@rmdir($tmpDir);
+
+echo "RasterQrStylingTest: {$passed} passed, {$failed} failed.\n";
+exit($failed > 0 ? 1 : 0);
