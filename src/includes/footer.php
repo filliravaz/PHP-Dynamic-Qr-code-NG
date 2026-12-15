@@ -8,7 +8,7 @@ $appVersionInfo = function_exists('getAppVersionInfo') ? getAppVersionInfo() : [
 ];
 ?>
 <!-- Control Sidebar -->
-  <aside class="control-sidebar control-sidebar-dark">
+  <aside class="control-sidebar control-sidebar-dark" aria-label="Theme customization">
     <!-- Control sidebar content goes here -->
   </aside>
   <!-- /.control-sidebar -->
