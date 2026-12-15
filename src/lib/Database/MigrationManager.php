@@ -16,6 +16,11 @@ class MigrationManager {
     private static bool $checkedInThisProcess = false;
 
     /**
+     * Optional directory override for marker files (defaults to sys_get_temp_dir()).
+     */
+    private static ?string $markerDirectory = null;
+
+    /**
      * Retrieve list of registered migrations in chronological execution order.
      *
      * @return array<string, callable>
@@ -31,9 +36,107 @@ class MigrationManager {
      * Get the latest target schema version.
      */
     public static function getLatestVersion(): string {
-        $migrations = self::getMigrations();
+        $migrations = static::getMigrations();
         $keys = array_keys($migrations);
         return (string)end($keys);
+    }
+
+    /**
+     * Get the directory used to store migration marker files.
+     */
+    public static function getMarkerDirectory(): string {
+        return self::$markerDirectory !== null ? self::$markerDirectory : sys_get_temp_dir();
+    }
+
+    /**
+     * Override the directory used to store migration marker files (primarily for tests).
+     * Pass null to restore the default sys_get_temp_dir().
+     */
+    public static function setMarkerDirectory(?string $directory): void {
+        self::$markerDirectory = $directory;
+    }
+
+    /**
+     * Compute the versioned, connection-scoped marker file path.
+     */
+    public static function getMarkerFilePath(?string $prefix = null, ?string $version = null): string {
+        $host = defined('DATABASE_HOST') ? (string)DATABASE_HOST : 'localhost';
+        $port = defined('DATABASE_PORT') ? (string)(int)DATABASE_PORT : '3306';
+        $name = defined('DATABASE_NAME') ? (string)DATABASE_NAME : 'qrcode';
+        $resolvedPrefix = $prefix !== null ? $prefix : (defined('DATABASE_PREFIX') ? (string)DATABASE_PREFIX : '');
+        $resolvedVersion = $version !== null ? $version : static::getLatestVersion();
+
+        $keyMaterial = implode("\0", [$host, $port, $name, $resolvedPrefix, $resolvedVersion]);
+        $hash = hash('sha256', $keyMaterial);
+        $dir = rtrim(self::getMarkerDirectory(), DIRECTORY_SEPARATOR);
+
+        return $dir . DIRECTORY_SEPARATOR . 'php_dynamic_qrcode_schema_' . $hash . '.marker';
+    }
+
+    /**
+     * Reset both in-process and local filesystem migration cache state.
+     * Useful for tests and explicit upgrades via src/upgrade/upgrade.php.
+     */
+    public static function resetCache(?string $prefix = null, ?string $version = null): void {
+        self::$checkedInThisProcess = false;
+
+        $markerPath = static::getMarkerFilePath($prefix, $version);
+        if (is_file($markerPath)) {
+            @unlink($markerPath);
+        }
+        clearstatcache(true, $markerPath);
+    }
+
+    /**
+     * Check whether a valid local marker file exists for the target schema version.
+     */
+    protected static function hasValidMarkerFile(string $prefix, string $version): bool {
+        $markerPath = static::getMarkerFilePath($prefix, $version);
+        if (!is_file($markerPath)) {
+            return false;
+        }
+
+        $content = @file_get_contents($markerPath);
+        if ($content === false) {
+            return false;
+        }
+
+        return trim($content) === $version;
+    }
+
+    /**
+     * Atomically write the local marker file after verifying the schema is up to date.
+     * Falls back safely (returns false without throwing) if the temp directory is not writable.
+     */
+    protected static function writeMarkerFile(string $prefix, string $version): bool {
+        $dir = self::getMarkerDirectory();
+        if ($dir === '' || !is_dir($dir) || !is_writable($dir)) {
+            return false;
+        }
+
+        $markerPath = static::getMarkerFilePath($prefix, $version);
+        try {
+            $suffix = bin2hex(random_bytes(8));
+        } catch (\Throwable $e) {
+            $suffix = str_replace('.', '', uniqid('', true));
+        }
+
+        $tmpPath = $markerPath . '.tmp.' . getmypid() . '.' . $suffix;
+        $written = @file_put_contents($tmpPath, $version . "\n", LOCK_EX);
+        if ($written === false) {
+            @unlink($tmpPath);
+            return false;
+        }
+
+        @chmod($tmpPath, 0644);
+
+        if (!@rename($tmpPath, $markerPath)) {
+            @unlink($tmpPath);
+            return false;
+        }
+
+        clearstatcache(true, $markerPath);
+        return true;
     }
 
     /**
@@ -74,7 +177,12 @@ class MigrationManager {
         }
 
         $prefix = defined('DATABASE_PREFIX') ? (string)DATABASE_PREFIX : '';
-        $latestVersion = self::getLatestVersion();
+        $latestVersion = static::getLatestVersion();
+
+        if (static::hasValidMarkerFile($prefix, $latestVersion)) {
+            self::$checkedInThisProcess = true;
+            return;
+        }
 
         $shouldClose = false;
         if ($conn === null) {
@@ -97,6 +205,7 @@ class MigrationManager {
                 if ($fastCheck && $fastCheck->num_rows > 0) {
                     $fastCheck->close();
                     self::$checkedInThisProcess = true;
+                    static::writeMarkerFile($prefix, $latestVersion);
                     return;
                 }
                 if ($fastCheck) {
@@ -121,6 +230,7 @@ class MigrationManager {
                     if ($verCheck && $verCheck->num_rows > 0) {
                         $verCheck->close();
                         self::$checkedInThisProcess = true;
+                        static::writeMarkerFile($prefix, $latestVersion);
                         return;
                     }
                     if ($verCheck) {
@@ -132,8 +242,9 @@ class MigrationManager {
 
                 // Check if database is empty
                 if (self::isDatabaseEmpty($conn, $prefix)) {
-                    self::seedDatabase($conn, $prefix, $logger);
+                    static::seedDatabase($conn, $prefix, $logger);
                     self::$checkedInThisProcess = true;
+                    static::writeMarkerFile($prefix, $latestVersion);
                 } else {
                     // Check if genuine legacy v1 database (needs 2.0.0 migration with operator assignment)
                     if (self::isLegacyV1Database($conn, $prefix)) {
@@ -165,8 +276,9 @@ class MigrationManager {
                     }
 
                     // Run incremental migrations (2.0.1+, etc.)
-                    self::executePendingMigrations($conn, $prefix, $logger, $operatorId);
+                    static::executePendingMigrations($conn, $prefix, $logger, $operatorId);
                     self::$checkedInThisProcess = true;
+                    static::writeMarkerFile($prefix, $latestVersion);
                 }
             } finally {
                 self::releaseLock($conn, $prefix);
@@ -593,7 +705,7 @@ class MigrationManager {
         self::provisionDefaultSuperadmin($conn, $prefix, $logger);
 
         // Mark all registered migrations as applied
-        $migrations = self::getMigrations();
+        $migrations = static::getMigrations();
         foreach (array_keys($migrations) as $vName) {
             self::recordVersion($conn, $prefix, $vName);
         }
@@ -611,7 +723,7 @@ class MigrationManager {
         }
 
         try {
-            self::executePendingMigrations($conn, $prefix, $logger, $operatorId);
+            static::executePendingMigrations($conn, $prefix, $logger, $operatorId);
         } finally {
             self::releaseLock($conn, $prefix);
         }
@@ -620,7 +732,7 @@ class MigrationManager {
     /**
      * Execute unapplied migrations in chronological sequence.
      */
-    private static function executePendingMigrations(\mysqli $conn, string $prefix, ?callable $logger = null, ?int $operatorId = null): void {
+    protected static function executePendingMigrations(\mysqli $conn, string $prefix, ?callable $logger = null, ?int $operatorId = null): void {
         $verTable = $prefix . 'schema_version';
         self::executeQuery($conn, "CREATE TABLE IF NOT EXISTS `{$verTable}` (
           `version` varchar(20) NOT NULL,
@@ -637,7 +749,7 @@ class MigrationManager {
             $res->close();
         }
 
-        $migrations = self::getMigrations();
+        $migrations = static::getMigrations();
         $executed = 0;
 
         foreach ($migrations as $version => $callback) {
@@ -652,7 +764,7 @@ class MigrationManager {
         }
 
         if ($executed === 0) {
-            self::log($logger, "Database schema is up to date (version " . self::getLatestVersion() . ").");
+            self::log($logger, "Database schema is up to date (version " . static::getLatestVersion() . ").");
         }
     }
 
