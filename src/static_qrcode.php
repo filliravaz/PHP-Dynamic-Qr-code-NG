@@ -152,10 +152,10 @@ if (isset($_SESSION['type']) && $_SESSION['type'] === 'super') {
     require_once BASE_PATH . '/lib/Users/Users.php';
     $allUsers = (new Users())->getAllUsers();
 }
+$pageTitle = $edit ? 'Edit Static QR Code' : 'Add Static QR Code';
 ?>
 <!DOCTYPE html>
 <html lang="en">
-    <title>Qrcode Generator</title>
     <head>
     <?php include './includes/head.php'; ?>
     </head>
@@ -170,7 +170,7 @@ if (isset($_SESSION['type']) && $_SESSION['type'] === 'super') {
   <!-- /.Main Sidebar Container -->
 
   <!-- Content Wrapper. Contains page content -->
-  <div class="content-wrapper">
+  <main id="main-content" class="content-wrapper" tabindex="-1">
     <!-- Content Header (Page header) -->
     <div class="content-header">
       <div class="container-fluid">
@@ -195,7 +195,7 @@ if (isset($_SESSION['type']) && $_SESSION['type'] === 'super') {
                 <div class="<?php echo $edit ? 'col-12' : 'col-xl-8 col-lg-7'; ?>">
                     <div class="card card-primary card-outline">
                         <div class="card-header">
-                            <h3 class="card-title font-weight-bold"><i class="fas fa-qrcode mr-2"></i><?php echo ($edit) ? "Edit Static QR Code" : "Static QR Code Generator"; ?></h3>
+                            <h2 class="card-title font-weight-bold"><i class="fas fa-qrcode mr-2" aria-hidden="true"></i><?php echo ($edit) ? "Edit Static QR Code" : "Static QR Code Generator"; ?></h2>
                         </div>
                         <?php if($edit) {?>
                             <form class="form" action="" method="post" id="static_form" enctype="multipart/form-data">
@@ -221,7 +221,7 @@ if (isset($_SESSION['type']) && $_SESSION['type'] === 'super') {
             </div>
         </div><!--/. container-fluid -->
     </section><!-- /.content -->
-  </div><!-- /.content-wrapper -->
+  </main><!-- /.content-wrapper -->
 
 <!-- Footer and scripts -->
 <?php include './includes/footer.php'; ?>

@@ -102,7 +102,6 @@ if (is_array($createdQrcode_static)) {
         }
     }
 }
-
 $static_sixday   = $staticByDay[$chartDates[0]];
 $static_fiveday  = $staticByDay[$chartDates[1]];
 $static_fourday  = $staticByDay[$chartDates[2]];
@@ -110,11 +109,21 @@ $static_threeday = $staticByDay[$chartDates[3]];
 $static_twoday   = $staticByDay[$chartDates[4]];
 $static_oneday   = $staticByDay[$chartDates[5]];
 $static_today    = $staticByDay[$chartDates[6]];
+
+$pageTitle = 'Dashboard';
+$chart_days = [];
+foreach ($chartDates as $chartDate) {
+    $chart_days[] = [
+        'date' => $chartDate,
+        'dynamic' => (int)$dynamicByDay[$chartDate],
+        'static' => (int)$staticByDay[$chartDate],
+        'scans' => (int)$scanByDay[$chartDate],
+    ];
+}
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
-    <title>Qr Code Generator</title>
     <head>
     <?php include './includes/head.php'; ?>
     </head>
@@ -130,7 +139,7 @@ $static_today    = $staticByDay[$chartDates[6]];
             <!-- /.Main Sidebar Container -->
 
             <!-- Content Wrapper. Contains page content -->
-            <div class="content-wrapper">
+            <main id="main-content" class="content-wrapper" tabindex="-1">
                 <!-- Content Header (Page header) -->
                 <div class="content-header">
                     <div class="container-fluid">
@@ -207,12 +216,12 @@ $static_today    = $staticByDay[$chartDates[6]];
                                 <!-- Created chart -->
                                 <div class="card card-primary">
                                     <div class="card-header">
-                                        <h3 class="card-title">Qr codes created in the last week</h3>
+                                        <h2 class="card-title">Qr codes created in the last week</h2>
 
                                         <div class="card-tools">
-                                            <button type="button" class="btn btn-tool" data-card-widget="collapse"><i class="fas fa-minus"></i>
+                                            <button type="button" class="btn btn-tool" data-card-widget="collapse" aria-label="Collapse QR codes created in the last week card" aria-expanded="true"><i class="fas fa-minus" aria-hidden="true"></i>
                                             </button>
-                                            <button type="button" class="btn btn-tool" data-card-widget="remove"><i class="fas fa-times"></i></button>
+                                            <button type="button" class="btn btn-tool" data-card-widget="remove" aria-label="Remove QR codes created in the last week card"><i class="fas fa-times" aria-hidden="true"></i></button>
                                         </div>
                                     </div>
                                     <div class="card-body">
@@ -233,7 +242,28 @@ $static_today    = $staticByDay[$chartDates[6]];
                                                 </div>
                                             </div>
                     
-                                            <canvas id="created-chart" height="400" width="958" class="chartjs-render-monitor" style="display: block; height: 200px; width: 479px;"></canvas>
+                                            <canvas id="created-chart" role="img" aria-label="Line chart of dynamic and static QR codes created in the last 7 days" aria-describedby="created-chart-table" height="400" width="958" class="chartjs-render-monitor" style="display: block; height: 200px; width: 479px;"></canvas>
+                                            <div class="sr-only">
+                                                <table id="created-chart-table">
+                                                    <caption>QR codes created in the last 7 days</caption>
+                                                    <thead>
+                                                        <tr>
+                                                            <th scope="col">Date</th>
+                                                            <th scope="col">Dynamic QR codes</th>
+                                                            <th scope="col">Static QR codes</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        <?php foreach ($chart_days as $day): ?>
+                                                        <tr>
+                                                            <th scope="row"><?php echo htmlspecialchars($day['date'], ENT_QUOTES, 'UTF-8'); ?></th>
+                                                            <td><?php echo (int)$day['dynamic']; ?></td>
+                                                            <td><?php echo (int)$day['static']; ?></td>
+                                                        </tr>
+                                                        <?php endforeach; ?>
+                                                    </tbody>
+                                                </table>
+                                            </div>
                                         </div>
 
                                         <div class="d-flex flex-row justify-content-end">
@@ -253,23 +283,42 @@ $static_today    = $staticByDay[$chartDates[6]];
                                 <section class="connectedSortable">
                                     <div class="card bg-gradient-info">
                                         <div class="card-header border-0">
-                                            <h3 class="card-title">
-                                                <i class="fas fa-th mr-1"></i>
+                                            <h2 class="card-title">
+                                                <i class="fas fa-th mr-1" aria-hidden="true"></i>
                                                 Scan Graph
-                                                </h3>
+                                            </h2>
 
                                             <div class="card-tools">
-                                                <button type="button" class="btn bg-info btn-sm" data-card-widget="collapse">
-                                                    <i class="fas fa-minus"></i>
+                                                <button type="button" class="btn bg-info btn-sm" data-card-widget="collapse" aria-label="Collapse Scan Graph card" aria-expanded="true">
+                                                    <i class="fas fa-minus" aria-hidden="true"></i>
                                                 </button>
-                                                <button type="button" class="btn bg-info btn-sm" data-card-widget="remove">
-                                                    <i class="fas fa-times"></i>
+                                                <button type="button" class="btn bg-info btn-sm" data-card-widget="remove" aria-label="Remove Scan Graph card">
+                                                    <i class="fas fa-times" aria-hidden="true"></i>
                                                 </button>
                                             </div>
                                         </div>
                                         
                                         <div class="card-body">
-                                            <canvas class="chart" id="scan-chart" style="min-height: 313px; height: 250px; max-height: 250px; max-width: 100%;"></canvas>
+                                            <canvas class="chart" id="scan-chart" role="img" aria-label="Line chart of QR code scans in the last 7 days" aria-describedby="scan-chart-table" style="min-height: 313px; height: 250px; max-height: 250px; max-width: 100%;"></canvas>
+                                            <div class="sr-only">
+                                                <table id="scan-chart-table">
+                                                    <caption>QR code scans in the last 7 days</caption>
+                                                    <thead>
+                                                        <tr>
+                                                            <th scope="col">Date</th>
+                                                            <th scope="col">Scans</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        <?php foreach ($chart_days as $day): ?>
+                                                        <tr>
+                                                            <th scope="row"><?php echo htmlspecialchars($day['date'], ENT_QUOTES, 'UTF-8'); ?></th>
+                                                            <td><?php echo (int)$day['scans']; ?></td>
+                                                        </tr>
+                                                        <?php endforeach; ?>
+                                                    </tbody>
+                                                </table>
+                                            </div>
                                         </div>
                                     </div>
                                 </section>
@@ -278,7 +327,7 @@ $static_today    = $staticByDay[$chartDates[6]];
                         
                     </div><!--/. container-fluid -->
                 </section><!-- /.content -->
-            </div><!-- /.content-wrapper -->
+            </main><!-- /.content-wrapper -->
         
 
         <!-- Footer and scripts -->
@@ -290,8 +339,23 @@ $static_today    = $staticByDay[$chartDates[6]];
         $(function () {
   'use strict'
 
+  function getThemeColors() {
+    if (typeof window.getChartThemeColors === 'function') {
+      return window.getChartThemeColors()
+    }
+    var isDark = document.body && document.body.classList.contains('dark-mode')
+    return {
+      createdTicks: isDark ? '#e9ecef' : '#495057',
+      createdDynamic: isDark ? '#66b2ff' : '#0062cc',
+      createdStatic: isDark ? '#c2c9d1' : '#596068',
+      createdGrid: isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.2)'
+    }
+  }
+
+  var chartColors = getThemeColors()
+
   var ticksStyle = {
-    fontColor: '#495057',
+    fontColor: chartColors.createdTicks,
     fontStyle: 'bold'
   }
 
@@ -301,49 +365,24 @@ $static_today    = $staticByDay[$chartDates[6]];
   var $createdChart = $('#created-chart')
   var createdChart  = new Chart($createdChart, {
     data   : {
-      labels  : [   
-                    '<?php echo $chartDates[0]; ?>', 
-                    '<?php echo $chartDates[1]; ?>', 
-                    '<?php echo $chartDates[2]; ?>', 
-                    '<?php echo $chartDates[3]; ?>', 
-                    '<?php echo $chartDates[4]; ?>', 
-                    '<?php echo $chartDates[5]; ?>', 
-                    '<?php echo $chartDates[6]; ?>'
-                ],
+      labels  : <?php echo json_encode(array_column($chart_days, 'date')); ?>,
       datasets: [{
         type                : 'line',
-        data                : [
-                                <?php echo $dynamic_sixday ?>, 
-                                <?php echo $dynamic_fiveday ?>, 
-                                <?php echo $dynamic_fourday ?>,
-                                <?php echo $dynamic_threeday ?>,
-                                <?php echo $dynamic_twoday ?>,
-                                <?php echo $dynamic_oneday ?>,
-                                <?php echo $dynamic_today ?>,
-
-                            ],
+        data                : <?php echo json_encode(array_column($chart_days, 'dynamic')); ?>,
         backgroundColor     : 'transparent',
-        borderColor         : '#007bff',
-        pointBorderColor    : '#007bff',
-        pointBackgroundColor: '#007bff',
+        borderColor         : chartColors.createdDynamic,
+        pointBorderColor    : chartColors.createdDynamic,
+        pointBackgroundColor: chartColors.createdDynamic,
         fill                : false
       },
         {
           type                : 'line',
-          data                : [
-                                <?php echo $static_sixday ?>, 
-                                <?php echo $static_fiveday ?>, 
-                                <?php echo $static_fourday ?>,
-                                <?php echo $static_threeday ?>,
-                                <?php echo $static_twoday ?>,
-                                <?php echo $static_oneday ?>,
-                                <?php echo $static_today ?>,
-
-                            ],
-          backgroundColor     : 'tansparent',
-          borderColor         : '#ced4da',
-          pointBorderColor    : '#ced4da',
-          pointBackgroundColor: '#ced4da',
+          data                : <?php echo json_encode(array_column(, 'static')); ?>,
+          backgroundColor     : 'transparent',
+          borderColor         : chartColors.createdStatic,
+          borderDash          : [6, 4],
+          pointBorderColor    : chartColors.createdStatic,
+          pointBackgroundColor: chartColors.createdStatic,
           fill                : false
         }]
     },
@@ -366,7 +405,7 @@ $static_today    = $staticByDay[$chartDates[6]];
           gridLines: {
             display      : true,
             lineWidth    : '4px',
-            color        : 'rgba(0, 0, 0, .2)',
+            color        : chartColors.createdGrid,
             zeroLineColor: 'transparent'
           },
           ticks    : $.extend({
@@ -379,10 +418,24 @@ $static_today    = $staticByDay[$chartDates[6]];
           gridLines: {
             display: false
           },
-          ticks    : ticksStyle
+          ticks    : $.extend({}, ticksStyle)
         }]
       }
     }
+  })
+
+  document.addEventListener('theme:changed', function () {
+    var colors = getThemeColors()
+    createdChart.data.datasets[0].borderColor = colors.createdDynamic
+    createdChart.data.datasets[0].pointBorderColor = colors.createdDynamic
+    createdChart.data.datasets[0].pointBackgroundColor = colors.createdDynamic
+    createdChart.data.datasets[1].borderColor = colors.createdStatic
+    createdChart.data.datasets[1].pointBorderColor = colors.createdStatic
+    createdChart.data.datasets[1].pointBackgroundColor = colors.createdStatic
+    createdChart.options.scales.yAxes[0].ticks.fontColor = colors.createdTicks
+    createdChart.options.scales.yAxes[0].gridLines.color = colors.createdGrid
+    createdChart.options.scales.xAxes[0].ticks.fontColor = colors.createdTicks
+    createdChart.update()
   })
 })
         </script>
@@ -402,16 +455,21 @@ $(function () {
   var salesGraphChartCanvas = $('#scan-chart').get(0).getContext('2d');
   //$('#revenue-chart').get(0).getContext('2d');
 
+  function getScanThemeColors() {
+    if (typeof window.getChartThemeColors === 'function') {
+      return window.getChartThemeColors();
+    }
+    return {
+      scanLine: '#ffffff',
+      scanTicks: '#ffffff',
+      scanGrid: 'rgba(255, 255, 255, 0.35)'
+    };
+  }
+
+  var scanColors = getScanThemeColors();
+
   var salesGraphChartData = {
-    labels  : [   
-                    '<?php echo $chartDates[0]; ?>', 
-                    '<?php echo $chartDates[1]; ?>', 
-                    '<?php echo $chartDates[2]; ?>', 
-                    '<?php echo $chartDates[3]; ?>', 
-                    '<?php echo $chartDates[4]; ?>', 
-                    '<?php echo $chartDates[5]; ?>', 
-                    '<?php echo $chartDates[6]; ?>'
-                ],
+    labels  : <?php echo json_encode(array_column($chart_days, 'date')); ?>,
     datasets: [
       {
         label               : 'Scan',
@@ -419,21 +477,13 @@ $(function () {
         borderWidth         : 2,
         lineTension         : 0,
         spanGaps : true,
-        borderColor         : '#efefef',
+        borderColor         : scanColors.scanLine,
         pointRadius         : 3,
         pointHoverRadius    : 7,
-        pointColor          : '#efefef',
-        pointBackgroundColor: '#efefef',
-        data                : [
-                                <?php echo $scan_sixday ?>, 
-                                <?php echo $scan_fiveday ?>, 
-                                <?php echo $scan_fourday ?>,
-                                <?php echo $scan_threeday ?>,
-                                <?php echo $scan_twoday ?>,
-                                <?php echo $scan_oneday ?>,
-                                <?php echo $scan_today ?>,
-
-                            ],
+        pointColor          : scanColors.scanLine,
+        pointBorderColor    : scanColors.scanLine,
+        pointBackgroundColor: scanColors.scanLine,
+        data                : <?php echo json_encode(array_column(, 'scans')); ?>,
       }
     ]
   }
@@ -447,23 +497,23 @@ $(function () {
     scales: {
       xAxes: [{
         ticks : {
-          fontColor: '#efefef',
+          fontColor: scanColors.scanTicks,
         },
         gridLines : {
           display : false,
-          color: '#efefef',
+          color: scanColors.scanGrid,
           drawBorder: false,
         }
       }],
       yAxes: [{
         ticks : {
           stepSize: 2,
-          fontColor: '#efefef',
+          fontColor: scanColors.scanTicks,
           suggestedMax: 30,
         },
         gridLines : {
           display : true,
-          color: '#efefef',
+          color: scanColors.scanGrid,
           drawBorder: false,
         }
       }]
@@ -477,6 +527,19 @@ $(function () {
       options: salesGraphChartOptions
     }
   )
+
+  document.addEventListener('theme:changed', function () {
+    var colors = getScanThemeColors();
+    salesGraphChart.data.datasets[0].borderColor = colors.scanLine;
+    salesGraphChart.data.datasets[0].pointColor = colors.scanLine;
+    salesGraphChart.data.datasets[0].pointBorderColor = colors.scanLine;
+    salesGraphChart.data.datasets[0].pointBackgroundColor = colors.scanLine;
+    salesGraphChart.options.scales.xAxes[0].ticks.fontColor = colors.scanTicks;
+    salesGraphChart.options.scales.xAxes[0].gridLines.color = colors.scanGrid;
+    salesGraphChart.options.scales.yAxes[0].ticks.fontColor = colors.scanTicks;
+    salesGraphChart.options.scales.yAxes[0].gridLines.color = colors.scanGrid;
+    salesGraphChart.update();
+  });
 
 })
         </script>

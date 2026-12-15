@@ -42,11 +42,11 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
             $user_instance->addUser($_POST);
     }
 }
+$pageTitle = $edit ? 'Update User' : 'Add User';
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
-    <title>Qrcode Generator</title>
     <head>
     <?php include './includes/head.php'; ?>
     </head>
@@ -61,7 +61,7 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
     <!-- /.Main Sidebar Container -->
 
   <!-- Content Wrapper. Contains page content -->
-  <div class="content-wrapper">
+  <main id="main-content" class="content-wrapper" tabindex="-1">
     <!-- Content Header (Page header) -->
     <div class="content-header">
       <div class="container-fluid">
@@ -84,7 +84,7 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
     
             <div class="card card-primary">
                 <div class="card-header">
-                    <h3 class="card-title">Enter the requested data</h3>
+                    <h2 class="card-title">Enter the requested data</h2>
                 </div>
 	            <form class="well form-horizontal" action="" method="post" id="contact_form" enctype="multipart/form-data">
 	                <div class="card-body">
@@ -98,7 +98,7 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
 
         </div><!--/. container-fluid -->
     </section><!-- /.content -->
-  </div><!-- /.content-wrapper -->
+  </main><!-- /.content-wrapper -->
 
 <!-- Footer and scripts -->
 <?php include './includes/footer.php'; ?>
