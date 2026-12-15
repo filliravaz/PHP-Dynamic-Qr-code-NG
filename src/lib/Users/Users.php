@@ -171,6 +171,9 @@ class Users
 
         $roleChanged = ($currentUser['type'] !== $input_data['type']);
         if ($roleChanged && empty($data_to_db['session_version'])) {
+            $data_to_db['series_id'] = null;
+            $data_to_db['remember_token'] = null;
+            $data_to_db['expires'] = null;
             $data_to_db['session_version'] = (int)($currentUser['session_version'] ?? 1) + 1;
             if (isset($_SESSION['user_id']) && (int)$_SESSION['user_id'] === $userId) {
                 $_SESSION['session_version'] = $data_to_db['session_version'];
@@ -222,6 +225,9 @@ class Users
         if ($stat) {
             if ($isDemotingSuper) {
                 $db->commit();
+            }
+            if ($roleChanged && isset($_SESSION['user_id']) && (int)$_SESSION['user_id'] === $userId) {
+                clearAuthCookie();
             }
             $this->success('User updated successfully!');
         } else {
