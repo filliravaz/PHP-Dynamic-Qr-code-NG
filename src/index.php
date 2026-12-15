@@ -377,7 +377,7 @@ foreach ($chartDates as $chartDate) {
       },
         {
           type                : 'line',
-          data                : <?php echo json_encode(array_column(, 'static')); ?>,
+          data                : <?php echo json_encode(array_column($chart_days, 'static')); ?>,
           backgroundColor     : 'transparent',
           borderColor         : chartColors.createdStatic,
           borderDash          : [6, 4],
@@ -483,7 +483,7 @@ $(function () {
         pointColor          : scanColors.scanLine,
         pointBorderColor    : scanColors.scanLine,
         pointBackgroundColor: scanColors.scanLine,
-        data                : <?php echo json_encode(array_column(, 'scans')); ?>,
+        data                : <?php echo json_encode(array_column($chart_days, 'scans')); ?>,
       }
     ]
   }
