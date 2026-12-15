@@ -24,49 +24,29 @@
     
 
     <div class="col-sm-4">
-        <label for="state">Redirect to url *</label>
-        
-        <div class="form-group">
-            <label class="radio-inline">
-            <input type="radio" name="state" value="enable" <?php echo ($edit &&$dynamic_qrcode['state'] =='enable') ? "checked": "" ; ?> required="required" id="enable"/> Enable</label>
-            
-            <label class="radio-inline">
-            <input type="radio" name="state" value="disable" <?php echo ($edit && $dynamic_qrcode['state'] =='disable')? "checked": "" ; ?> required="required" id="disable"/> Disable</label>
-        </div>
+        <?php
+        echo renderRadioGroup(
+            'Redirect to url *',
+            'state',
+            [
+                ['value' => 'enable', 'label' => 'Enable', 'id' => 'enable'],
+                ['value' => 'disable', 'label' => 'Disable', 'id' => 'disable'],
+            ],
+            $edit ? ($dynamic_qrcode['state'] ?? null) : null,
+            ['inline' => true, 'required' => true]
+        );
+        ?>
     </div>
 
-    <?php if($_SESSION['type'] ===  'super') { ?>
-    <div class="col-sm-4">
-        <div class="form-group">
-            <label for="id_owner">Owner *</label>
-            <select name="id_owner" class="form-control">
-                <option value="" <?php echo empty($dynamic_qrcode['id_owner']) ? 'selected' : ''; ?>>Unassigned (superuser only)</option>
-                <?php
-                require_once BASE_PATH . '/lib/Users/Users.php';
-                $users_instance = new Users();
-                $users = $users_instance->getAllUsers();
-                $currentOwnerId = !empty($dynamic_qrcode['id_owner']) ? (int)$dynamic_qrcode['id_owner'] : null;
-                $ownerFound = false;
-                if (is_array($users)) {
-                    foreach ($users as $user) {
-                        $isMatch = ($currentOwnerId !== null && (int)$user['id'] === $currentOwnerId);
-                        if ($isMatch) {
-                            $ownerFound = true;
-                        }
-                        $selected = $isMatch ? 'selected' : '';
-                        echo '<option value="' . (int)$user["id"] . '" ' . $selected . '>' . htmlspecialchars($user["username"], ENT_QUOTES, 'UTF-8') . '</option>';
-                    }
-                }
-                if ($currentOwnerId !== null && !$ownerFound) {
-                    echo '<option value="' . $currentOwnerId . '" selected>Current Owner (ID: ' . $currentOwnerId . ' - unavailable)</option>';
-                }
-                ?>
-            </select>
-        </div>
-    </div>
-    <?php } else { ?>
-        <input type="hidden" name="id_owner" value="<?php echo (int)$_SESSION["user_id"];?>"/>
-    <?php } ?>
+    <?php
+    echo renderOwnerSelect([
+        'id' => 'id_owner',
+        'selected' => !empty($dynamic_qrcode['id_owner']) ? (int)$dynamic_qrcode['id_owner'] : null,
+        'empty_label' => 'Unassigned (superuser only)',
+        'col_class' => 'col-sm-4',
+        'preserve_unavailable' => true,
+    ]);
+    ?>
 
     <input type="hidden" name="csrf_token" value="<?php echo getCsrfToken(); ?>"/>
     <input type="hidden" name="id" value="<?php echo (int)$dynamic_qrcode['id'];?>"/>

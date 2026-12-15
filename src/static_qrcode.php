@@ -230,14 +230,16 @@ $pageTitle = $edit ? 'Edit Static QR Code' : 'Add Static QR Code';
 <!-- Page script -->
 <script type="text/javascript" nonce="<?php echo cspNonce(); ?>">
 $(document).ready(function(){
-   if ($('#static_form').length && $.fn.validate) {
-   $('#static_form').validate({
-       rules: {
-            filename: {
-                required: true,
-            },
-        }
-    });
+   if ($.fn.validate) {
+       $('#static_form, .static-qr-form').each(function() {
+           $(this).validate({
+               rules: {
+                    filename: {
+                        required: true,
+                    },
+                }
+            });
+       });
    }
 });
 </script>

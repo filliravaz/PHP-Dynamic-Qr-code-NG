@@ -8,6 +8,7 @@
 						    
 						    <!-- SEARCH -->
 							<div class="col-5 col-md-2">
+								<label for="input_search" class="sr-only">Search</label>
 								<div class="input-group">
 									<input type="text" class="form-control" placeholder="Search" id="input_search" name="search_str" value="<?php echo htmlspecialchars($search_str??'', ENT_QUOTES, 'UTF-8'); ?>">
 									<div class="input-group-append">
@@ -20,7 +21,8 @@
 							
 							<!-- ORDER BY -->
 							<div class="col-5 col-md-1">
-								<select name="order_by" class="form-control">
+								<label for="input_order_by" class="sr-only">Order by</label>
+								<select name="order_by" id="input_order_by" class="form-control">
                 <?php
 foreach ($options as $opt_value => $opt_name):
 	($order_by === $opt_value) ? $selected = 'selected' : $selected = '';
@@ -32,6 +34,7 @@ endforeach;
 							
 							<!-- ASCENDING ORDER -->
 							<div class="col-5 col-md-1">
+								<label for="input_order" class="sr-only">Sort direction</label>
 								<select name="order_dir" class="form-control" id="input_order">
                 <option value="Asc" <?php
 if (strtoupper((string)$order_dir) === 'ASC') {

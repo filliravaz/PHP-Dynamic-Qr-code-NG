@@ -4,15 +4,17 @@
 
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <label>Country Code *</label>
-            <select name="country_code" class="form-control" data-country-code-select="1"></select>
+            <?php $fieldId = formScopedId('phone', 'country_code'); ?>
+            <?php echo renderFormLabel($fieldId, 'Country Code *'); ?>
+            <select id="<?php echo $fieldId; ?>" name="country_code" class="form-control" data-country-code-select="1"></select>
         </div>
     </div>
     
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <label>Phone number * </label>
-            <input type="text" name="phone_number" value="" placeholder="" class="form-control">
+            <?php $fieldId = formScopedId('phone', 'phone_number'); ?>
+            <?php echo renderFormLabel($fieldId, 'Phone number *'); ?>
+            <input type="text" id="<?php echo $fieldId; ?>" name="phone_number" value="" placeholder="" class="form-control">
         </div>
     </div>
     </div>

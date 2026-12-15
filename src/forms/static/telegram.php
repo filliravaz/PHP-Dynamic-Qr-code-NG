@@ -3,19 +3,21 @@
         <div class="row">
             <div class="col-12 col-md-4">
                 <div class="form-group">
-                    <label>Telegram Username or Channel *</label>
+                    <?php $fieldId = formScopedId('telegram', 'username'); ?>
+                    <?php echo renderFormLabel($fieldId, 'Telegram Username or Channel *'); ?>
                     <div class="input-group">
                         <div class="input-group-prepend">
                             <span class="input-group-text">@</span>
                         </div>
-                        <input type="text" name="username" class="form-control" placeholder="username" required="required" pattern="^@?[A-Za-z0-9_]+$" title="Letters, numbers, and underscores only">
+                        <input type="text" id="<?php echo $fieldId; ?>" name="username" class="form-control" placeholder="username" required="required" pattern="^@?[A-Za-z0-9_]+$" title="Letters, numbers, and underscores only">
                     </div>
                 </div>
             </div>
             <div class="col-12 col-md-6">
                 <div class="form-group">
-                    <label>Pre-filled Message (Optional)</label>
-                    <textarea class="form-control" name="message" rows="2" placeholder="Hi! I got your contact from your QR code."></textarea>
+                    <?php $fieldId = formScopedId('telegram', 'message'); ?>
+                    <?php echo renderFormLabel($fieldId, 'Pre-filled Message (Optional)'); ?>
+                    <textarea id="<?php echo $fieldId; ?>" class="form-control" name="message" rows="2" placeholder="Hi! I got your contact from your QR code."></textarea>
                 </div>
             </div>
         </div>

@@ -1,25 +1,32 @@
 <?php
-$optUid = 'opt_' . bin2hex(random_bytes(4));
+if (!function_exists('formUniqueUid')) {
+    require_once BASE_PATH . '/helpers/helpers.php';
+}
+$optUid = formUniqueUid('opt');
+$showOptionsFooter = $qrOptionsShowFooter ?? true;
+$requireColorInputs = $qrOptionsRequireColors ?? false;
+$colorRequiredAttr = $requireColorInputs ? ' required="required"' : '';
+$colorRequiredStar = $requireColorInputs ? ' *' : '';
 ?>
 <div class="col-sm-12 mb-3">
     <div class="row">
         <div class="col-6 col-md-3">
-            <label for="fg_<?php echo $optUid; ?>">Foreground Color</label>
+            <label for="fg_<?php echo $optUid; ?>">Foreground Color<?php echo $colorRequiredStar; ?></label>
             <div class="input-group my-colorpicker2">
                 <div class="input-group-prepend">
                     <span class="input-group-text"><i class="fas fa-square" style="color: #000000;"></i></span>
                 </div>
-                <input type="text" id="fg_<?php echo $optUid; ?>" class="form-control input-foreground" name="foreground" value="#000000">
+                <input type="text" id="fg_<?php echo $optUid; ?>" class="form-control input-foreground" name="foreground" value="#000000"<?php echo $colorRequiredAttr; ?>>
             </div>
         </div>
 
         <div class="col-6 col-md-3">
-            <label for="bg_<?php echo $optUid; ?>">Background Color</label>
+            <label for="bg_<?php echo $optUid; ?>">Background Color<?php echo $colorRequiredStar; ?></label>
             <div class="input-group my-colorpicker2">
                 <div class="input-group-prepend">
                     <span class="input-group-text"><i class="fas fa-square" style="color: #ffffff;"></i></span>
                 </div>
-                <input type="text" id="bg_<?php echo $optUid; ?>" class="form-control input-background" name="background" value="#ffffff">
+                <input type="text" id="bg_<?php echo $optUid; ?>" class="form-control input-background" name="background" value="#ffffff"<?php echo $colorRequiredAttr; ?>>
             </div>
         </div>
 
@@ -185,6 +192,7 @@ $optUid = 'opt_' . bin2hex(random_bytes(4));
     </div>
 </div>
 
+<?php if ($showOptionsFooter): ?>
 <div class="col-sm-12 mb-2">
     <div class="row">
         <div class="col-sm-6">
@@ -206,29 +214,21 @@ $optUid = 'opt_' . bin2hex(random_bytes(4));
             </div>
         </div>
 
-        <?php if(isset($_SESSION['type']) && $_SESSION['type'] === 'super'): ?>
-        <div class="col-sm-3 col-6">
-            <div class="form-group">
-                <label for="id_owner_<?php echo $optUid; ?>">Owner *</label>
-                <select name="id_owner" id="id_owner_<?php echo $optUid; ?>" class="form-control">
-                    <option value="" selected>All</option>
-                    <?php
-                    // PERF-02: Reuse pre-queried user list to prevent 22 duplicate SQL queries across tabs
-                    if (!isset($allUsers)) {
-                        require_once BASE_PATH . '/lib/Users/Users.php';
-                        $users_instance = new Users();
-                        $allUsers = $users_instance->getAllUsers();
-                    }
-                    $users = $allUsers;
-                    foreach ($users as $user) {
-                    ?>
-                    <option value="<?php echo (int)$user["id"];?>"><?php echo htmlspecialchars($user["username"], ENT_QUOTES, 'UTF-8');?></option>
-                    <?php } ?>
-                </select>
-            </div>
-        </div>
-        <?php else: ?>
-        <input type="hidden" name="id_owner" value="<?php echo (int)($_SESSION["user_id"] ?? 0);?>"/>
-        <?php endif; ?>
+        <?php
+        // PERF-02: Reuse pre-queried user list to prevent 22 duplicate SQL queries across tabs
+        if (isset($_SESSION['type']) && $_SESSION['type'] === 'super' && !isset($allUsers)) {
+            require_once BASE_PATH . '/lib/Users/Users.php';
+            $users_instance = new Users();
+            $allUsers = $users_instance->getAllUsers();
+        }
+        echo renderOwnerSelect([
+            'id' => 'id_owner_' . $optUid,
+            'empty_label' => 'All',
+            'users' => $allUsers ?? null,
+            'col_class' => 'col-sm-3 col-6',
+            'preserve_unavailable' => false,
+        ]);
+        ?>
     </div>
 </div>
+<?php endif; ?>

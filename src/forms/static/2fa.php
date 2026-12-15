@@ -4,8 +4,9 @@
 
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <label>Type *</label>
-            <select name="algorithms" class="form-control">
+            <?php $fieldId = formScopedId('twofa', 'algorithms'); ?>
+            <?php echo renderFormLabel($fieldId, 'Type *'); ?>
+            <select id="<?php echo $fieldId; ?>" name="algorithms" class="form-control">
                 <option value="totp" Selected>Time based</option>
                 <option value="hotp">Counter based</option>
             </select>
@@ -14,22 +15,25 @@
     
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <label>Secret *</label>
-            <input type="text" name="secret" value="" placeholder="" class="form-control">
+            <?php $fieldId = formScopedId('twofa', 'secret'); ?>
+            <?php echo renderFormLabel($fieldId, 'Secret *'); ?>
+            <input type="text" id="<?php echo $fieldId; ?>" name="secret" value="" placeholder="" class="form-control">
         </div>
     </div>
     
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <label>Label *</label>
-            <input type="text" name="label" value="" placeholder="" class="form-control">
+            <?php $fieldId = formScopedId('twofa', 'label'); ?>
+            <?php echo renderFormLabel($fieldId, 'Label *'); ?>
+            <input type="text" id="<?php echo $fieldId; ?>" name="label" value="" placeholder="" class="form-control">
         </div>
     </div>
     
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <label>Issuer</label>
-            <input type="text" name="issuer" value="" placeholder="" class="form-control">
+            <?php $fieldId = formScopedId('twofa', 'issuer'); ?>
+            <?php echo renderFormLabel($fieldId, 'Issuer'); ?>
+            <input type="text" id="<?php echo $fieldId; ?>" name="issuer" value="" placeholder="" class="form-control">
         </div>
     </div>
     </div>

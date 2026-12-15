@@ -6,14 +6,16 @@
         <div class="row">
             <div class="col-12 col-md-4">
                 <div class="form-group">
-                    <label>Full Patient / Person Name *</label>
-                    <input type="text" name="name" class="form-control" placeholder="Jane Doe" required="required">
+                    <?php $fieldId = formScopedId('medical', 'name'); ?>
+                    <?php echo renderFormLabel($fieldId, 'Full Patient / Person Name *'); ?>
+                    <input type="text" id="<?php echo $fieldId; ?>" name="name" class="form-control" placeholder="Jane Doe" required="required">
                 </div>
             </div>
             <div class="col-12 col-md-3">
                 <div class="form-group">
-                    <label>Blood Type</label>
-                    <select name="blood_type" class="form-control">
+                    <?php $fieldId = formScopedId('medical', 'blood_type'); ?>
+                    <?php echo renderFormLabel($fieldId, 'Blood Type'); ?>
+                    <select id="<?php echo $fieldId; ?>" name="blood_type" class="form-control">
                         <option value="">Unknown / Not Specified</option>
                         <option value="A+">A+</option>
                         <option value="A-">A-</option>
@@ -28,30 +30,34 @@
             </div>
             <div class="col-12 col-md-5">
                 <div class="form-group">
-                    <label>Emergency Contact (Name & Phone) *</label>
-                    <input type="text" name="emergency_contact" class="form-control" placeholder="John Doe (Spouse) +1 555-0199" required="required">
+                    <?php $fieldId = formScopedId('medical', 'emergency_contact'); ?>
+                    <?php echo renderFormLabel($fieldId, 'Emergency Contact (Name & Phone) *'); ?>
+                    <input type="text" id="<?php echo $fieldId; ?>" name="emergency_contact" class="form-control" placeholder="John Doe (Spouse) +1 555-0199" required="required">
                 </div>
             </div>
         </div>
         <div class="row">
             <div class="col-12 col-md-6">
                 <div class="form-group">
-                    <label>Known Allergies (Food, Meds, Insects)</label>
-                    <input type="text" name="allergies" class="form-control" placeholder="Penicillin, Peanuts, Bee stings">
+                    <?php $fieldId = formScopedId('medical', 'allergies'); ?>
+                    <?php echo renderFormLabel($fieldId, 'Known Allergies (Food, Meds, Insects)'); ?>
+                    <input type="text" id="<?php echo $fieldId; ?>" name="allergies" class="form-control" placeholder="Penicillin, Peanuts, Bee stings">
                 </div>
             </div>
             <div class="col-12 col-md-6">
                 <div class="form-group">
-                    <label>Current Medications</label>
-                    <input type="text" name="medications" class="form-control" placeholder="Insulin, Aspirin 81mg">
+                    <?php $fieldId = formScopedId('medical', 'medications'); ?>
+                    <?php echo renderFormLabel($fieldId, 'Current Medications'); ?>
+                    <input type="text" id="<?php echo $fieldId; ?>" name="medications" class="form-control" placeholder="Insulin, Aspirin 81mg">
                 </div>
             </div>
         </div>
         <div class="row">
             <div class="col-12 col-md-8">
                 <div class="form-group">
-                    <label>Critical Medical Notes / Conditions</label>
-                    <textarea name="notes" class="form-control" rows="2" placeholder="Type 1 Diabetic, wears pacemaker, organ donor"></textarea>
+                    <?php $fieldId = formScopedId('medical', 'notes'); ?>
+                    <?php echo renderFormLabel($fieldId, 'Critical Medical Notes / Conditions'); ?>
+                    <textarea id="<?php echo $fieldId; ?>" name="notes" class="form-control" rows="2" placeholder="Type 1 Diabetic, wears pacemaker, organ donor"></textarea>
                 </div>
             </div>
         </div>

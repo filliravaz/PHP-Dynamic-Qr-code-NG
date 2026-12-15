@@ -111,19 +111,25 @@ $pageTitle = 'Login';
 
       <form method="POST" action="authenticate.php">
         <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken(), ENT_QUOTES, 'UTF-8'); ?>">
-        <div class="input-group mb-3">
-          <input type="text" name="username" class="form-control" placeholder="Username" required="required">
-          <div class="input-group-append">
-            <div class="input-group-text">
-              <span class="fa fa-user"></span>
+        <div class="form-group mb-3">
+          <label for="login_username">Username</label>
+          <div class="input-group">
+            <input type="text" id="login_username" name="username" class="form-control" placeholder="Username" required="required" autocomplete="username">
+            <div class="input-group-append">
+              <div class="input-group-text">
+                <span class="fa fa-user" aria-hidden="true"></span>
+              </div>
             </div>
           </div>
         </div>
-        <div class="input-group mb-3">
-          <input type="password" name="password" class="form-control" placeholder="Password" required="required">
-          <div class="input-group-append">
-            <div class="input-group-text">
-              <span class="fas fa-lock"></span>
+        <div class="form-group mb-3">
+          <label for="login_password">Password</label>
+          <div class="input-group">
+            <input type="password" id="login_password" name="password" class="form-control" placeholder="Password" required="required" autocomplete="current-password">
+            <div class="input-group-append">
+              <div class="input-group-text">
+                <span class="fas fa-lock" aria-hidden="true"></span>
+              </div>
             </div>
           </div>
         </div>

@@ -1,8 +1,9 @@
 <!-- Input forms -->
 <div class="col-sm-4">
 	<div class="form-group">
-		<label>Title: *</label>
-		<input type="text" name="title" value="" placeholder="" class="form-control">
+		<?php $fieldId = formScopedId('event', 'title'); ?>
+		<?php echo renderFormLabel($fieldId, 'Title: *'); ?>
+		<input type="text" id="<?php echo $fieldId; ?>" name="title" value="" placeholder="" class="form-control">
 	</div>
 </div>
 
@@ -11,7 +12,7 @@
    
         <div class="col-6 col-md-4">
             <div class="form-group">
-                <label>Date start: *</label>
+                <?php echo renderFormLabel('start', 'Date start: *'); ?>
                 <div class="input-group">
                     <div class="input-group-prepend">
                       <span class="input-group-text"><i class="far fa-clock"></i></span>
@@ -23,7 +24,7 @@
         
         <div class="col-6 col-md-4">
             <div class="form-group">
-                <label>Date end: *</label>
+                <?php echo renderFormLabel('end', 'Date end: *'); ?>
                 <div class="input-group">
                     <div class="input-group-prepend">
                       <span class="input-group-text"><i class="far fa-clock"></i></span>
@@ -35,8 +36,9 @@
 
 		<div class="col-6 col-md-3">
 			<div class="form-group">
-				<label>Time zone *</label>
-				<select name="timezone" class="form-control">
+				<?php $fieldId = formScopedId('event', 'timezone'); ?>
+				<?php echo renderFormLabel($fieldId, 'Time zone *'); ?>
+				<select id="<?php echo $fieldId; ?>" name="timezone" class="form-control">
 				<?php include BASE_PATH . '/forms/static/timezones.html'; ?> 
 				</select>
 			</div>
@@ -48,22 +50,25 @@
     <div class="row">
         <div class="col-6 col-md-3">
             <div class="form-group">
-                <label>Location: </label>
-                <input type="text" name="location" value="" placeholder="" class="form-control">
+                <?php $fieldId = formScopedId('event', 'location'); ?>
+                <?php echo renderFormLabel($fieldId, 'Location:'); ?>
+                <input type="text" id="<?php echo $fieldId; ?>" name="location" value="" placeholder="" class="form-control">
             </div>
         </div>
     
         <div class="col-6 col-md-5">
             <div class="form-group">
-                <label>Event description </label>
-                <input type="text" name="description" value="" placeholder="" class="form-control">
+                <?php $fieldId = formScopedId('event', 'description'); ?>
+                <?php echo renderFormLabel($fieldId, 'Event description'); ?>
+                <input type="text" id="<?php echo $fieldId; ?>" name="description" value="" placeholder="" class="form-control">
             </div>
         </div>
         
         <div class="col-6 col-md-3">
             <div class="form-group">
-                <label>URL: </label>
-                <input type="url" name="url" value="" placeholder="" class="form-control">
+                <?php $fieldId = formScopedId('event', 'url'); ?>
+                <?php echo renderFormLabel($fieldId, 'URL:'); ?>
+                <input type="url" id="<?php echo $fieldId; ?>" name="url" value="" placeholder="" class="form-control">
             </div>
         </div>
     </div>
