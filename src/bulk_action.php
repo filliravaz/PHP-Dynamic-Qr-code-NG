@@ -5,7 +5,15 @@ require_once BASE_PATH . '/includes/auth_validate.php';
 require_once BASE_PATH . '/lib/DynamicQrcode/DynamicQrcode.php';
 require_once BASE_PATH . '/lib/StaticQrcode/StaticQrcode.php';
 
+if (!defined('MAX_BULK_ITEMS')) {
+    define('MAX_BULK_ITEMS', 100);
+}
+if (!defined('MAX_BULK_ZIP_BYTES')) {
+    define('MAX_BULK_ZIP_BYTES', 50 * 1024 * 1024);
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    header('Content-Type: application/json; charset=utf-8');
     $db = getDbInstance();
     $json = json_decode(file_get_contents('php://input'), true);
 
@@ -52,26 +60,66 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit();
     }
 
-    if ($json["action"] === "download") {
-        $validIds = [];
-        foreach ($params as $param) {
-            $paramId = filter_var($param, FILTER_VALIDATE_INT);
-            if ($paramId !== false && $paramId > 0) {
-                $validIds[] = (int)$paramId;
-            }
-        }
-        $validIds = array_values(array_unique($validIds));
+    if (count($params) > MAX_BULK_ITEMS) {
+        http_response_code(400);
+        echo json_encode([
+            'data' => 'Too many qrcodes selected. Maximum allowed per request is ' . MAX_BULK_ITEMS . '.',
+            'status' => 400,
+            'csrf_token' => getCsrfToken()
+        ]);
+        exit();
+    }
 
+    $validIds = [];
+    foreach ($params as $param) {
+        if (is_bool($param)) {
+            continue;
+        }
+        $paramId = filter_var($param, FILTER_VALIDATE_INT);
+        if ($paramId !== false && $paramId > 0) {
+            $validIds[] = (int)$paramId;
+        }
+    }
+    $validIds = array_values(array_unique($validIds));
+
+    if (count($validIds) === 0) {
+        http_response_code(400);
+        echo json_encode([
+            'data' => 'No valid qrcodes were selected.',
+            'status' => 400,
+            'csrf_token' => getCsrfToken()
+        ]);
+        exit();
+    }
+
+    if ($json["action"] === "download") {
         $instance = ($type === "dynamic") ? new DynamicQrcode() : new StaticQrcode();
         $ownerId = ($_SESSION['type'] !== 'super') ? (int)$_SESSION['user_id'] : null;
         $rows = $instance->getQrcodesByIds($validIds, $ownerId);
 
         $files = [];
+        $totalBytes = 0;
+
         foreach ($rows as $row) {
             if (!empty($row['qrcode'])) {
                 $safeName = basename($row['qrcode']);
                 $filePath = SAVED_QRCODE_DIRECTORY . $safeName;
-                if (file_exists($filePath)) {
+                if (is_file($filePath) && is_readable($filePath)) {
+                    $fileSize = filesize($filePath);
+                    if ($fileSize === false) {
+                        continue;
+                    }
+                    if ($totalBytes + $fileSize > MAX_BULK_ZIP_BYTES) {
+                        http_response_code(400);
+                        echo json_encode([
+                            'data' => 'Selected files exceed the maximum allowed archive size.',
+                            'status' => 400,
+                            'csrf_token' => getCsrfToken()
+                        ]);
+                        exit();
+                    }
+                    $totalBytes += $fileSize;
+
                     $ext = strtolower(pathinfo($safeName, PATHINFO_EXTENSION));
                     $displayName = (!empty($row['filename']) ? basename($row['filename']) : 'qrcode') . '_' . $row['id'] . '.' . $ext;
                     $files[] = [
@@ -131,6 +179,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
             if (!$zip->close() || !file_exists($relative_dir)) {
+                @unlink($relative_dir);
                 http_response_code(500);
                 echo json_encode([
                     'data' => 'Failed to finalize zip archive.',
@@ -162,15 +211,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $instance = new StaticQrcode();
         }
-
-        $validIds = [];
-        foreach ($params as $param) {
-            $paramId = filter_var($param, FILTER_VALIDATE_INT);
-            if ($paramId !== false && $paramId > 0) {
-                $validIds[] = (int)$paramId;
-            }
-        }
-        $validIds = array_values(array_unique($validIds));
 
         try {
             $instance->deleteQrcodes($validIds, true);

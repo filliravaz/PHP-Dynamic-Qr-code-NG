@@ -102,7 +102,7 @@ $pageTitle = 'Login';
 <main id="main-content" tabindex="-1">
     <div class="login-box">
   <div class="login-logo">
-    <img src="dist/img/DynamicQRCode_Original.png" alt="Qrcode Generator" style="width: 95%; height: 95%">
+    <img src="dist/img/DynamicQRCode_Original.png" style="width: 95%; height: 95%" alt="QR Code Generator">
   </div>
   
   <div class="card">
@@ -150,16 +150,13 @@ $pageTitle = 'Login';
           <br>
           <div class="text-center mb-3">
               <div class="card-body p-0">
-				<div class="alert alert-danger alert-dismissable">
-					<button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
-					<?php
-					echo htmlspecialchars($_SESSION['login_failure'], ENT_QUOTES, 'UTF-8');
-					unset($_SESSION['login_failure']);
-					?>
-				</div>
-			   </div>	
-			</div>	
-				<?php endif; ?>
+                <?php
+                echo renderAlert('danger', $_SESSION['login_failure'], ['dismissible' => true]);
+                unset($_SESSION['login_failure']);
+                ?>
+              </div>
+          </div>
+      <?php endif; ?>
       
       
     </div>

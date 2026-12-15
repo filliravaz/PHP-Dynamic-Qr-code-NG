@@ -745,3 +745,153 @@ function cspNonce(): string {
     }
     return $nonce;
 }
+
+/**
+ * Render accessible table row action controls (Edit link, Delete button, optional Download link).
+ *
+ * Uses native <button type="button"> for modal-triggering Delete actions, contextual .sr-only
+ * labels incorporating record name/username and ID, and aria-hidden="true" on decorative icons.
+ *
+ * @param array{
+ *     id: int|string,
+ *     entity: string,
+ *     label?: string|null,
+ *     edit_url: string,
+ *     download_url?: string|null
+ * } $config Action configuration for a single table row.
+ * @return string HTML markup for the row action controls.
+ */
+function renderTableRowActions(array $config): string {
+    $id = (int)($config['id'] ?? 0);
+    $entity = trim((string)($config['entity'] ?? 'record'));
+    $label = trim((string)($config['label'] ?? ''));
+
+    $context = $label !== ''
+        ? sprintf('%s %s (ID %d)', $entity, $label, $id)
+        : sprintf('%s ID %d', $entity, $id);
+
+    $editUrl = htmlspecialchars((string)($config['edit_url'] ?? ''), ENT_QUOTES, 'UTF-8');
+    $editLabel = htmlspecialchars('Edit ' . $context, ENT_QUOTES, 'UTF-8');
+    $deleteLabel = htmlspecialchars('Delete ' . $context, ENT_QUOTES, 'UTF-8');
+
+    $html = '<a href="' . $editUrl . '" class="btn btn-primary">'
+        . '<i class="fas fa-edit" aria-hidden="true"></i>'
+        . '<span class="sr-only">' . $editLabel . '</span>'
+        . '</a> ';
+
+    $html .= '<button type="button" class="btn btn-danger delete_btn" '
+        . 'data-toggle="modal" data-target="#delete-modal" '
+        . 'data-del_id="' . $id . '">'
+        . '<i class="fas fa-trash" aria-hidden="true"></i>'
+        . '<span class="sr-only">' . $deleteLabel . '</span>'
+        . '</button>';
+
+    if (!empty($config['download_url'])) {
+        $downloadUrl = htmlspecialchars((string)$config['download_url'], ENT_QUOTES, 'UTF-8');
+        $downloadLabel = htmlspecialchars('Download ' . $context, ENT_QUOTES, 'UTF-8');
+        $html .= ' <a href="' . $downloadUrl . '" class="btn btn-primary" download>'
+            . '<i class="fa fa-download" aria-hidden="true"></i>'
+            . '<span class="sr-only">' . $downloadLabel . '</span>'
+            . '</a>';
+    }
+
+    return $html;
+}
+
+/**
+ * Render an accessible Bootstrap 4 alert banner (WCAG 2.2 SC 4.1.2 & 4.1.3).
+ *
+ * Maps alert severity to ARIA live-region roles:
+ * - danger / error -> role="alert" (ARIA19)
+ * - success / info / warning -> role="status" aria-atomic="true" (ARIA22)
+ *
+ * @param string       $type    Alert severity: 'danger', 'error', 'success', 'info', or 'warning'.
+ * @param string|array $message Message string or list of message strings (each HTML-escaped).
+ * @param array        $options Optional settings:
+ *                              - 'dismissible' (bool): Render accessible close button (default: true).
+ *                              - 'title' (string): Optional bold prefix label (HTML-escaped).
+ *                              - 'icon' (string): Optional Font Awesome class list (marked aria-hidden="true").
+ *                              - 'class' (string): Optional extra CSS classes for the alert container.
+ * @return string HTML markup for the alert banner.
+ */
+function renderAlert(string $type, $message, array $options = []): string {
+    $normalizedType = strtolower(trim($type));
+    if ($normalizedType === 'error') {
+        $normalizedType = 'danger';
+    }
+    if (!in_array($normalizedType, ['danger', 'success', 'info', 'warning'], true)) {
+        $normalizedType = 'info';
+    }
+
+    $dismissible = array_key_exists('dismissible', $options) ? (bool)$options['dismissible'] : true;
+
+    $classes = ['alert', 'alert-' . $normalizedType];
+    if ($dismissible) {
+        $classes[] = 'alert-dismissible';
+    }
+    if (!empty($options['class']) && is_string($options['class'])) {
+        $extraClass = trim($options['class']);
+        if ($extraClass !== '') {
+            $classes[] = htmlspecialchars($extraClass, ENT_QUOTES, 'UTF-8');
+        }
+    }
+
+    $ariaAttrs = ($normalizedType === 'danger')
+        ? 'role="alert"'
+        : 'role="status" aria-atomic="true"';
+
+    $html = '<div class="' . implode(' ', $classes) . '" ' . $ariaAttrs . '>';
+
+    if ($dismissible) {
+        $html .= '<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>';
+    }
+
+    if (!empty($options['icon']) && is_string($options['icon'])) {
+        $iconClass = htmlspecialchars(trim($options['icon']), ENT_QUOTES, 'UTF-8');
+        if ($iconClass !== '') {
+            $html .= '<i class="' . $iconClass . '" aria-hidden="true"></i> ';
+        }
+    }
+
+    if (isset($options['title']) && (string)$options['title'] !== '') {
+        $html .= '<strong>' . htmlspecialchars((string)$options['title'], ENT_QUOTES, 'UTF-8') . '</strong> ';
+    }
+
+    if (is_array($message)) {
+        if (!empty($message)) {
+            $html .= '<ul class="mb-0 pl-3">';
+            foreach ($message as $item) {
+                $html .= '<li>' . htmlspecialchars((string)$item, ENT_QUOTES, 'UTF-8') . '</li>';
+            }
+            $html .= '</ul>';
+        }
+    } else {
+        $html .= htmlspecialchars((string)$message, ENT_QUOTES, 'UTF-8');
+    }
+
+    $html .= '</div>';
+
+    return $html;
+}
+
+/**
+ * Render a persistent ARIA live-region container for dynamic client-side alerts.
+ *
+ * Kept mounted in the DOM without display:none so assistive technologies detect
+ * DOM mutations reliably (WCAG 2.2 SC 4.1.3, avoids F103).
+ *
+ * @param string $id    Element ID attribute (default: 'err-msg').
+ * @param string $role  ARIA live-region role: 'alert' or 'status' (default: 'alert').
+ * @param string $class Optional additional CSS class names.
+ * @return string HTML markup for the empty live-region container.
+ */
+function renderLiveAlertContainer(string $id = 'err-msg', string $role = 'alert', string $class = ''): string {
+    $safeId = htmlspecialchars($id, ENT_QUOTES, 'UTF-8');
+    $safeRole = in_array($role, ['alert', 'status'], true) ? $role : 'alert';
+    $trimmedClass = trim($class);
+    $classAttr = ($trimmedClass !== '')
+        ? ' class="' . htmlspecialchars($trimmedClass, ENT_QUOTES, 'UTF-8') . '"'
+        : '';
+
+    return '<div id="' . $safeId . '"' . $classAttr . ' role="' . $safeRole . '" aria-atomic="true"></div>';
+}

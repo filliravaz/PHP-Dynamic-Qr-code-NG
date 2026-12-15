@@ -85,7 +85,7 @@ $pageTitle = 'Change Password';
 <main id="main-content" tabindex="-1">
 <div class="login-box" style="width: 440px;">
     <div class="login-logo">
-        <img src="dist/img/DynamicQRCode_Original.png" style="width: 90%; height: auto;" alt="Logo">
+        <img src="dist/img/DynamicQRCode_Original.png" style="width: 90%; height: auto;" alt="QR Code Generator">
     </div>
 
     <div class="card card-outline card-primary">
@@ -94,22 +94,21 @@ $pageTitle = 'Change Password';
         </div>
         <div class="card-body login-card-body">
             <?php if ($isFirstLogin): ?>
-                <div class="alert alert-warning alert-dismissible">
-                    <i class="icon fas fa-exclamation-triangle"></i>
-                    <strong>Action Required:</strong> For security reasons, you must change the default password before proceeding.
-                </div>
+                <?php echo renderAlert(
+                    'warning',
+                    'For security reasons, you must change the default password before proceeding.',
+                    [
+                        'dismissible' => false,
+                        'icon' => 'icon fas fa-exclamation-triangle',
+                        'title' => 'Action Required:',
+                    ]
+                ); ?>
             <?php else: ?>
                 <p class="login-box-msg">Enter your current password and choose a strong new password.</p>
             <?php endif; ?>
 
             <?php if (!empty($errors)): ?>
-                <div class="alert alert-danger">
-                    <ul class="mb-0 pl-3">
-                        <?php foreach ($errors as $error): ?>
-                            <li><?php echo htmlspecialchars($error, ENT_QUOTES, 'UTF-8'); ?></li>
-                        <?php endforeach; ?>
-                    </ul>
-                </div>
+                <?php echo renderAlert('danger', $errors, ['dismissible' => false]); ?>
             <?php endif; ?>
 
             <form method="POST" action="change_password.php">

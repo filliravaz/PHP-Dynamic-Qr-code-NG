@@ -26,12 +26,243 @@
     outline: none;
 }
 
+:root {
+    --color-primary-bg: #0062cc;
+    --color-primary-bg-hover: #004ea2;
+    --color-primary-text: #0062cc;
+    --color-on-primary: #ffffff;
+
+    --color-success-bg: #1e7e34;
+    --color-success-bg-hover: #176128;
+    --color-on-success: #ffffff;
+
+    --color-info-bg: #117a8b;
+    --color-info-bg-hover: #0d5f6d;
+    --color-info-gradient-start: #117a8b;
+    --color-info-gradient-end: #0d5f6d;
+    --color-on-info: #ffffff;
+
+    --color-error-text: #c82333;
+    --color-muted-text: #596068;
+
+    --chart-created-ticks: #495057;
+    --chart-created-dynamic: #0062cc;
+    --chart-created-static: #596068;
+    --chart-created-grid: rgba(0, 0, 0, 0.2);
+
+    --chart-scan-line: #ffffff;
+    --chart-scan-ticks: #ffffff;
+    --chart-scan-grid: rgba(255, 255, 255, 0.35);
+}
+
+body.dark-mode {
+    --color-primary-bg: #3f6791;
+    --color-primary-bg-hover: #335476;
+    --color-primary-text: #66b2ff;
+    --color-on-primary: #ffffff;
+
+    --color-success-bg: #147a57;
+    --color-success-bg-hover: #0f5e43;
+    --color-on-success: #ffffff;
+
+    --color-info-bg: #1b6ca8;
+    --color-info-bg-hover: #145280;
+    --color-info-gradient-start: #1b6ca8;
+    --color-info-gradient-end: #145280;
+    --color-on-info: #ffffff;
+
+    --color-error-text: #ffb3ba;
+    --color-muted-text: #c2c9d1;
+
+    --chart-created-ticks: #e9ecef;
+    --chart-created-dynamic: #66b2ff;
+    --chart-created-static: #c2c9d1;
+    --chart-created-grid: rgba(255, 255, 255, 0.15);
+
+    --chart-scan-line: #ffffff;
+    --chart-scan-ticks: #ffffff;
+    --chart-scan-grid: rgba(255, 255, 255, 0.35);
+}
+
+/* Shared WCAG 2.2 AA AdminLTE token overrides */
+.btn-primary,
+.btn-primary.disabled,
+.btn-primary:disabled,
+.dark-mode .btn-primary,
+.dark-mode .btn-primary.disabled,
+.dark-mode .btn-primary:disabled {
+    background-color: var(--color-primary-bg);
+    border-color: var(--color-primary-bg);
+    color: var(--color-on-primary);
+}
+
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary.focus,
+.btn-primary:not(:disabled):not(.disabled):active,
+.btn-primary:not(:disabled):not(.disabled).active,
+.show > .btn-primary.dropdown-toggle,
+.dark-mode .btn-primary:hover,
+.dark-mode .btn-primary:focus,
+.dark-mode .btn-primary.focus,
+.dark-mode .btn-primary:not(:disabled):not(.disabled):active,
+.dark-mode .btn-primary:not(:disabled):not(.disabled).active,
+.dark-mode .show > .btn-primary.dropdown-toggle {
+    background-color: var(--color-primary-bg-hover);
+    border-color: var(--color-primary-bg-hover);
+    color: var(--color-on-primary);
+}
+
+.badge-primary,
+.dark-mode .badge-primary {
+    background-color: var(--color-primary-bg);
+    color: var(--color-on-primary);
+}
+
+a.badge-primary:hover,
+a.badge-primary:focus,
+.dark-mode a.badge-primary:hover,
+.dark-mode a.badge-primary:focus {
+    background-color: var(--color-primary-bg-hover);
+    color: var(--color-on-primary);
+}
+
+.bg-success,
+.dark-mode .bg-success {
+    background-color: var(--color-success-bg) !important;
+    color: var(--color-on-success) !important;
+}
+
+a.bg-success:hover,
+a.bg-success:focus,
+button.bg-success:hover,
+button.bg-success:focus,
+.dark-mode a.bg-success:hover,
+.dark-mode a.bg-success:focus,
+.dark-mode button.bg-success:hover,
+.dark-mode button.bg-success:focus {
+    background-color: var(--color-success-bg-hover) !important;
+    color: var(--color-on-success) !important;
+}
+
+.btn-success,
+.btn-success.disabled,
+.btn-success:disabled,
+.dark-mode .btn-success,
+.dark-mode .btn-success.disabled,
+.dark-mode .btn-success:disabled {
+    background-color: var(--color-success-bg);
+    border-color: var(--color-success-bg);
+    color: var(--color-on-success);
+}
+
+.btn-success:hover,
+.btn-success:focus,
+.btn-success.focus,
+.btn-success:not(:disabled):not(.disabled):active,
+.btn-success:not(:disabled):not(.disabled).active,
+.show > .btn-success.dropdown-toggle,
+.dark-mode .btn-success:hover,
+.dark-mode .btn-success:focus,
+.dark-mode .btn-success.focus,
+.dark-mode .btn-success:not(:disabled):not(.disabled):active,
+.dark-mode .btn-success:not(:disabled):not(.disabled).active,
+.dark-mode .show > .btn-success.dropdown-toggle {
+    background-color: var(--color-success-bg-hover);
+    border-color: var(--color-success-bg-hover);
+    color: var(--color-on-success);
+}
+
+.badge-success,
+.dark-mode .badge-success {
+    background-color: var(--color-success-bg);
+    color: var(--color-on-success);
+}
+
+a.badge-success:hover,
+a.badge-success:focus,
+.dark-mode a.badge-success:hover,
+.dark-mode a.badge-success:focus {
+    background-color: var(--color-success-bg-hover);
+    color: var(--color-on-success);
+}
+
+.alert-success,
+.dark-mode .alert-success {
+    background-color: var(--color-success-bg);
+    border-color: var(--color-success-bg-hover);
+    color: var(--color-on-success);
+}
+
+.bg-info,
+.dark-mode .bg-info {
+    background-color: var(--color-info-bg) !important;
+    color: var(--color-on-info) !important;
+}
+
+a.bg-info:hover,
+a.bg-info:focus,
+button.bg-info:hover,
+button.bg-info:focus,
+.dark-mode a.bg-info:hover,
+.dark-mode a.bg-info:focus,
+.dark-mode button.bg-info:hover,
+.dark-mode button.bg-info:focus {
+    background-color: var(--color-info-bg-hover) !important;
+    color: var(--color-on-info) !important;
+}
+
+.badge-info,
+.dark-mode .badge-info {
+    background-color: var(--color-info-bg);
+    color: var(--color-on-info);
+}
+
+a.badge-info:hover,
+a.badge-info:focus,
+.dark-mode a.badge-info:hover,
+.dark-mode a.badge-info:focus {
+    background-color: var(--color-info-bg-hover);
+    color: var(--color-on-info);
+}
+
+.alert-info,
+.dark-mode .alert-info {
+    background-color: var(--color-info-bg);
+    border-color: var(--color-info-bg-hover);
+    color: var(--color-on-info);
+}
+
+.bg-gradient-info,
+.dark-mode .bg-gradient-info {
+    background: var(--color-info-gradient-start) linear-gradient(180deg, var(--color-info-gradient-start), var(--color-info-gradient-end)) repeat-x !important;
+    color: var(--color-on-info);
+}
+
+.text-muted,
+.dark-mode .text-muted,
+.text-gray,
+.dark-mode .text-gray {
+    color: var(--color-muted-text) !important;
+}
+
+a.text-muted:hover,
+a.text-muted:focus,
+.dark-mode a.text-muted:hover,
+.dark-mode a.text-muted:focus {
+    color: var(--color-primary-text) !important;
+}
+
+.text-primary,
+.dark-mode .text-primary {
+    color: var(--color-primary-text) !important;
+}
+
 .bulk-action-wrapper {
     padding: 10px 0;
 }
 #err-msg {
-    display: none;
-    color: red;
+    color: var(--color-error-text);
 }
 
 /* Align footer block on login / change-password pages */
@@ -69,9 +300,10 @@
     color: #c2c7d0 !important;
 }
 
+.card.card-primary:not(.card-outline) > .card-header,
 .dark-mode .card.card-primary:not(.card-outline) > .card-header {
-    background-color: #007bff;
-    color: #fff;
+    background-color: var(--color-primary-bg);
+    color: var(--color-on-primary);
 }
 
 /* Control sidebar preset buttons */
@@ -99,9 +331,9 @@
 }
 
 .theme-preset-btn.active {
-    background: #007bff;
-    border-color: #007bff;
-    color: #fff;
+    background: var(--color-primary-bg);
+    border-color: var(--color-primary-bg);
+    color: var(--color-on-primary);
 }
 
 .theme-preset-btn .preset-icon {
@@ -109,6 +341,64 @@
     font-size: 1rem;
     width: 20px;
     text-align: center;
+}
+
+/* Control sidebar color swatches & link-style action buttons */
+.theme-swatch-btn {
+    display: inline-block;
+    min-width: 36px;
+    min-height: 24px;
+    width: 36px;
+    height: 24px;
+    padding: 0;
+    border-radius: 12px;
+    border: 0;
+    margin-right: 8px;
+    margin-bottom: 8px;
+    opacity: 0.85;
+    cursor: pointer;
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16), 0 3px 6px rgba(0, 0, 0, 0.23);
+    transition: opacity 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+.theme-swatch-btn:hover {
+    opacity: 1;
+    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.25), 0 10px 10px rgba(0, 0, 0, 0.22);
+}
+
+.theme-swatch-btn[aria-pressed="true"] {
+    opacity: 1;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75);
+}
+
+.sidebar-link-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding: 0 4px;
+    line-height: 1.2;
+    border: 0;
+    text-decoration: none;
+    vertical-align: middle;
+}
+
+.sidebar-link-btn:hover {
+    color: #ffffff !important;
+    text-decoration: underline;
+}
+
+.sidebar-link-btn:focus {
+    box-shadow: none;
+}
+
+.theme-swatch-btn:focus-visible,
+.theme-preset-btn:focus-visible,
+.sidebar-link-btn:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 1px;
+    box-shadow: 0 0 0 4px #111827;
+    opacity: 1;
 }
 
 /* Preset emblem logo buttons */
@@ -126,9 +416,45 @@
 }
 
 .btn-preset-logo.active {
-    background-color: #007bff !important;
-    border-color: #007bff !important;
-    color: #ffffff !important;
+    background-color: var(--color-primary-bg) !important;
+    border-color: var(--color-primary-bg) !important;
+    color: var(--color-on-primary) !important;
+}
+
+/* Minimum pointer target sizing (WCAG 2.5.8) */
+.card-tools .btn-tool {
+    min-width: 24px;
+    min-height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.gradient-rotation-group .btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.btn-quick-angle {
+    min-width: 24px;
+    min-height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.gradient-rotation-group .btn-group > .btn-quick-angle {
+    margin-left: 0 !important;
+    border-radius: 0.2rem !important;
+    flex: 1 0 auto;
+}
+
+@supports not (gap: 4px) {
+    .gradient-rotation-group .btn-group > .btn-quick-angle {
+        margin-right: 4px;
+        margin-bottom: 4px;
+    }
 }
 
 /* Dark mode adjustment for live QR preview */
@@ -138,7 +464,7 @@
 }
 
 .dark-mode .preview-details {
-    color: #adb5bd !important;
+    color: var(--color-muted-text) !important;
 }
 
 .dark-mode .preview-details strong,
@@ -150,4 +476,31 @@
 .dark-mode #preview-data-label {
     background-color: #343a40 !important;
     color: #e9ecef !important;
+}
+
+/* Accessible keyboard focus indicators (WCAG 2.2 SC 2.4.7) */
+.table .btn:focus-visible,
+.table .delete_btn:focus-visible,
+.table input[type="checkbox"]:focus-visible,
+#bulk-action select:focus-visible,
+#bulk-action button:focus-visible,
+#delete-modal .btn:focus-visible,
+#delete-modal .close:focus-visible,
+#delete-modal:focus-visible {
+    outline: 3px solid #005fcc;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #ffffff;
+}
+
+.dark-mode .table .btn:focus-visible,
+.dark-mode .table .delete_btn:focus-visible,
+.dark-mode .table input[type="checkbox"]:focus-visible,
+.dark-mode #bulk-action select:focus-visible,
+.dark-mode #bulk-action button:focus-visible,
+.dark-mode #delete-modal .btn:focus-visible,
+.dark-mode #delete-modal .close:focus-visible,
+.dark-mode #delete-modal:focus-visible {
+    outline: 3px solid #80bdff;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #212529;
 }

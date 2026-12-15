@@ -382,21 +382,45 @@ class Qrcode {
         $eyeOuterRgb = !empty($options['eyeOuter']) ? $this->hexToRgb($options['eyeOuter'], $fg) : $fg;
         $eyeInnerRgb = !empty($options['eyeInner']) ? $this->hexToRgb($options['eyeInner'], $fg) : $fg;
 
-        // Base image is guaranteed black (0) modules on white (255) background
+        // Base image is guaranteed black (0) modules on white (255) background.
+        // Inward 4-edge scan finds dark module bounds in O(margin * (W + H)) time.
         $minX = $width; $maxX = 0;
         $minY = $height; $maxY = 0;
         $foundDark = false;
 
         for ($y = 0; $y < $height; $y++) {
             for ($x = 0; $x < $width; $x++) {
-                $rgb = imagecolorat($im, $x, $y);
-                $r = ($rgb >> 16) & 0xFF;
-                if ($r < 128) {
+                if (((imagecolorat($im, $x, $y) >> 16) & 0xFF) < 128) {
+                    $minY = $y;
                     $foundDark = true;
-                    if ($x < $minX) $minX = $x;
-                    if ($x > $maxX) $maxX = $x;
-                    if ($y < $minY) $minY = $y;
-                    if ($y > $maxY) $maxY = $y;
+                    break 2;
+                }
+            }
+        }
+
+        if ($foundDark) {
+            for ($y = $height - 1; $y >= $minY; $y--) {
+                for ($x = 0; $x < $width; $x++) {
+                    if (((imagecolorat($im, $x, $y) >> 16) & 0xFF) < 128) {
+                        $maxY = $y;
+                        break 2;
+                    }
+                }
+            }
+            for ($x = 0; $x < $width; $x++) {
+                for ($y = $minY; $y <= $maxY; $y++) {
+                    if (((imagecolorat($im, $x, $y) >> 16) & 0xFF) < 128) {
+                        $minX = $x;
+                        break 2;
+                    }
+                }
+            }
+            for ($x = $width - 1; $x >= $minX; $x--) {
+                for ($y = $minY; $y <= $maxY; $y++) {
+                    if (((imagecolorat($im, $x, $y) >> 16) & 0xFF) < 128) {
+                        $maxX = $x;
+                        break 2;
+                    }
                 }
             }
         }
@@ -421,48 +445,74 @@ class Qrcode {
             $N = max(21, (int)round($qrW / $moduleSize));
         }
 
-        // Precompute Gradient Look-Up Table (1001 steps)
-        $tMid = max(0.1, min(0.9, ($options['gradientBalance'] ?? 50) / 100.0));
-        $gradLut = [];
-        for ($i = 0; $i <= 1000; $i++) {
-            $p = $i / 1000.0;
-            if ($p <= $tMid) {
-                $f = ($tMid > 0) ? (0.5 * ($p / $tMid)) : 0.5;
-            } else {
-                $f = ($tMid < 1.0) ? (0.5 + 0.5 * (($p - $tMid) / (1.0 - $tMid))) : 0.5;
-            }
-            $f = max(0.0, min(1.0, $f));
-            $gradLut[$i] = [
-                'r' => (int)round((1.0 - $f) * $fg['r'] + $f * $gCol['r']),
-                'g' => (int)round((1.0 - $f) * $fg['g'] + $f * $gCol['g']),
-                'b' => (int)round((1.0 - $f) * $fg['b'] + $f * $gCol['b'])
-            ];
-        }
-
-        // Gradient geometry
         $cx = $width / 2.0;
         $cy = $height / 2.0;
-        $angle = (float)($options['gradientAngle'] ?? 45);
-        $rad = $angle * (M_PI / 180.0);
-        $ux = cos($rad);
-        $uy = sin($rad);
-        $drawDim = ($maxX > $minX) ? ($maxX - $minX + 1) : $width;
-        $L = max(1.0, ($drawDim / 2.0) * (abs($ux) + abs($uy)));
-        $maxR = max(1.0, $drawDim / 1.3);
 
         $bgAlloc = imagecolorallocate($im, $bg['r'], $bg['g'], $bg['b']);
+        $fgAlloc = imagecolorallocate($im, $fg['r'], $fg['g'], $fg['b']);
+        $eyeOuterAlloc = imagecolorallocate($im, $eyeOuterRgb['r'], $eyeOuterRgb['g'], $eyeOuterRgb['b']);
+        $eyeInnerAlloc = imagecolorallocate($im, $eyeInnerRgb['r'], $eyeInnerRgb['g'], $eyeInnerRgb['b']);
+
+        $gradientType = $options['gradientType'] ?? 'none';
+        $hasGradient = ($gradientType !== 'none');
+        $gradLut = [];
+        $gradLutAlloc = [];
+        $ux = 0.0;
+        $uy = 0.0;
+        $L = 1.0;
+        $maxR = 1.0;
+
+        if ($hasGradient) {
+            // Precompute Gradient Look-Up Table (1001 steps) and pre-allocated GD colors
+            $tMid = max(0.1, min(0.9, ($options['gradientBalance'] ?? 50) / 100.0));
+            for ($i = 0; $i <= 1000; $i++) {
+                $p = $i / 1000.0;
+                if ($p <= $tMid) {
+                    $f = ($tMid > 0) ? (0.5 * ($p / $tMid)) : 0.5;
+                } else {
+                    $f = ($tMid < 1.0) ? (0.5 + 0.5 * (($p - $tMid) / (1.0 - $tMid))) : 0.5;
+                }
+                $f = max(0.0, min(1.0, $f));
+                $gr = (int)round((1.0 - $f) * $fg['r'] + $f * $gCol['r']);
+                $gg = (int)round((1.0 - $f) * $fg['g'] + $f * $gCol['g']);
+                $gb = (int)round((1.0 - $f) * $fg['b'] + $f * $gCol['b']);
+                $gradLut[$i] = ['r' => $gr, 'g' => $gg, 'b' => $gb];
+                $gradLutAlloc[$i] = imagecolorallocate($im, $gr, $gg, $gb);
+            }
+
+            // Gradient geometry
+            $angle = (float)($options['gradientAngle'] ?? 45);
+            $rad = $angle * (M_PI / 180.0);
+            $ux = cos($rad);
+            $uy = sin($rad);
+            $drawDim = ($maxX > $minX) ? ($maxX - $minX + 1) : $width;
+            $L = max(1.0, ($drawDim / 2.0) * (abs($ux) + abs($uy)));
+            $maxR = max(1.0, $drawDim / 1.3);
+        }
 
         $isDots = in_array($options['roundBlock'] ?? 'margin', ['shrink', 'dots'], true);
         $isRounded = ($options['roundBlock'] ?? '') === 'rounded';
 
-        if ($isDots || $isRounded) {
-            // Reconstruct the N x N module grid from base image
+        if (!$foundDark) {
+            // Blank canvas fallback: fill background cleanly before optional logo compositing
+            imagefilledrectangle($im, 0, 0, $width - 1, $height - 1, $bgAlloc);
+        } else {
+            // Reconstruct the N x N module grid from base image (shared across square, dot, and rounded modes)
+            $qrW = max(1, $maxX - $minX + 1);
+            $qrH = max(1, $maxY - $minY + 1);
+            $cellW = $qrW / $N;
+            $cellH = $qrH / $N;
+
             $matrix = [];
             for ($r = 0; $r < $N; $r++) {
-                $yMid = (int)round($minY + ($r + 0.5) * $moduleSize);
+                $yMid = ($isDots || $isRounded)
+                    ? (int)round($minY + ($r + 0.5) * $moduleSize)
+                    : min($height - 1, (int)floor($minY + ($r + 0.5) * $cellH));
                 for ($c = 0; $c < $N; $c++) {
-                    $xMid = (int)round($minX + ($c + 0.5) * $moduleSize);
-                    if ($xMid < $width && $yMid < $height) {
+                    $xMid = ($isDots || $isRounded)
+                        ? (int)round($minX + ($c + 0.5) * $moduleSize)
+                        : min($width - 1, (int)floor($minX + ($c + 0.5) * $cellW));
+                    if ($xMid >= 0 && $xMid < $width && $yMid >= 0 && $yMid < $height) {
                         $val = (imagecolorat($im, $xMid, $yMid) >> 16) & 0xFF;
                         $matrix[$r][$c] = ($val < 128);
                     } else {
@@ -471,105 +521,180 @@ class Qrcode {
                 }
             }
 
-            // Clear canvas to user background
-            imagefilledrectangle($im, 0, 0, $width, $height, $bgAlloc);
+            if ($isDots || $isRounded) {
+                // Clear canvas to user background
+                imagefilledrectangle($im, 0, 0, $width - 1, $height - 1, $bgAlloc);
 
-            // Draw customized modules (dots or rounded blocks)
-            for ($r = 0; $r < $N; $r++) {
-                for ($c = 0; $c < $N; $c++) {
-                    if (!$matrix[$r][$c]) {
-                        continue;
-                    }
-
-                    $xMid = (int)round($minX + ($c + 0.5) * $moduleSize);
-                    $yMid = (int)round($minY + ($r + 0.5) * $moduleSize);
-
-                    $target = null;
-                    if ($customEyes && $foundDark) {
-                        $role = $this->getEyeRole($r, $c, $N);
-                        if ($role === 'outer' && !empty($options['eyeOuter'])) {
-                            $target = $eyeOuterRgb;
-                        } elseif ($role === 'inner' && !empty($options['eyeInner'])) {
-                            $target = $eyeInnerRgb;
+                // Draw customized modules (dots or rounded blocks)
+                for ($r = 0; $r < $N; $r++) {
+                    for ($c = 0; $c < $N; $c++) {
+                        if (!$matrix[$r][$c]) {
+                            continue;
                         }
-                    }
 
-                    if ($target === null) {
-                        if ($options['gradientType'] === 'linear') {
-                            $proj = ($xMid - $cx) * $ux + ($yMid - $cy) * $uy;
-                            $p = max(0.0, min(1.0, ($proj + $L) / (2.0 * $L)));
-                            $target = $gradLut[(int)round($p * 1000)];
-                        } elseif ($options['gradientType'] === 'radial') {
-                            $dist = sqrt(($xMid - $cx) * ($xMid - $cx) + ($yMid - $cy) * ($yMid - $cy));
-                            $p = max(0.0, min(1.0, $dist / $maxR));
-                            $target = $gradLut[(int)round($p * 1000)];
+                        $xMid = (int)round($minX + ($c + 0.5) * $moduleSize);
+                        $yMid = (int)round($minY + ($r + 0.5) * $moduleSize);
+
+                        $colAlloc = null;
+                        if ($customEyes) {
+                            $role = $this->getEyeRole($r, $c, $N);
+                            if ($role === 'outer' && !empty($options['eyeOuter'])) {
+                                $colAlloc = $eyeOuterAlloc;
+                            } elseif ($role === 'inner' && !empty($options['eyeInner'])) {
+                                $colAlloc = $eyeInnerAlloc;
+                            }
+                        }
+
+                        if ($colAlloc === null) {
+                            if ($gradientType === 'linear') {
+                                $proj = ($xMid - $cx) * $ux + ($yMid - $cy) * $uy;
+                                $p = max(0.0, min(1.0, ($proj + $L) / (2.0 * $L)));
+                                $colAlloc = $gradLutAlloc[(int)round($p * 1000)];
+                            } elseif ($gradientType === 'radial') {
+                                $dist = sqrt(($xMid - $cx) * ($xMid - $cx) + ($yMid - $cy) * ($yMid - $cy));
+                                $p = max(0.0, min(1.0, $dist / $maxR));
+                                $colAlloc = $gradLutAlloc[(int)round($p * 1000)];
+                            } else {
+                                $colAlloc = $fgAlloc;
+                            }
+                        }
+
+                        if ($isDots) {
+                            $dotDiam = max(2, (int)round($moduleSize * 0.84));
+                            imagefilledellipse($im, $xMid, $yMid, $dotDiam, $dotDiam, $colAlloc);
                         } else {
-                            $target = $fg;
+                            // Rounded module
+                            $x1 = (int)round($minX + $c * $moduleSize + 0.5);
+                            $y1 = (int)round($minY + $r * $moduleSize + 0.5);
+                            $dim = max(2, (int)round($moduleSize - 1.0));
+                            $rad = max(2, (int)round($moduleSize * 0.28));
+                            $this->drawFilledRoundRect($im, $x1, $y1, $dim, $dim, $rad, $colAlloc);
                         }
-                    }
-
-                    $colAlloc = imagecolorallocate($im, $target['r'], $target['g'], $target['b']);
-
-                    if ($isDots) {
-                        $dotDiam = max(2, (int)round($moduleSize * 0.84));
-                        imagefilledellipse($im, $xMid, $yMid, $dotDiam, $dotDiam, $colAlloc);
-                    } else {
-                        // Rounded module
-                        $x1 = (int)round($minX + $c * $moduleSize + 0.5);
-                        $y1 = (int)round($minY + $r * $moduleSize + 0.5);
-                        $dim = max(2, (int)round($moduleSize - 1.0));
-                        $rad = max(2, (int)round($moduleSize * 0.28));
-                        $this->drawFilledRoundRect($im, $x1, $y1, $dim, $dim, $rad, $colAlloc);
                     }
                 }
-            }
-        } else {
-            // Standard / Square: apply background color and foreground gradients across all pixels
-            for ($y = 0; $y < $height; $y++) {
-                for ($x = 0; $x < $width; $x++) {
-                    $rgb = imagecolorat($im, $x, $y);
-                    $r = ($rgb >> 16) & 0xFF;
-                    // Grayscale base: 0 = pure module, 255 = pure background
-                    $k = 1.0 - ($r / 255.0);
+            } else {
+                // Precompute seamless rounded module bounds (no 1px gaps or overlaps)
+                $colX1 = [];
+                $colX2 = [];
+                for ($c = 0; $c < $N; $c++) {
+                    $x1 = $minX + (int)round($c * $cellW);
+                    $x2 = max($x1, $minX + (int)round(($c + 1) * $cellW) - 1);
+                    $colX1[$c] = $x1;
+                    $colX2[$c] = $x2;
+                }
+                $rowY1 = [];
+                $rowY2 = [];
+                for ($r = 0; $r < $N; $r++) {
+                    $y1 = $minY + (int)round($r * $cellH);
+                    $y2 = max($y1, $minY + (int)round(($r + 1) * $cellH) - 1);
+                    $rowY1[$r] = $y1;
+                    $rowY2[$r] = $y2;
+                }
 
-                    if ($k < 0.08) {
-                        // Background pixel: draw user's selected background
-                        imagesetpixel($im, $x, $y, $bgAlloc);
-                        continue;
+                if (!$hasGradient) {
+                    // Solid square mode: clear canvas and draw dark modules in O(N^2)
+                    imagefilledrectangle($im, 0, 0, $width - 1, $height - 1, $bgAlloc);
+
+                    for ($r = 0; $r < $N; $r++) {
+                        $y1 = $rowY1[$r];
+                        $y2 = $rowY2[$r];
+                        for ($c = 0; $c < $N; $c++) {
+                            if (!$matrix[$r][$c]) {
+                                continue;
+                            }
+
+                            $colAlloc = $fgAlloc;
+                            if ($customEyes) {
+                                $role = $this->getEyeRole($r, $c, $N);
+                                if ($role === 'outer' && !empty($options['eyeOuter'])) {
+                                    $colAlloc = $eyeOuterAlloc;
+                                } elseif ($role === 'inner' && !empty($options['eyeInner'])) {
+                                    $colAlloc = $eyeInnerAlloc;
+                                }
+                            }
+
+                            imagefilledrectangle($im, $colX1[$c], $y1, $colX2[$c], $y2, $colAlloc);
+                        }
+                    }
+                } else {
+                    // Gradient square mode: render gradient on bounded 256x256 canvas and upscale
+                    $gradW = min($width, 256);
+                    $gradH = min($height, 256);
+                    $gradCanvas = imagecreatetruecolor($gradW, $gradH);
+                    $gradCanvasLut = [];
+                    for ($i = 0; $i <= 1000; $i++) {
+                        $entry = $gradLut[$i];
+                        $gradCanvasLut[$i] = imagecolorallocate($gradCanvas, $entry['r'], $entry['g'], $entry['b']);
                     }
 
-                    $target = null;
-                    if ($customEyes && $foundDark) {
-                        $cIdx = (int)floor(($x - $minX) / $moduleSize);
-                        $rIdx = (int)floor(($y - $minY) / $moduleSize);
-                        $role = $this->getEyeRole($rIdx, $cIdx, $N);
-                        if ($role === 'outer' && !empty($options['eyeOuter'])) {
-                            $target = $eyeOuterRgb;
-                        } elseif ($role === 'inner' && !empty($options['eyeInner'])) {
-                            $target = $eyeInnerRgb;
+                    $scaleX = $width / $gradW;
+                    $scaleY = $height / $gradH;
+
+                    if ($gradientType === 'linear') {
+                        $inv2L = 1.0 / (2.0 * $L);
+                        for ($gy = 0; $gy < $gradH; $gy++) {
+                            $fyTerm = (($gy + 0.5) * $scaleY - $cy) * $uy;
+                            for ($gx = 0; $gx < $gradW; $gx++) {
+                                $proj = (($gx + 0.5) * $scaleX - $cx) * $ux + $fyTerm;
+                                $p = ($proj + $L) * $inv2L;
+                                if ($p < 0.0) {
+                                    $p = 0.0;
+                                } elseif ($p > 1.0) {
+                                    $p = 1.0;
+                                }
+                                imagesetpixel($gradCanvas, $gx, $gy, $gradCanvasLut[(int)round($p * 1000)]);
+                            }
+                        }
+                    } else {
+                        $invMaxR = 1.0 / $maxR;
+                        for ($gy = 0; $gy < $gradH; $gy++) {
+                            $fy = ($gy + 0.5) * $scaleY - $cy;
+                            $fy2 = $fy * $fy;
+                            for ($gx = 0; $gx < $gradW; $gx++) {
+                                $fx = ($gx + 0.5) * $scaleX - $cx;
+                                $p = sqrt($fx * $fx + $fy2) * $invMaxR;
+                                if ($p > 1.0) {
+                                    $p = 1.0;
+                                }
+                                imagesetpixel($gradCanvas, $gx, $gy, $gradCanvasLut[(int)round($p * 1000)]);
+                            }
                         }
                     }
 
-                    if ($target === null) {
-                        if ($options['gradientType'] === 'linear') {
-                            $proj = ($x - $cx) * $ux + ($y - $cy) * $uy;
-                            $p = max(0.0, min(1.0, ($proj + $L) / (2.0 * $L)));
-                            $target = $gradLut[(int)round($p * 1000)];
-                        } elseif ($options['gradientType'] === 'radial') {
-                            $dist = sqrt(($x - $cx) * ($x - $cx) + ($y - $cy) * ($y - $cy));
-                            $p = max(0.0, min(1.0, $dist / $maxR));
-                            $target = $gradLut[(int)round($p * 1000)];
-                        } else {
-                            $target = $fg;
-                        }
+                    imagecopyresampled($im, $gradCanvas, 0, 0, 0, 0, $width, $height, $gradW, $gradH);
+                    imagedestroy($gradCanvas);
+
+                    // Paint 4 outer margin strips with background color
+                    if ($minY > 0) {
+                        imagefilledrectangle($im, 0, 0, $width - 1, $minY - 1, $bgAlloc);
+                    }
+                    if ($maxY < $height - 1) {
+                        imagefilledrectangle($im, 0, $maxY + 1, $width - 1, $height - 1, $bgAlloc);
+                    }
+                    if ($minX > 0) {
+                        imagefilledrectangle($im, 0, $minY, $minX - 1, $maxY, $bgAlloc);
+                    }
+                    if ($maxX < $width - 1) {
+                        imagefilledrectangle($im, $maxX + 1, $minY, $width - 1, $maxY, $bgAlloc);
                     }
 
-                    $finR = (int)round((1.0 - $k) * $bg['r'] + $k * $target['r']);
-                    $finG = (int)round((1.0 - $k) * $bg['g'] + $k * $target['g']);
-                    $finB = (int)round((1.0 - $k) * $bg['b'] + $k * $target['b']);
-
-                    $pixelColor = imagecolorallocate($im, $finR, $finG, $finB);
-                    imagesetpixel($im, $x, $y, $pixelColor);
+                    // Paint light modules with background and overdraw custom eye modules
+                    for ($r = 0; $r < $N; $r++) {
+                        $y1 = $rowY1[$r];
+                        $y2 = $rowY2[$r];
+                        for ($c = 0; $c < $N; $c++) {
+                            if (!$matrix[$r][$c]) {
+                                imagefilledrectangle($im, $colX1[$c], $y1, $colX2[$c], $y2, $bgAlloc);
+                            } elseif ($customEyes) {
+                                $role = $this->getEyeRole($r, $c, $N);
+                                if ($role === 'outer' && !empty($options['eyeOuter'])) {
+                                    imagefilledrectangle($im, $colX1[$c], $y1, $colX2[$c], $y2, $eyeOuterAlloc);
+                                } elseif ($role === 'inner' && !empty($options['eyeInner'])) {
+                                    imagefilledrectangle($im, $colX1[$c], $y1, $colX2[$c], $y2, $eyeInnerAlloc);
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -850,6 +975,12 @@ class Qrcode {
 
                     file_put_contents($filename, $svgContent);
                 } else {
+                    $needsRasterStyling = in_array($options['roundBlock'] ?? 'margin', ['shrink', 'dots', 'rounded'], true)
+                        || ($options['gradientType'] ?? 'none') !== 'none'
+                        || !empty($options['eyeOuter'])
+                        || !empty($options['eyeInner']);
+                    $skipRasterStyling = !$needsRasterStyling && $logoPath === null;
+
                     $writer = new PngWriter();
                     $qrCode = new EndroidQrCode(
                         data: $payload,
@@ -858,11 +989,14 @@ class Qrcode {
                         size: $options['size'],
                         margin: 10,
                         roundBlockSizeMode: $roundBlockEnum,
-                        foregroundColor: new Color(0, 0, 0),
-                        backgroundColor: new Color(255, 255, 255)
+                        foregroundColor: $skipRasterStyling ? new Color($fg['r'], $fg['g'], $fg['b']) : new Color(0, 0, 0),
+                        backgroundColor: $skipRasterStyling ? new Color($bg['r'], $bg['g'], $bg['b']) : new Color(255, 255, 255)
                     );
 
-                    $result = $writer->write($qrCode);
+                    $writerOptions = ($skipRasterStyling && defined(PngWriter::class . '::WRITER_OPTION_NUMBER_OF_COLORS'))
+                        ? [PngWriter::WRITER_OPTION_NUMBER_OF_COLORS => null]
+                        : [];
+                    $result = !empty($writerOptions) ? $writer->write($qrCode, options: $writerOptions) : $writer->write($qrCode);
                     $rawIm = @imagecreatefromstring($result->getString());
                     if ($rawIm === false) {
                         throw new \RuntimeException("Failed to initialize GD image from generated QR data.");
@@ -875,7 +1009,9 @@ class Qrcode {
                     imagecopy($im, $rawIm, 0, 0, 0, 0, $w, $h);
                     imagedestroy($rawIm);
 
-                    $im = $this->applyRasterStyling($im, $options, $logoPath);
+                    if (!$skipRasterStyling) {
+                        $im = $this->applyRasterStyling($im, $options, $logoPath);
+                    }
 
                     $saved = match ($fileExt) {
                         'webp'        => function_exists('imagewebp') ? imagewebp($im, $filename, 95) : imagepng($im, $filename, 9),
