@@ -73,14 +73,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
+$pageTitle = 'Change Password';
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <title>Change Password - Qrcode Generator</title>
     <?php include './includes/head.php'; ?>
 </head>
 <body class="hold-transition login-page" style="min-height: 512.391px;">
+<a class="sr-only sr-only-focusable skip-link" href="#main-content">Skip to main content</a>
+<main id="main-content" tabindex="-1">
 <div class="login-box" style="width: 440px;">
     <div class="login-logo">
         <img src="dist/img/DynamicQRCode_Original.png" style="width: 90%; height: auto;" alt="QR Code Generator">
@@ -88,7 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <div class="card card-outline card-primary">
         <div class="card-header text-center">
-            <h3><strong>Change Password</strong></h3>
+            <h1 class="h3 mb-0"><strong>Change Password</strong></h1>
         </div>
         <div class="card-body login-card-body">
             <?php if ($isFirstLogin): ?>
@@ -157,6 +159,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
     </div>
 </div>
+</main>
 <?php include './includes/footer.php'; ?>
 </body>
 </html>

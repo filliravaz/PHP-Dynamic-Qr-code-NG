@@ -88,14 +88,18 @@ if (isset($_COOKIE['series_id']) && isset($_COOKIE['remember_token']))
 		exit;
 	}
 }
+$pageTitle = 'Login';
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
-<title>Login - Qrcode Generator</title>
+<head>
 <?php include './includes/head.php'; ?>
+</head>
 
 <body class="login-page" style="min-height: 512.391px;">
+<a class="sr-only sr-only-focusable skip-link" href="#main-content">Skip to main content</a>
+<main id="main-content" tabindex="-1">
     <div class="login-box">
   <div class="login-logo">
     <img src="dist/img/DynamicQRCode_Original.png" style="width: 95%; height: 95%" alt="QR Code Generator">
@@ -103,7 +107,7 @@ if (isset($_COOKIE['series_id']) && isset($_COOKIE['remember_token']))
   
   <div class="card">
     <div class="card-body login-card-body">
-      <p class="login-box-msg">Sign in to start your session</p>
+      <h1 class="login-box-msg h5 font-weight-normal">Sign in to start your session</h1>
 
       <form method="POST" action="authenticate.php">
         <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken(), ENT_QUOTES, 'UTF-8'); ?>">
@@ -160,6 +164,7 @@ if (isset($_COOKIE['series_id']) && isset($_COOKIE['remember_token']))
   </div>
 </div>
 <!-- /.login-box -->
+</main>
 
 <!-- jQuery (SEC-18) -->
 <script src="plugins/jquery/jquery.min.js"></script>

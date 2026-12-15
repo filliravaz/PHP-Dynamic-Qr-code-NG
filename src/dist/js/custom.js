@@ -299,9 +299,41 @@
     }
 
     // Ensure AdminLTE treeview is initialized on DOM ready without waiting for window.load
+    var $treeview = $('[data-widget="treeview"]');
+    function syncTreeviewAriaExpanded() {
+      $treeview.find('.has-treeview').each(function () {
+        var $item = $(this);
+        $item.children('a.nav-link').attr('aria-expanded', $item.hasClass('menu-open') ? 'true' : 'false');
+      });
+    }
     if ($.fn.Treeview) {
       $(window).off('load.lte.treeview');
-      $('[data-widget="treeview"]').Treeview('init');
+      $treeview.Treeview('init');
+    }
+    syncTreeviewAriaExpanded();
+    $treeview.on('expanded.lte.treeview collapsed.lte.treeview', syncTreeviewAriaExpanded);
+
+    // Sync aria-expanded on pushmenu and control-sidebar toggles
+    var $pushmenuToggle = $('[data-widget="pushmenu"]');
+    if ($pushmenuToggle.length) {
+      var isSidebarCollapsed = $('body').hasClass('sidebar-collapse') || ($(window).width() <= 991 && !$('body').hasClass('sidebar-open'));
+      $pushmenuToggle.attr('aria-expanded', isSidebarCollapsed ? 'false' : 'true');
+      $pushmenuToggle.on('shown.lte.pushmenu', function () {
+        $pushmenuToggle.attr('aria-expanded', 'true');
+      });
+      $pushmenuToggle.on('collapsed.lte.pushmenu', function () {
+        $pushmenuToggle.attr('aria-expanded', 'false');
+      });
+    }
+
+    var $controlSidebarToggle = $('[data-widget="control-sidebar"]');
+    if ($controlSidebarToggle.length) {
+      $controlSidebarToggle.on('expanded.lte.controlsidebar', function () {
+        $controlSidebarToggle.attr('aria-expanded', 'true');
+      });
+      $controlSidebarToggle.on('collapsed.lte.controlsidebar', function () {
+        $controlSidebarToggle.attr('aria-expanded', 'false');
+      });
     }
 
     // Shared AdminLTE widget ARIA sync (pushmenu, control-sidebar, cardwidget)
@@ -367,7 +399,7 @@
 
     // Header & Reset
     var $headerRow = $('<div class="d-flex justify-content-between align-items-center mb-2">' +
-      '<h5 class="m-0">Customize</h5>' +
+      '<h2 class="h5 m-0">Customize</h2>' +
       '<button type="button" class="btn btn-link btn-sm text-xs text-muted sidebar-link-btn" id="reset-theme-btn" title="Reset to Defaults"><i class="fas fa-undo mr-1" aria-hidden="true"></i>Reset</button>' +
       '</div><hr class="mb-3"/>');
     $container.append($headerRow);
@@ -408,7 +440,7 @@
     $container.append($darkModeSwitch);
 
     // 2. Presets Section
-    $container.append('<h6 class="mt-3 mb-2 font-weight-bold"><i class="fas fa-palette mr-1 text-primary"></i> Theme Presets</h6>');
+    $container.append('<h3 class="h6 mt-3 mb-2 font-weight-bold"><i class="fas fa-palette mr-1 text-primary" aria-hidden="true"></i> Theme Presets</h3>');
     var $presetsContainer = $('<div class="mb-3" id="presets-list"></div>');
 
     Object.keys(PRESETS).forEach(function (presetKey) {
@@ -462,7 +494,7 @@
     });
 
     // 3. Layout Options Checkboxes
-    $container.append('<h6 class="mt-4 mb-2 font-weight-bold">Layout Options</h6>');
+    $container.append('<h3 class="h6 mt-4 mb-2 font-weight-bold">Layout Options</h3>');
 
     function createCheckbox(label, checked, onChange) {
       var id = 'chk_' + Math.random().toString(36).substring(2, 9);
@@ -642,7 +674,7 @@
       setGroupPressed($brandBlock, activeBrandColor);
     }
 
-    $container.append('<h6 class="mt-4 mb-2 font-weight-bold">Navbar Variants</h6>');
+    $container.append('<h3 class="mt-4 mb-2 font-weight-bold">Navbar Variants</h3>');
     $navbarBlock = createSkinBlock(navbar_all_colors, function () {
       var color = $(this).data('color');
       applyNavbarSkin(color);
@@ -652,7 +684,7 @@
     }, 'Navbar Variants', formatColorLabel);
     $container.append($navbarBlock);
 
-    $container.append('<h6 class="mt-3 mb-2 font-weight-bold">Accent Color Variants</h6>');
+    $container.append('<h3 class="mt-3 mb-2 font-weight-bold">Accent Color Variants</h3>');
     $accentBlock = createSkinBlock(accent_colors, function () {
       var color = $(this).data('color');
       applyAccentSkin(color);
@@ -662,7 +694,7 @@
     }, 'Accent Color Variants', formatColorLabel);
     $container.append($accentBlock);
 
-    $container.append('<h6 class="mt-3 mb-2 font-weight-bold">Dark Sidebar Variants</h6>');
+    $container.append('<h3 class="mt-3 mb-2 font-weight-bold">Dark Sidebar Variants</h3>');
     $darkSidebarBlock = createSkinBlock(sidebar_colors, function () {
       var color = $(this).data('color');
       var skin = 'sidebar-dark-' + color.replace('bg-', '');
@@ -673,7 +705,7 @@
     }, 'Dark Sidebar Variants', formatColorLabel);
     $container.append($darkSidebarBlock);
 
-    $container.append('<h6 class="mt-3 mb-2 font-weight-bold">Light Sidebar Variants</h6>');
+    $container.append('<h3 class="mt-3 mb-2 font-weight-bold">Light Sidebar Variants</h3>');
     $lightSidebarBlock = createSkinBlock(sidebar_colors, function () {
       var color = $(this).data('color');
       var skin = 'sidebar-light-' + color.replace('bg-', '');
@@ -685,7 +717,7 @@
     $container.append($lightSidebarBlock);
 
     var logo_skins = navbar_all_colors;
-    $container.append('<h6 class="mt-3 mb-2 font-weight-bold">Brand Logo Variants</h6>');
+    $container.append('<h3 class="mt-3 mb-2 font-weight-bold">Brand Logo Variants</h3>');
     var $clear_btn = $('<button type="button" class="btn btn-link btn-sm text-xs mb-2 text-muted sidebar-link-btn"><i class="fas fa-times-circle mr-1" aria-hidden="true"></i>Clear brand color</button>');
     $clear_btn.on('click', function () {
       var $logo = $('.brand-link');

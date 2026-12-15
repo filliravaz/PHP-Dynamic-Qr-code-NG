@@ -102,7 +102,6 @@ if (is_array($createdQrcode_static)) {
         }
     }
 }
-
 $static_sixday   = $staticByDay[$chartDates[0]];
 $static_fiveday  = $staticByDay[$chartDates[1]];
 $static_fourday  = $staticByDay[$chartDates[2]];
@@ -111,6 +110,7 @@ $static_twoday   = $staticByDay[$chartDates[4]];
 $static_oneday   = $staticByDay[$chartDates[5]];
 $static_today    = $staticByDay[$chartDates[6]];
 
+$pageTitle = 'Dashboard';
 $chart_days = [];
 foreach ($chartDates as $chartDate) {
     $chart_days[] = [
@@ -124,7 +124,6 @@ foreach ($chartDates as $chartDate) {
 
 <!DOCTYPE html>
 <html lang="en">
-    <title>Qr Code Generator</title>
     <head>
     <?php include './includes/head.php'; ?>
     </head>
@@ -140,7 +139,7 @@ foreach ($chartDates as $chartDate) {
             <!-- /.Main Sidebar Container -->
 
             <!-- Content Wrapper. Contains page content -->
-            <div class="content-wrapper">
+            <main id="main-content" class="content-wrapper" tabindex="-1">
                 <!-- Content Header (Page header) -->
                 <div class="content-header">
                     <div class="container-fluid">
@@ -217,7 +216,7 @@ foreach ($chartDates as $chartDate) {
                                 <!-- Created chart -->
                                 <div class="card card-primary">
                                     <div class="card-header">
-                                        <h3 class="card-title">Qr codes created in the last week</h3>
+                                        <h2 class="card-title">Qr codes created in the last week</h2>
 
                                         <div class="card-tools">
                                             <button type="button" class="btn btn-tool" data-card-widget="collapse" aria-label="Collapse QR codes created in the last week card" aria-expanded="true"><i class="fas fa-minus" aria-hidden="true"></i>
@@ -284,10 +283,10 @@ foreach ($chartDates as $chartDate) {
                                 <section class="connectedSortable">
                                     <div class="card bg-gradient-info">
                                         <div class="card-header border-0">
-                                            <h3 class="card-title">
-                                                <i class="fas fa-th mr-1"></i>
+                                            <h2 class="card-title">
+                                                <i class="fas fa-th mr-1" aria-hidden="true"></i>
                                                 Scan Graph
-                                                </h3>
+                                            </h2>
 
                                             <div class="card-tools">
                                                 <button type="button" class="btn bg-info btn-sm" data-card-widget="collapse" aria-label="Collapse Scan Graph card" aria-expanded="true">
@@ -328,7 +327,7 @@ foreach ($chartDates as $chartDate) {
                         
                     </div><!--/. container-fluid -->
                 </section><!-- /.content -->
-            </div><!-- /.content-wrapper -->
+            </main><!-- /.content-wrapper -->
         
 
         <!-- Footer and scripts -->

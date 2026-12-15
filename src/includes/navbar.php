@@ -1,5 +1,6 @@
 
-  <nav class="main-header navbar navbar-expand navbar-white navbar-light">
+  <a class="sr-only sr-only-focusable skip-link" href="#main-content">Skip to main content</a>
+  <nav class="main-header navbar navbar-expand navbar-white navbar-light" aria-label="Top navigation">
     <!-- Left navbar links -->
     <ul class="navbar-nav">
       <li class="nav-item">
