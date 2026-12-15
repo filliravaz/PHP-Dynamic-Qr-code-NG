@@ -276,7 +276,7 @@
     // Header & Reset
     var $headerRow = $('<div class="d-flex justify-content-between align-items-center mb-2">' +
       '<h5 class="m-0">Customize</h5>' +
-      '<a href="javascript:void(0)" class="text-xs text-muted" id="reset-theme-btn" title="Reset to Defaults"><i class="fas fa-undo mr-1"></i>Reset</a>' +
+      '<button type="button" class="btn btn-link btn-sm text-xs text-muted sidebar-link-btn" id="reset-theme-btn" title="Reset to Defaults"><i class="fas fa-undo mr-1" aria-hidden="true"></i>Reset</button>' +
       '</div><hr class="mb-3"/>');
     $container.append($headerRow);
 
@@ -310,6 +310,7 @@
       }
       saveSettings({ darkMode: enabled, navbarSkin: newHeader });
       updateActivePreset();
+      syncSwatchStates();
     });
 
     $container.append($darkModeSwitch);
@@ -320,8 +321,8 @@
 
     Object.keys(PRESETS).forEach(function (presetKey) {
       var p = PRESETS[presetKey];
-      var $btn = $('<button type="button" class="theme-preset-btn" data-preset="' + presetKey + '">' +
-        '<span class="preset-icon"><i class="' + p.icon + '"></i></span>' +
+      var $btn = $('<button type="button" class="theme-preset-btn" data-preset="' + presetKey + '" aria-pressed="false">' +
+        '<span class="preset-icon"><i class="' + p.icon + '" aria-hidden="true"></i></span>' +
         '<span>' + p.label + '</span>' +
         '</button>');
 
@@ -342,6 +343,7 @@
         });
 
         updateActivePreset(presetKey);
+        syncSwatchStates();
       });
 
       $presetsContainer.append($btn);
@@ -350,9 +352,9 @@
     $container.append($presetsContainer);
 
     function updateActivePreset(activeKey) {
-      $presetsContainer.find('.theme-preset-btn').removeClass('active');
+      $presetsContainer.find('.theme-preset-btn').removeClass('active').attr('aria-pressed', 'false');
       if (activeKey) {
-        $presetsContainer.find('[data-preset="' + activeKey + '"]').addClass('active');
+        $presetsContainer.find('[data-preset="' + activeKey + '"]').addClass('active').attr('aria-pressed', 'true');
       }
     }
 
@@ -439,35 +441,62 @@
     }));
 
     // 4. Color Swatches
-    function createSkinBlock(colors, callback) {
+    function formatColorLabel(color) {
+      var raw = (typeof color === 'object' ? color.join(' ') : String(color || ''))
+        .replace(/^(navbar|accent|bg|sidebar-dark|sidebar-light)-/, '');
+      if (raw === 'lightblue') {
+        return 'Light Blue';
+      }
+      return raw.split('-').map(function (part) {
+        return part ? part.charAt(0).toUpperCase() + part.slice(1) : '';
+      }).join(' ');
+    }
+
+    function extractNavbarColorToken(skinClass) {
+      if (!skinClass || typeof skinClass !== 'string') return '';
+      var tokens = skinClass.trim().split(/\s+/).filter(function (token) {
+        return navbar_all_colors.indexOf(token) !== -1;
+      });
+      if (!tokens.length) return '';
+      for (var i = 0; i < tokens.length; i++) {
+        if (tokens[i] !== 'navbar-dark' && tokens[i] !== 'navbar-light') {
+          return tokens[i];
+        }
+      }
+      return tokens[0];
+    }
+
+    function setGroupPressed($block, activeColor) {
+      if (!$block || !$block.length) return;
+      $block.find('.theme-swatch-btn').each(function () {
+        var isPressed = Boolean(activeColor) && $(this).data('color') === activeColor;
+        $(this).attr('aria-pressed', isPressed ? 'true' : 'false');
+      });
+    }
+
+    function createSkinBlock(colors, callback, sectionLabel, colorFormatter) {
+      var formatter = colorFormatter || formatColorLabel;
       var $block = $('<div />', {
-        class: 'd-flex flex-wrap mb-3'
+        class: 'd-flex flex-wrap mb-3',
+        role: 'group',
+        'aria-label': sectionLabel || 'Color Variants'
       });
 
       colors.forEach(function (color) {
-        var $color = $('<div />', {
+        var colorName = formatter(color);
+        var accessibleLabel = sectionLabel ? (sectionLabel + ': ' + colorName) : colorName;
+        var $color = $('<button />', {
+          type: 'button',
           class: (typeof color === 'object' ? color.join(' ') : color)
             .replace('navbar-', 'bg-')
-            .replace('accent-', 'bg-') + ' elevation-2'
+            .replace('accent-', 'bg-') + ' theme-swatch-btn',
+          'aria-label': accessibleLabel,
+          title: accessibleLabel,
+          'aria-pressed': 'false'
         });
 
         $block.append($color);
         $color.data('color', color);
-
-        $color.css({
-          width: '36px',
-          height: '20px',
-          borderRadius: '12px',
-          marginRight: 8,
-          marginBottom: 8,
-          opacity: 0.85,
-          cursor: 'pointer'
-        });
-
-        $color.hover(
-          function () { $(this).css({ opacity: 1 }).removeClass('elevation-2').addClass('elevation-4'); },
-          function () { $(this).css({ opacity: 0.85 }).removeClass('elevation-4').addClass('elevation-2'); }
-        );
 
         if (callback) {
           $color.on('click', callback);
@@ -477,56 +506,113 @@
       return $block;
     }
 
+    var $navbarBlock;
+    var $accentBlock;
+    var $darkSidebarBlock;
+    var $lightSidebarBlock;
+    var $brandBlock;
+
+    function syncSwatchStates() {
+      var currentSaved = getSavedSettings();
+
+      var navbarSource = (currentSaved && currentSaved.navbarSkin) || ($('.main-header').attr('class') || '');
+      var activeNavbarColor = extractNavbarColorToken(navbarSource);
+      setGroupPressed($navbarBlock, activeNavbarColor);
+
+      var activeAccentColor = '';
+      var $body = $('body');
+      for (var i = 0; i < accent_colors.length; i++) {
+        if ($body.hasClass(accent_colors[i])) {
+          activeAccentColor = accent_colors[i];
+          break;
+        }
+      }
+      setGroupPressed($accentBlock, activeAccentColor);
+
+      var activeDarkSidebarColor = '';
+      var activeLightSidebarColor = '';
+      var $mainSidebar = $('.main-sidebar');
+      for (var j = 0; j < sidebar_colors.length; j++) {
+        var rawColor = sidebar_colors[j].replace('bg-', '');
+        if ($mainSidebar.hasClass('sidebar-dark-' + rawColor)) {
+          activeDarkSidebarColor = sidebar_colors[j];
+          break;
+        }
+        if ($mainSidebar.hasClass('sidebar-light-' + rawColor)) {
+          activeLightSidebarColor = sidebar_colors[j];
+          break;
+        }
+      }
+      setGroupPressed($darkSidebarBlock, activeDarkSidebarColor);
+      setGroupPressed($lightSidebarBlock, activeLightSidebarColor);
+
+      var activeBrandColor = extractNavbarColorToken($('.brand-link').attr('class') || '');
+      setGroupPressed($brandBlock, activeBrandColor);
+    }
+
     $container.append('<h6 class="mt-4 mb-2 font-weight-bold">Navbar Variants</h6>');
-    $container.append(createSkinBlock(navbar_all_colors, function () {
+    $navbarBlock = createSkinBlock(navbar_all_colors, function () {
       var color = $(this).data('color');
       applyNavbarSkin(color);
       saveSettings({ navbarSkin: color, activePreset: null });
       updateActivePreset(null);
-    }));
+      syncSwatchStates();
+    }, 'Navbar Variants', formatColorLabel);
+    $container.append($navbarBlock);
 
     $container.append('<h6 class="mt-3 mb-2 font-weight-bold">Accent Color Variants</h6>');
-    $container.append(createSkinBlock(accent_colors, function () {
+    $accentBlock = createSkinBlock(accent_colors, function () {
       var color = $(this).data('color');
       applyAccentSkin(color);
       saveSettings({ accentSkin: color, activePreset: null });
       updateActivePreset(null);
-    }));
+      syncSwatchStates();
+    }, 'Accent Color Variants', formatColorLabel);
+    $container.append($accentBlock);
 
     $container.append('<h6 class="mt-3 mb-2 font-weight-bold">Dark Sidebar Variants</h6>');
-    $container.append(createSkinBlock(sidebar_colors, function () {
+    $darkSidebarBlock = createSkinBlock(sidebar_colors, function () {
       var color = $(this).data('color');
       var skin = 'sidebar-dark-' + color.replace('bg-', '');
       applySidebarSkin(skin);
       saveSettings({ sidebarSkin: skin, activePreset: null });
       updateActivePreset(null);
-    }));
+      syncSwatchStates();
+    }, 'Dark Sidebar Variants', formatColorLabel);
+    $container.append($darkSidebarBlock);
 
     $container.append('<h6 class="mt-3 mb-2 font-weight-bold">Light Sidebar Variants</h6>');
-    $container.append(createSkinBlock(sidebar_colors, function () {
+    $lightSidebarBlock = createSkinBlock(sidebar_colors, function () {
       var color = $(this).data('color');
       var skin = 'sidebar-light-' + color.replace('bg-', '');
       applySidebarSkin(skin);
       saveSettings({ sidebarSkin: skin, activePreset: null });
       updateActivePreset(null);
-    }));
+      syncSwatchStates();
+    }, 'Light Sidebar Variants', formatColorLabel);
+    $container.append($lightSidebarBlock);
 
     var logo_skins = navbar_all_colors;
     $container.append('<h6 class="mt-3 mb-2 font-weight-bold">Brand Logo Variants</h6>');
-    var $clear_btn = $('<a href="javascript:void(0)" class="text-xs d-block mb-2 text-muted"><i class="fas fa-times-circle mr-1"></i>Clear brand color</a>');
+    var $clear_btn = $('<button type="button" class="btn btn-link btn-sm text-xs mb-2 text-muted sidebar-link-btn"><i class="fas fa-times-circle mr-1" aria-hidden="true"></i>Clear brand color</button>');
     $clear_btn.on('click', function () {
       var $logo = $('.brand-link');
       logo_skins.forEach(function (s) { $logo.removeClass(s); });
       saveSettings({ brandSkin: '' });
+      syncSwatchStates();
     });
     $container.append($clear_btn);
-    $container.append(createSkinBlock(logo_skins, function () {
+    $brandBlock = createSkinBlock(logo_skins, function () {
       var color = $(this).data('color');
       var $logo = $('.brand-link');
       logo_skins.forEach(function (s) { $logo.removeClass(s); });
       $logo.addClass(color);
       saveSettings({ brandSkin: color });
-    }));
+      syncSwatchStates();
+    }, 'Brand Logo Variants', formatColorLabel);
+    $container.append($brandBlock);
+
+    syncSwatchStates();
   });
 
   // Product image thumb handler
