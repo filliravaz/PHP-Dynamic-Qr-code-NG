@@ -29,6 +29,7 @@ class MigrationManager {
         return [
             '2.0.0' => [self::class, 'migration200'],
             '2.0.1' => [self::class, 'migration201'],
+            '2.0.2' => [self::class, 'migration202'],
         ];
     }
 
@@ -649,6 +650,8 @@ class MigrationManager {
           PRIMARY KEY (`id`),
           UNIQUE KEY `idx_identifier` (`identifier`),
           KEY `id_owner` (`id_owner`),
+          KEY `idx_created_at_scan` (`created_at`, `scan`),
+          KEY `idx_owner_created_at_scan` (`id_owner`, `created_at`, `scan`),
           CONSTRAINT `{$fkDyn}` FOREIGN KEY (`id_owner`) REFERENCES `{$usersTable}` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4", "Failed creating dynamic_qrcodes table");
 
@@ -670,6 +673,8 @@ class MigrationManager {
           `updated_at` timestamp NULL DEFAULT NULL,
           PRIMARY KEY (`id`),
           KEY `id_owner` (`id_owner`),
+          KEY `idx_created_at` (`created_at`),
+          KEY `idx_owner_created_at` (`id_owner`, `created_at`),
           CONSTRAINT `{$fkStat}` FOREIGN KEY (`id_owner`) REFERENCES `{$usersTable}` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4", "Failed creating static_qrcodes table");
 
@@ -1020,6 +1025,54 @@ class MigrationManager {
             }
         }
         if ($dynTableCheck) $dynTableCheck->close();
+    }
+
+    /**
+     * Migration 2.0.2: Add covering date and owner/date indexes for dashboard aggregation queries.
+     */
+    public static function migration202(\mysqli $conn, string $prefix, ?callable $logger, ?int $operatorId = null): void {
+        $dynTable = $prefix . 'dynamic_qrcodes';
+        $statTable = $prefix . 'static_qrcodes';
+
+        $indexSpecs = [
+            $dynTable => [
+                'idx_created_at_scan' => '(`created_at`, `scan`)',
+                'idx_owner_created_at_scan' => '(`id_owner`, `created_at`, `scan`)',
+            ],
+            $statTable => [
+                'idx_created_at' => '(`created_at`)',
+                'idx_owner_created_at' => '(`id_owner`, `created_at`)',
+            ],
+        ];
+
+        foreach ($indexSpecs as $tableName => $indexes) {
+            $tableCheck = $conn->query("SHOW TABLES LIKE '" . $conn->real_escape_string($tableName) . "'");
+            $tableExists = ($tableCheck && $tableCheck->num_rows > 0);
+            if ($tableCheck) {
+                $tableCheck->close();
+            }
+
+            if (!$tableExists) {
+                continue;
+            }
+
+            foreach ($indexes as $indexName => $columnsSql) {
+                $idxCheck = $conn->query("SHOW INDEX FROM `{$tableName}` WHERE Key_name = '" . $conn->real_escape_string($indexName) . "'");
+                $hasIndex = ($idxCheck && $idxCheck->num_rows > 0);
+                if ($idxCheck) {
+                    $idxCheck->close();
+                }
+
+                if (!$hasIndex) {
+                    self::executeQuery(
+                        $conn,
+                        "ALTER TABLE `{$tableName}` ADD KEY `{$indexName}` {$columnsSql}",
+                        "Failed adding {$indexName} index to {$tableName}"
+                    );
+                    self::log($logger, "Added index {$indexName} to {$tableName}.");
+                }
+            }
+        }
     }
 
     /**
