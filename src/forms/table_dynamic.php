@@ -1,6 +1,6 @@
 <div class="row">
     <div class="col-12" id="bulk-action-div" style="display: none;">
-        <div id="err-msg"></div>
+        <?php echo renderLiveAlertContainer('err-msg'); ?>
         <div class="bulk-action-wrapper">
             <form id="bulk-action" action="bulk_action.php" method="POST">
                 <input type="hidden" name="csrf_token" value="<?php echo getCsrfToken(); ?>">
@@ -62,7 +62,7 @@
                 <td><?php echo htmlspecialchars($row['identifier'], ENT_QUOTES, 'UTF-8'); ?></td>
                 <td><?php echo htmlspecialchars($row['link'], ENT_QUOTES, 'UTF-8'); ?></td>
                 <td>
-                    <?php echo '<img src="download.php?type=dynamic&amp;id=' . (int)$row['id'] . '&amp;view=1" width="100" height="100" alt="QR Code">'; ?>
+                    <?php echo '<img src="download.php?type=dynamic&amp;id=' . (int)$row['id'] . '&amp;view=1" width="100" height="100" loading="lazy" decoding="async" alt="QR Code">'; ?>
                 </td>
                 <td><?php echo htmlspecialchars($row['scan'], ENT_QUOTES, 'UTF-8'); ?></td>
                 <td><?php echo htmlspecialchars($row['state'], ENT_QUOTES, 'UTF-8'); ?></td>

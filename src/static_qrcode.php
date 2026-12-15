@@ -35,7 +35,7 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
             $static_qrcode_instance->editQrcode($_POST);
     } else {
         // CSRF token is validated above for all static QR type submissions
-        // Each form template under src/forms/static/ provides a hidden csrf_token field
+        // The shared static QR form provides a hidden csrf_token field
         $type = $_GET['type'] ?? '';
         if (!is_string($type)) {
             $_SESSION['failure'] = 'Invalid input provided.';
@@ -253,6 +253,51 @@ $(document).ready(function(){
             $('.my-colorpicker2').on('colorpickerChange', function(event) {
                 $(this).find('.fa-square').css('color', event.color.toString());
             });
+
+            function populateCountryCodeSelects($container) {
+                var template = document.getElementById('country-code-options');
+                if (!template || !template.content) {
+                    return;
+                }
+                $container.find('select[data-country-code-select]').each(function () {
+                    if (this.options.length === 0) {
+                        this.appendChild(template.content.cloneNode(true));
+                    }
+                });
+            }
+
+            function activateStaticQrTab($tabLink) {
+                var qrType = $tabLink.attr('data-qr-type');
+                var targetSelector = $tabLink.attr('href');
+                if (qrType) {
+                    $('#static_form').attr('action', 'static_qrcode.php?type=' + encodeURIComponent(qrType));
+                }
+                if (targetSelector && targetSelector.charAt(0) === '#') {
+                    var $activePane = $(targetSelector);
+                    $('.tab-content .tab-pane > fieldset').prop('disabled', true);
+                    $activePane.children('fieldset').prop('disabled', false);
+                    populateCountryCodeSelects($activePane);
+                }
+            }
+
+            $('a[data-toggle="pill"][data-qr-type]').on('shown.bs.tab', function (event) {
+                activateStaticQrTab($(event.target));
+            });
+
+            var currencySelect = document.getElementById('paypal_currency');
+            var amountInput = document.getElementById('paypal_amount');
+            var shippingInput = document.getElementById('paypal_shipping');
+            if (currencySelect && amountInput && shippingInput) {
+                var zeroDecimalCurrencies = ['HUF', 'JPY'];
+                function updatePaypalPrecision() {
+                    var curr = currencySelect.value;
+                    var step = zeroDecimalCurrencies.indexOf(curr) !== -1 ? '1' : '0.01';
+                    amountInput.setAttribute('step', step);
+                    shippingInput.setAttribute('step', step);
+                }
+                currencySelect.addEventListener('change', updatePaypalPrecision);
+                updatePaypalPrecision();
+            }
 
             if ($('#start').length && typeof moment === 'function') {
                 $('#start').daterangepicker({
