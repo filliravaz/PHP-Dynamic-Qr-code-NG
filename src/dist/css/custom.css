@@ -1,3 +1,31 @@
+/* Skip to main content link */
+.skip-link:focus,
+.skip-link:active {
+    position: fixed;
+    top: 0.5rem;
+    left: 0.5rem;
+    z-index: 2000;
+    width: auto;
+    height: auto;
+    padding: 0.5rem 1rem;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: nowrap;
+    background-color: #0056b3;
+    color: #ffffff;
+    font-weight: 600;
+    text-decoration: none;
+    border-radius: 0.25rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+}
+
+#main-content:focus {
+    outline: none;
+}
+
 .bulk-action-wrapper {
     padding: 10px 0;
 }

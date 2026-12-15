@@ -69,11 +69,11 @@ foreach ($createdQrcode_static as $row) {
         case date("Y-m-d",mktime(0,0,0,date('m'),date('d')-6,date('Y'))): $static_sixday++; break;
     }
 }
+$pageTitle = 'Dashboard';
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
-    <title>Qr Code Generator</title>
     <head>
     <?php include './includes/head.php'; ?>
     </head>
@@ -89,7 +89,7 @@ foreach ($createdQrcode_static as $row) {
             <!-- /.Main Sidebar Container -->
 
             <!-- Content Wrapper. Contains page content -->
-            <div class="content-wrapper">
+            <main id="main-content" class="content-wrapper" tabindex="-1">
                 <!-- Content Header (Page header) -->
                 <div class="content-header">
                     <div class="container-fluid">
@@ -166,7 +166,7 @@ foreach ($createdQrcode_static as $row) {
                                 <!-- Created chart -->
                                 <div class="card card-primary">
                                     <div class="card-header">
-                                        <h3 class="card-title">Qr codes created in the last week</h3>
+                                        <h2 class="card-title">Qr codes created in the last week</h2>
 
                                         <div class="card-tools">
                                             <button type="button" class="btn btn-tool" data-card-widget="collapse"><i class="fas fa-minus"></i>
@@ -212,10 +212,10 @@ foreach ($createdQrcode_static as $row) {
                                 <section class="connectedSortable">
                                     <div class="card bg-gradient-info">
                                         <div class="card-header border-0">
-                                            <h3 class="card-title">
-                                                <i class="fas fa-th mr-1"></i>
+                                            <h2 class="card-title">
+                                                <i class="fas fa-th mr-1" aria-hidden="true"></i>
                                                 Scan Graph
-                                                </h3>
+                                            </h2>
 
                                             <div class="card-tools">
                                                 <button type="button" class="btn bg-info btn-sm" data-card-widget="collapse">
@@ -237,7 +237,7 @@ foreach ($createdQrcode_static as $row) {
                         
                     </div><!--/. container-fluid -->
                 </section><!-- /.content -->
-            </div><!-- /.content-wrapper -->
+            </main><!-- /.content-wrapper -->
         
 
         <!-- Footer and scripts -->

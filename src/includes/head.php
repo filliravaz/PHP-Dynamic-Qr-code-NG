@@ -1,6 +1,12 @@
+<?php
+$resolvedPageTitle = (isset($pageTitle) && trim((string)$pageTitle) !== '')
+    ? trim((string)$pageTitle) . ' - Qrcode Generator'
+    : 'Qrcode Generator';
+?>
 <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="x-ua-compatible" content="ie=edge">
+  <title><?php echo htmlspecialchars($resolvedPageTitle, ENT_QUOTES, 'UTF-8'); ?></title>
 
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="plugins/fontawesome-free/css/all.min.css">

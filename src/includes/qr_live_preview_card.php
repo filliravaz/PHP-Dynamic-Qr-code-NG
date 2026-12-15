@@ -3,7 +3,7 @@ $isDynamic = !empty($isDynamicQr) || (isset($_SERVER['PHP_SELF']) && basename($_
 ?>
 <div class="card card-outline card-primary sticky-top qr-preview-card" style="top: 75px; z-index: 10;">
     <div class="card-header py-2">
-        <h3 class="card-title text-sm font-weight-bold"><i class="fas fa-eye mr-2"></i>Live QR Preview</h3>
+        <h2 class="card-title text-sm font-weight-bold"><i class="fas fa-eye mr-2" aria-hidden="true"></i>Live QR Preview</h2>
         <div class="card-tools">
             <span class="badge badge-success" id="qr-preview-badge"><i class="fas fa-check-circle mr-1"></i> Interactive</span>
         </div>

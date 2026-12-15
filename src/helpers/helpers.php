@@ -288,10 +288,10 @@ function paginationLinks($current_page, $total_pages, $base_url) {
 		return htmlspecialchars($base_url . '?' . http_build_query($params), ENT_QUOTES, 'UTF-8');
 	};
 
-	$html = '<ul class="pagination pagination-sm m-0 float-right">';
+	$html = '<nav aria-label="Pagination"><ul class="pagination pagination-sm m-0 float-right">';
 
 	if ($current_page == 1) {
-		$html .= '<li class="page-item disabled"><a class="page-link">First</a></li>';
+		$html .= '<li class="page-item disabled"><span class="page-link" aria-disabled="true">First</span></li>';
 	} else {
 		$html .= '<li class="page-item"><a class="page-link" href="' . $buildUrl(1) . '">First</a></li>';
 	}
@@ -303,22 +303,24 @@ function paginationLinks($current_page, $total_pages, $base_url) {
 	}
 
 	for (; $i <= ($current_page + 4) && ($i <= $total_pages); $i++) {
-		$li_class = ((int)$current_page === (int)$i) ? ' active' : '';
+		$is_current = ((int)$current_page === (int)$i);
+		$li_class = $is_current ? ' active' : '';
+		$aria_current = $is_current ? ' aria-current="page"' : '';
 
-		$html .= '<li class="page-item' . $li_class . '"><a class="page-link" href="' . $buildUrl($i) . '">' . $i . '</a></li>';
+		$html .= '<li class="page-item' . $li_class . '"><a class="page-link" href="' . $buildUrl($i) . '"' . $aria_current . '>' . $i . '</a></li>';
 
 		if ($i == $current_page + 4 && $i < $total_pages) {
-			$html .= '<li class="page-item disabled"><a class="page-link">...</a></li>';
+			$html .= '<li class="page-item disabled"><span class="page-link" aria-disabled="true">...</span></li>';
 		}
 	}
 
 	if ($current_page == $total_pages) {
-		$html .= '<li class="page-item disabled"><a class="page-link">Last</a></li>';
+		$html .= '<li class="page-item disabled"><span class="page-link" aria-disabled="true">Last</span></li>';
 	} else {
 		$html .= '<li class="page-item"><a class="page-link" href="' . $buildUrl($total_pages) . '">Last</a></li>';
 	}
 
-	$html .= '</ul>';
+	$html .= '</ul></nav>';
 
 	return $html;
 }

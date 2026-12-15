@@ -20,11 +20,11 @@ if (!$page || $page < 1) {
 $db->pageLimit = 15;
 $rows = $db->arraybuilder()->paginate('users', $page, $select);
 $total_pages = $db->totalPages;
+$pageTitle = 'Users';
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
-    <title>Qrcode Generator</title>
     <head>
     <?php include './includes/head.php'; ?>
     </head>
@@ -39,7 +39,7 @@ $total_pages = $db->totalPages;
   <!-- /.Main Sidebar Container -->
 
   <!-- Content Wrapper. Contains page content -->
-  <div class="content-wrapper">
+  <main id="main-content" class="content-wrapper" tabindex="-1">
     <!-- Content Header (Page header) -->
     <div class="content-header">
       <div class="container-fluid">
@@ -79,7 +79,7 @@ $total_pages = $db->totalPages;
 
         </div><!-- /.container-fluid -->
     </section>
-  </div><!-- /.content-wrapper -->
+  </main><!-- /.content-wrapper -->
 
     <!-- Footer and scripts -->
     <?php include './includes/footer.php'; ?>

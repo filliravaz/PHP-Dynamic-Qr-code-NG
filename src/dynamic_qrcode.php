@@ -48,10 +48,10 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
             $dynamic_qrcode_instance->addQrcode($_POST);
     }
 }
+$pageTitle = $edit ? 'Edit Dynamic QR Code' : 'Add Dynamic QR Code';
 ?>
 <!DOCTYPE html>
 <html lang="en">
-    <title>Qrcode Generator</title>
     <head>
     <?php include './includes/head.php'; ?>
     </head>
@@ -66,7 +66,7 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
   <!-- /.Main Sidebar Container -->
 
   <!-- Content Wrapper. Contains page content -->
-  <div class="content-wrapper">
+  <main id="main-content" class="content-wrapper" tabindex="-1">
     <!-- Content Header (Page header) -->
     <div class="content-header">
       <div class="container-fluid">
@@ -91,7 +91,7 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
                 <div class="<?php echo $edit ? 'col-12' : 'col-xl-8 col-lg-7'; ?>">
                     <div class="card card-primary card-outline">
                         <div class="card-header">
-                            <h3 class="card-title font-weight-bold"><i class="fas fa-qrcode mr-2"></i><?php echo ($edit) ? "Edit Dynamic QR Code" : "Dynamic QR Code Configuration"; ?></h3>
+                            <h2 class="card-title font-weight-bold"><i class="fas fa-qrcode mr-2" aria-hidden="true"></i><?php echo ($edit) ? "Edit Dynamic QR Code" : "Dynamic QR Code Configuration"; ?></h2>
                         </div>
                         <form class="form" action="" method="post" id="dynamic_form" enctype="multipart/form-data">
                             <div class="card-body">
@@ -116,7 +116,7 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
             </div>
         </div><!--/. container-fluid -->
     </section><!-- /.content -->
-  </div><!-- /.content-wrapper -->
+  </main><!-- /.content-wrapper -->
 
 <!-- Footer and scripts -->
 <?php include './includes/footer.php'; ?>
