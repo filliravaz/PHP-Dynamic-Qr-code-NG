@@ -93,43 +93,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($json["action"] === "download") {
+        $instance = ($type === "dynamic") ? new DynamicQrcode() : new StaticQrcode();
+        $ownerId = ($_SESSION['type'] !== 'super') ? (int)$_SESSION['user_id'] : null;
+        $rows = $instance->getQrcodesByIds($validIds, $ownerId);
+
         $files = [];
         $totalBytes = 0;
 
-        $db->where('id', $validIds, 'IN');
-        if ($_SESSION['type'] !== 'super') {
-            $db->where('id_owner', (int)$_SESSION['user_id']);
-        }
-
-        $rows = $db->get("{$type}_qrcodes", null, ['id', 'filename', 'qrcode']);
-        if (is_array($rows)) {
-            foreach ($rows as $row) {
-                if (!empty($row['qrcode'])) {
-                    $safeName = basename($row['qrcode']);
-                    $filePath = SAVED_QRCODE_DIRECTORY . $safeName;
-                    if (is_file($filePath) && is_readable($filePath)) {
-                        $fileSize = filesize($filePath);
-                        if ($fileSize === false) {
-                            continue;
-                        }
-                        if ($totalBytes + $fileSize > MAX_BULK_ZIP_BYTES) {
-                            http_response_code(400);
-                            echo json_encode([
-                                'data' => 'Selected files exceed the maximum allowed archive size.',
-                                'status' => 400,
-                                'csrf_token' => getCsrfToken()
-                            ]);
-                            exit();
-                        }
-                        $totalBytes += $fileSize;
-
-                        $ext = strtolower(pathinfo($safeName, PATHINFO_EXTENSION));
-                        $displayName = (!empty($row['filename']) ? basename($row['filename']) : 'qrcode') . '_' . $row['id'] . '.' . $ext;
-                        $files[] = [
-                            'path' => $filePath,
-                            'name' => $displayName
-                        ];
+        foreach ($rows as $row) {
+            if (!empty($row['qrcode'])) {
+                $safeName = basename($row['qrcode']);
+                $filePath = SAVED_QRCODE_DIRECTORY . $safeName;
+                if (is_file($filePath) && is_readable($filePath)) {
+                    $fileSize = filesize($filePath);
+                    if ($fileSize === false) {
+                        continue;
                     }
+                    if ($totalBytes + $fileSize > MAX_BULK_ZIP_BYTES) {
+                        http_response_code(400);
+                        echo json_encode([
+                            'data' => 'Selected files exceed the maximum allowed archive size.',
+                            'status' => 400,
+                            'csrf_token' => getCsrfToken()
+                        ]);
+                        exit();
+                    }
+                    $totalBytes += $fileSize;
+
+                    $ext = strtolower(pathinfo($safeName, PATHINFO_EXTENSION));
+                    $displayName = (!empty($row['filename']) ? basename($row['filename']) : 'qrcode') . '_' . $row['id'] . '.' . $ext;
+                    $files[] = [
+                        'path' => $filePath,
+                        'name' => $displayName
+                    ];
                 }
             }
         }
@@ -217,9 +213,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         try {
-            foreach ($validIds as $paramId) {
-                $instance->deleteQrcode($paramId, true);
-            }
+            $instance->deleteQrcodes($validIds, true);
         } catch (\RuntimeException $e) {
             $status = $e->getCode() === 403 ? 403 : 500;
             http_response_code($status);
