@@ -188,6 +188,44 @@
     }
   }
 
+  function dispatchThemeChanged(enabled) {
+    var detail = { darkMode: !!enabled };
+    var evt;
+    if (typeof window.CustomEvent === 'function') {
+      evt = new CustomEvent('theme:changed', { bubbles: true, detail: detail });
+    } else if (document.createEvent) {
+      evt = document.createEvent('CustomEvent');
+      evt.initCustomEvent('theme:changed', true, false, detail);
+    }
+    if (evt) {
+      document.dispatchEvent(evt);
+    }
+  }
+
+  window.getChartThemeColors = function () {
+    var body = document.body;
+    var isDark = body && body.classList ? body.classList.contains('dark-mode') : false;
+    var styles = (body && window.getComputedStyle) ? window.getComputedStyle(body) : null;
+
+    function readToken(name, fallback) {
+      if (!styles) return fallback;
+      var value = styles.getPropertyValue(name);
+      value = value ? value.trim() : '';
+      return value || fallback;
+    }
+
+    return {
+      isDark: isDark,
+      createdTicks: readToken('--chart-created-ticks', isDark ? '#e9ecef' : '#495057'),
+      createdDynamic: readToken('--chart-created-dynamic', isDark ? '#66b2ff' : '#0062cc'),
+      createdStatic: readToken('--chart-created-static', isDark ? '#c2c9d1' : '#596068'),
+      createdGrid: readToken('--chart-created-grid', isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.2)'),
+      scanLine: readToken('--chart-scan-line', '#ffffff'),
+      scanTicks: readToken('--chart-scan-ticks', '#ffffff'),
+      scanGrid: readToken('--chart-scan-grid', 'rgba(255, 255, 255, 0.35)')
+    };
+  };
+
   function setDarkMode(enabled) {
     var $body = $('body');
     if (enabled) {
@@ -195,6 +233,7 @@
     } else {
       $body.removeClass('dark-mode');
     }
+    dispatchThemeChanged(enabled);
   }
 
   function applyAllSettings(settings) {

@@ -249,8 +249,23 @@ foreach ($createdQrcode_static as $row) {
         $(function () {
   'use strict'
 
+  function getThemeColors() {
+    if (typeof window.getChartThemeColors === 'function') {
+      return window.getChartThemeColors()
+    }
+    var isDark = document.body && document.body.classList.contains('dark-mode')
+    return {
+      createdTicks: isDark ? '#e9ecef' : '#495057',
+      createdDynamic: isDark ? '#66b2ff' : '#0062cc',
+      createdStatic: isDark ? '#c2c9d1' : '#596068',
+      createdGrid: isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.2)'
+    }
+  }
+
+  var chartColors = getThemeColors()
+
   var ticksStyle = {
-    fontColor: '#495057',
+    fontColor: chartColors.createdTicks,
     fontStyle: 'bold'
   }
 
@@ -282,9 +297,9 @@ foreach ($createdQrcode_static as $row) {
 
                             ],
         backgroundColor     : 'transparent',
-        borderColor         : '#007bff',
-        pointBorderColor    : '#007bff',
-        pointBackgroundColor: '#007bff',
+        borderColor         : chartColors.createdDynamic,
+        pointBorderColor    : chartColors.createdDynamic,
+        pointBackgroundColor: chartColors.createdDynamic,
         fill                : false
       },
         {
@@ -299,10 +314,11 @@ foreach ($createdQrcode_static as $row) {
                                 <?php echo $static_today ?>,
 
                             ],
-          backgroundColor     : 'tansparent',
-          borderColor         : '#ced4da',
-          pointBorderColor    : '#ced4da',
-          pointBackgroundColor: '#ced4da',
+          backgroundColor     : 'transparent',
+          borderColor         : chartColors.createdStatic,
+          borderDash          : [6, 4],
+          pointBorderColor    : chartColors.createdStatic,
+          pointBackgroundColor: chartColors.createdStatic,
           fill                : false
         }]
     },
@@ -325,7 +341,7 @@ foreach ($createdQrcode_static as $row) {
           gridLines: {
             display      : true,
             lineWidth    : '4px',
-            color        : 'rgba(0, 0, 0, .2)',
+            color        : chartColors.createdGrid,
             zeroLineColor: 'transparent'
           },
           ticks    : $.extend({
@@ -338,10 +354,24 @@ foreach ($createdQrcode_static as $row) {
           gridLines: {
             display: false
           },
-          ticks    : ticksStyle
+          ticks    : $.extend({}, ticksStyle)
         }]
       }
     }
+  })
+
+  document.addEventListener('theme:changed', function () {
+    var colors = getThemeColors()
+    createdChart.data.datasets[0].borderColor = colors.createdDynamic
+    createdChart.data.datasets[0].pointBorderColor = colors.createdDynamic
+    createdChart.data.datasets[0].pointBackgroundColor = colors.createdDynamic
+    createdChart.data.datasets[1].borderColor = colors.createdStatic
+    createdChart.data.datasets[1].pointBorderColor = colors.createdStatic
+    createdChart.data.datasets[1].pointBackgroundColor = colors.createdStatic
+    createdChart.options.scales.yAxes[0].ticks.fontColor = colors.createdTicks
+    createdChart.options.scales.yAxes[0].gridLines.color = colors.createdGrid
+    createdChart.options.scales.xAxes[0].ticks.fontColor = colors.createdTicks
+    createdChart.update()
   })
 })
         </script>
@@ -361,6 +391,19 @@ $(function () {
   var salesGraphChartCanvas = $('#scan-chart').get(0).getContext('2d');
   //$('#revenue-chart').get(0).getContext('2d');
 
+  function getScanThemeColors() {
+    if (typeof window.getChartThemeColors === 'function') {
+      return window.getChartThemeColors();
+    }
+    return {
+      scanLine: '#ffffff',
+      scanTicks: '#ffffff',
+      scanGrid: 'rgba(255, 255, 255, 0.35)'
+    };
+  }
+
+  var scanColors = getScanThemeColors();
+
   var salesGraphChartData = {
     labels  : [   
                     '<?php echo date("Y-m-d",mktime(0,0,0,date('m'),date('d')-6,date('Y'))); ?>', 
@@ -378,11 +421,12 @@ $(function () {
         borderWidth         : 2,
         lineTension         : 0,
         spanGaps : true,
-        borderColor         : '#efefef',
+        borderColor         : scanColors.scanLine,
         pointRadius         : 3,
         pointHoverRadius    : 7,
-        pointColor          : '#efefef',
-        pointBackgroundColor: '#efefef',
+        pointColor          : scanColors.scanLine,
+        pointBorderColor    : scanColors.scanLine,
+        pointBackgroundColor: scanColors.scanLine,
         data                : [
                                 <?php echo $scan_sixday ?>, 
                                 <?php echo $scan_fiveday ?>, 
@@ -406,23 +450,23 @@ $(function () {
     scales: {
       xAxes: [{
         ticks : {
-          fontColor: '#efefef',
+          fontColor: scanColors.scanTicks,
         },
         gridLines : {
           display : false,
-          color: '#efefef',
+          color: scanColors.scanGrid,
           drawBorder: false,
         }
       }],
       yAxes: [{
         ticks : {
           stepSize: 2,
-          fontColor: '#efefef',
+          fontColor: scanColors.scanTicks,
           suggestedMax: 30,
         },
         gridLines : {
           display : true,
-          color: '#efefef',
+          color: scanColors.scanGrid,
           drawBorder: false,
         }
       }]
@@ -436,6 +480,19 @@ $(function () {
       options: salesGraphChartOptions
     }
   )
+
+  document.addEventListener('theme:changed', function () {
+    var colors = getScanThemeColors();
+    salesGraphChart.data.datasets[0].borderColor = colors.scanLine;
+    salesGraphChart.data.datasets[0].pointColor = colors.scanLine;
+    salesGraphChart.data.datasets[0].pointBorderColor = colors.scanLine;
+    salesGraphChart.data.datasets[0].pointBackgroundColor = colors.scanLine;
+    salesGraphChart.options.scales.xAxes[0].ticks.fontColor = colors.scanTicks;
+    salesGraphChart.options.scales.xAxes[0].gridLines.color = colors.scanGrid;
+    salesGraphChart.options.scales.yAxes[0].ticks.fontColor = colors.scanTicks;
+    salesGraphChart.options.scales.yAxes[0].gridLines.color = colors.scanGrid;
+    salesGraphChart.update();
+  });
 
 })
         </script>
