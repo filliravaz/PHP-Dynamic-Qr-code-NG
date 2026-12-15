@@ -265,6 +265,59 @@
       $('[data-widget="treeview"]').Treeview('init');
     }
 
+    // Shared AdminLTE widget ARIA sync (pushmenu, control-sidebar, cardwidget)
+    function syncWidgetAriaState() {
+      var $body = $('body');
+      var isPushmenuExpanded = !$body.hasClass('sidebar-collapse') && !$body.hasClass('sidebar-closed');
+      $('[data-widget="pushmenu"]').attr('aria-expanded', isPushmenuExpanded ? 'true' : 'false');
+
+      var isControlSidebarExpanded = $body.hasClass('control-sidebar-slide-open') || $body.hasClass('control-sidebar-open');
+      $('[data-widget="control-sidebar"]').attr('aria-expanded', isControlSidebarExpanded ? 'true' : 'false');
+
+      $('[data-card-widget="collapse"]').each(function () {
+        var $btn = $(this);
+        var $card = $btn.closest('.card');
+        var isCardExpanded = !$card.hasClass('collapsed-card');
+        $btn.attr('aria-expanded', isCardExpanded ? 'true' : 'false');
+      });
+    }
+
+    syncWidgetAriaState();
+
+    $(document).on('collapsed.lte.pushmenu', function () {
+      $('[data-widget="pushmenu"]').attr('aria-expanded', 'false');
+    });
+
+    $(document).on('shown.lte.pushmenu', function () {
+      $('[data-widget="pushmenu"]').attr('aria-expanded', 'true');
+    });
+
+    $(document).on('collapsed.lte.controlsidebar', function () {
+      $('[data-widget="control-sidebar"]').attr('aria-expanded', 'false');
+    });
+
+    $(document).on('expanded.lte.controlsidebar', function () {
+      $('[data-widget="control-sidebar"]').attr('aria-expanded', 'true');
+    });
+
+    $(document).on('collapsed.lte.cardwidget expanded.lte.cardwidget', function (e, card) {
+      var isExpanded = e.type === 'expanded';
+      var $card = (card && card.length) ? $(card) : $(e.target).closest('.card');
+      if ($card.length) {
+        $card.children('.card-header').find('[data-card-widget="collapse"]').attr('aria-expanded', isExpanded ? 'true' : 'false');
+      } else if ($(e.target).is('[data-card-widget="collapse"]')) {
+        $(e.target).attr('aria-expanded', isExpanded ? 'true' : 'false');
+      }
+    });
+
+    // Enable Space-key activation on role="button" sidebar anchor triggers
+    $(document).on('keydown', '[data-widget="pushmenu"], [data-widget="control-sidebar"]', function (e) {
+      if (e.key === ' ' || e.key === 'Spacebar' || e.keyCode === 32) {
+        e.preventDefault();
+        $(this).trigger('click');
+      }
+    });
+
     var $sidebar = $('.control-sidebar');
     if (!$sidebar.length) return;
 

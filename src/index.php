@@ -210,9 +210,9 @@ $static_today    = $staticByDay[$chartDates[6]];
                                         <h3 class="card-title">Qr codes created in the last week</h3>
 
                                         <div class="card-tools">
-                                            <button type="button" class="btn btn-tool" data-card-widget="collapse"><i class="fas fa-minus"></i>
+                                            <button type="button" class="btn btn-tool" data-card-widget="collapse" aria-label="Collapse QR codes created in the last week card" aria-expanded="true"><i class="fas fa-minus" aria-hidden="true"></i>
                                             </button>
-                                            <button type="button" class="btn btn-tool" data-card-widget="remove"><i class="fas fa-times"></i></button>
+                                            <button type="button" class="btn btn-tool" data-card-widget="remove" aria-label="Remove QR codes created in the last week card"><i class="fas fa-times" aria-hidden="true"></i></button>
                                         </div>
                                     </div>
                                     <div class="card-body">
@@ -259,11 +259,11 @@ $static_today    = $staticByDay[$chartDates[6]];
                                                 </h3>
 
                                             <div class="card-tools">
-                                                <button type="button" class="btn bg-info btn-sm" data-card-widget="collapse">
-                                                    <i class="fas fa-minus"></i>
+                                                <button type="button" class="btn bg-info btn-sm" data-card-widget="collapse" aria-label="Collapse Scan Graph card" aria-expanded="true">
+                                                    <i class="fas fa-minus" aria-hidden="true"></i>
                                                 </button>
-                                                <button type="button" class="btn bg-info btn-sm" data-card-widget="remove">
-                                                    <i class="fas fa-times"></i>
+                                                <button type="button" class="btn bg-info btn-sm" data-card-widget="remove" aria-label="Remove Scan Graph card">
+                                                    <i class="fas fa-times" aria-hidden="true"></i>
                                                 </button>
                                             </div>
                                         </div>
