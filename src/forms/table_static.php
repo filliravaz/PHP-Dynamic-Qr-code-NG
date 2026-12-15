@@ -8,7 +8,8 @@
                     <div class="row">
                         <div class="col-5 col-md-2">
                             <div class="input-group">
-                                <select name="action" class="form-control">
+                                <label for="bulk_action_select" class="sr-only">Bulk action</label>
+                                <select id="bulk_action_select" name="action" class="form-control">
                                     <option value="download" selected >Download</option>
                                     <option value="delete">Delete</option>
                                 </select>
@@ -27,7 +28,7 @@
       <table class="table table-striped table-bordered">
         <thead>
             <tr>
-                <th><input type="checkbox" name="bulk-select" value="1"></th>
+                <th><input type="checkbox" name="bulk-select" value="1" aria-label="Select all QR codes"></th>
                 <th>ID</th>
                 <th>Owner</th>
                 <th>Filename</th>
@@ -38,9 +39,14 @@
             </tr>
         </thead>
         <tbody>
-            <?php foreach ($rows as $row): ?>
+            <?php foreach ($rows as $row):
+                $rowFilename = trim((string)($row['filename'] ?? ''));
+                $rowAriaLabel = $rowFilename !== ''
+                    ? 'Select QR code ' . $rowFilename . ' (ID ' . (int)$row['id'] . ')'
+                    : 'Select QR code ID ' . (int)$row['id'];
+            ?>
             <tr>
-                <td><input type="checkbox" name="action[]" value="<?=(int)$row['id']?>"></td>
+                <td><input type="checkbox" name="action[]" value="<?=(int)$row['id']?>" aria-label="<?php echo htmlspecialchars($rowAriaLabel, ENT_QUOTES, 'UTF-8'); ?>"></td>
                 <td><?php echo (int)$row['id']; ?></td>
                 <td>
                     <?php

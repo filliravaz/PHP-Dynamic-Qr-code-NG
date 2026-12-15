@@ -1,20 +1,21 @@
-<form class="form" action="static_qrcode.php?type=bookmark" method="post" id="static_form" enctype="multipart/form-data">
-    <input type="hidden" name="csrf_token" value="<?php echo getCsrfToken(); ?>"/>
+<?php echo renderStaticQrFormOpen('bookmark'); ?>
     <?php include BASE_PATH.'/forms/qrcode_options.php'; ?>
 <!-- Input forms -->
 <div class="col-sm-12 mb-2">
     <div class="row">
         <div class="col-6 col-md-3">
             <div class="form-group">
-                <label>URL *</label>
-                <input type="text" name="url" value="" placeholder="" class="form-control">
+                <?php $fieldId = formScopedId('bookmark', 'url'); ?>
+                <?php echo renderFormLabel($fieldId, 'URL *'); ?>
+                <input type="text" id="<?php echo $fieldId; ?>" name="url" value="" placeholder="" class="form-control">
             </div>
         </div>
 
         <div class="col-6 col-md-3">
             <div class="form-group">
-                <label>Title </label>
-                <input type="text" name="title" value="" placeholder="" class="form-control">
+                <?php $fieldId = formScopedId('bookmark', 'title'); ?>
+                <?php echo renderFormLabel($fieldId, 'Title'); ?>
+                <input type="text" id="<?php echo $fieldId; ?>" name="title" value="" placeholder="" class="form-control">
             </div>
         </div>
     </div>

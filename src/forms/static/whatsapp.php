@@ -1,5 +1,4 @@
-<form class="form" action="static_qrcode.php?type=whatsapp" method="post" id="static_form" enctype="multipart/form-data">
-    <input type="hidden" name="csrf_token" value="<?php echo getCsrfToken(); ?>"/>
+<?php echo renderStaticQrFormOpen('whatsapp'); ?>
     <?php include BASE_PATH.'/forms/qrcode_options.php'; ?>
 <!-- Input forms -->
 <div class="col-sm-12 mb-2">
@@ -7,8 +6,9 @@
 
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <label>Country Code *</label>
-            <select name="country_code" class="form-control">
+            <?php $fieldId = formScopedId('whatsapp', 'country_code'); ?>
+            <?php echo renderFormLabel($fieldId, 'Country Code *'); ?>
+            <select id="<?php echo $fieldId; ?>" name="country_code" class="form-control">
             <?php include BASE_PATH . '/forms/static/country-code.html'; ?> 
             </select>
         </div>
@@ -16,8 +16,9 @@
     
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <label>Phone number * </label>
-            <input type="text" name="phone_number" value="" placeholder="" class="form-control">
+            <?php $fieldId = formScopedId('whatsapp', 'phone_number'); ?>
+            <?php echo renderFormLabel($fieldId, 'Phone number *'); ?>
+            <input type="text" id="<?php echo $fieldId; ?>" name="phone_number" value="" placeholder="" class="form-control">
         </div>
     </div>
     </div>
@@ -25,8 +26,9 @@
 
 <div class="col-sm-6">
         <div class="form-group">
-            <label>Message *</label>
-            <textarea class="form-control" name="message" value="" rows="5" placeholder=""></textarea>
+            <?php $fieldId = formScopedId('whatsapp', 'message'); ?>
+            <?php echo renderFormLabel($fieldId, 'Message *'); ?>
+            <textarea id="<?php echo $fieldId; ?>" class="form-control" name="message" rows="5" placeholder=""></textarea>
         </div>
     </div>
 

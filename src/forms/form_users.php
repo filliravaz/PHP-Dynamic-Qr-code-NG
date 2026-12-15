@@ -7,7 +7,7 @@
                     <span class="input-group-text"><i class="fa fa-user"></i></span>
                 </div>
                 
-                <input type="text" name="username" placeholder="Username" class="form-control" required="required" value="<?php echo ($edit) ? htmlspecialchars($user['username'], ENT_QUOTES, 'UTF-8') : ''; ?>" autocomplete="off">
+                <input type="text" id="username" name="username" placeholder="Username" class="form-control" required="required" value="<?php echo ($edit) ? htmlspecialchars($user['username'], ENT_QUOTES, 'UTF-8') : ''; ?>" autocomplete="off">
             </div>
         </div>
     </div>
@@ -20,25 +20,24 @@
                     <span class="input-group-text"><i class="fa fa-lock"></i></span>
                 </div>
                 
-                <input type="password" name="password" placeholder="<?php echo ($edit) ? 'Leave blank to keep current password' : 'Password'; ?>" class="form-control" <?php echo ($edit) ? '' : 'required="required"'; ?> autocomplete="off">
+                <input type="password" id="password" name="password" placeholder="<?php echo ($edit) ? 'Leave blank to keep current password' : 'Password'; ?>" class="form-control" <?php echo ($edit) ? '' : 'required="required"'; ?> autocomplete="new-password">
             </div>
         </div>
     </div>
 
     <div class="col-sm-4">
-        <label for="user-type">User type *</label>
-        
-        <div class="form-group">
-            <div class="radio">
-                <label class="radio">
-                <input type="radio" name="type" value="super" required="required" <?php echo ($edit && $user['type'] =='super') ? "checked": "" ; ?>/> Super admin</label>
-            </div>
-            
-            <div class="radio">
-                <label class="radio">
-                <input type="radio" name="type" value="admin" required="required" <?php echo ($edit && $user['type'] =='admin') ? "checked": "" ; ?>/> Admin</label>
-            </div>
-        </div>
+        <?php
+        echo renderRadioGroup(
+            'User type *',
+            'type',
+            [
+                ['value' => 'super', 'label' => 'Super admin', 'id' => 'user_type_super'],
+                ['value' => 'admin', 'label' => 'Admin', 'id' => 'user_type_admin'],
+            ],
+            $edit ? ($user['type'] ?? null) : null,
+            ['inline' => false, 'required' => true]
+        );
+        ?>
     </div>
     <input type="hidden" name="csrf_token" value="<?php echo getCsrfToken(); ?>"/>
     <?php if($edit) { ?>

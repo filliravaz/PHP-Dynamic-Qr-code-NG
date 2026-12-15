@@ -1,12 +1,11 @@
-<form class="form" action="static_qrcode.php?type=meeting" method="post" id="static_form" enctype="multipart/form-data">
-    <input type="hidden" name="csrf_token" value="<?php echo getCsrfToken(); ?>"/>
+<?php echo renderStaticQrFormOpen('meeting'); ?>
     <?php include BASE_PATH.'/forms/qrcode_options.php'; ?>
     <!-- Input forms -->
     <div class="col-sm-12 mb-2">
         <div class="row">
             <div class="col-12 col-md-3">
                 <div class="form-group">
-                    <label>Platform *</label>
+                    <?php echo renderFormLabel('meeting-platform-select', 'Platform *'); ?>
                     <select name="platform" class="form-control" id="meeting-platform-select">
                         <option value="zoom">Zoom</option>
                         <option value="teams">Microsoft Teams</option>
@@ -16,20 +15,23 @@
             </div>
             <div class="col-12 col-md-4">
                 <div class="form-group">
-                    <label>Meeting ID / Apple ID / Phone</label>
-                    <input type="text" name="meeting_id" class="form-control" placeholder="123 456 7890 or user@apple.com">
+                    <?php $fieldId = formScopedId('meeting', 'meeting_id'); ?>
+                    <?php echo renderFormLabel($fieldId, 'Meeting ID / Apple ID / Phone'); ?>
+                    <input type="text" id="<?php echo $fieldId; ?>" name="meeting_id" class="form-control" placeholder="123 456 7890 or user@apple.com">
                 </div>
             </div>
             <div class="col-12 col-md-3">
                 <div class="form-group">
-                    <label>Passcode (Zoom, Optional)</label>
-                    <input type="text" name="password" class="form-control" placeholder="123456">
+                    <?php $fieldId = formScopedId('meeting', 'password'); ?>
+                    <?php echo renderFormLabel($fieldId, 'Passcode (Zoom, Optional)'); ?>
+                    <input type="text" id="<?php echo $fieldId; ?>" name="password" class="form-control" placeholder="123456">
                 </div>
             </div>
             <div class="col-12 col-md-8">
                 <div class="form-group">
-                    <label>Or Full Meeting Invitation URL (Teams / Custom)</label>
-                    <input type="url" name="url" class="form-control" placeholder="https://teams.microsoft.com/l/meetup-join/...">
+                    <?php $fieldId = formScopedId('meeting', 'url'); ?>
+                    <?php echo renderFormLabel($fieldId, 'Or Full Meeting Invitation URL (Teams / Custom)'); ?>
+                    <input type="url" id="<?php echo $fieldId; ?>" name="url" class="form-control" placeholder="https://teams.microsoft.com/l/meetup-join/...">
                 </div>
             </div>
         </div>

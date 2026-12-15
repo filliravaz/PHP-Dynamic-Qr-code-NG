@@ -1,18 +1,19 @@
-<form class="form" action="static_qrcode.php?type=location" method="post" id="static_form" enctype="multipart/form-data">
-    <input type="hidden" name="csrf_token" value="<?php echo getCsrfToken(); ?>"/>
+<?php echo renderStaticQrFormOpen('location'); ?>
     <?php include BASE_PATH.'/forms/qrcode_options.php'; ?>
 <!-- Input forms -->
     <div class="col-sm-4">
         <div class="form-group">
-            <label>Latitude *</label>
-            <input type="text" name="latitude" value="" placeholder="40.7127753" class="form-control">
+            <?php $fieldId = formScopedId('location', 'latitude'); ?>
+            <?php echo renderFormLabel($fieldId, 'Latitude *'); ?>
+            <input type="text" id="<?php echo $fieldId; ?>" name="latitude" value="" placeholder="40.7127753" class="form-control">
         </div>
     </div>
     
     <div class="col-sm-4">
         <div class="form-group">
-            <label>Longitude *</label>
-            <input type="text" name="longitude" value="" placeholder="-74.0059728" class="form-control">
+            <?php $fieldId = formScopedId('location', 'longitude'); ?>
+            <?php echo renderFormLabel($fieldId, 'Longitude *'); ?>
+            <input type="text" id="<?php echo $fieldId; ?>" name="longitude" value="" placeholder="-74.0059728" class="form-control">
         </div>
     </div>
     

@@ -1,11 +1,11 @@
-<form class="form" action="static_qrcode.php?type=skype" method="post" id="static_form" enctype="multipart/form-data">
-    <input type="hidden" name="csrf_token" value="<?php echo getCsrfToken(); ?>"/>
+<?php echo renderStaticQrFormOpen('skype'); ?>
     <?php include BASE_PATH.'/forms/qrcode_options.php'; ?>
 <!-- Input forms -->
     <div class="col-sm-4">
         <div class="form-group">
-            <label>Skype username *</label>
-            <input type="text" name="skype_username" value="" placeholder="" class="form-control">
+            <?php $fieldId = formScopedId('skype', 'username'); ?>
+            <?php echo renderFormLabel($fieldId, 'Skype username *'); ?>
+            <input type="text" id="<?php echo $fieldId; ?>" name="skype_username" value="" placeholder="" class="form-control">
         </div>
     </div>
     

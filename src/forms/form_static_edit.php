@@ -8,38 +8,15 @@
         </div> 
     </div>
 
-    <?php if($_SESSION['type'] ===  'super') { ?>
-        <div class="col-sm-4">
-            <div class="form-group">
-                <label for="id_owner">Owner *</label>
-                <select name="id_owner" class="form-control">
-                    <option value="" <?php echo empty($static_qrcode['id_owner']) ? 'selected' : ''; ?>>Unassigned (superuser only)</option>
-                    <?php
-                    require_once BASE_PATH . '/lib/Users/Users.php';
-                    $users_instance = new Users();
-                    $users = $users_instance->getAllUsers();
-                    $currentOwnerId = !empty($static_qrcode['id_owner']) ? (int)$static_qrcode['id_owner'] : null;
-                    $ownerFound = false;
-                    if (is_array($users)) {
-                        foreach ($users as $user) {
-                            $isMatch = ($currentOwnerId !== null && (int)$user['id'] === $currentOwnerId);
-                            if ($isMatch) {
-                                $ownerFound = true;
-                            }
-                            $selected = $isMatch ? 'selected' : '';
-                            echo '<option value="' . (int)$user["id"] . '" ' . $selected . '>' . htmlspecialchars($user["username"], ENT_QUOTES, 'UTF-8') . '</option>';
-                        }
-                    }
-                    if ($currentOwnerId !== null && !$ownerFound) {
-                        echo '<option value="' . $currentOwnerId . '" selected>Current Owner (ID: ' . $currentOwnerId . ' - unavailable)</option>';
-                    }
-                    ?>
-                </select>
-            </div>
-        </div>
-    <?php } else { ?>
-        <input type="hidden" name="id_owner" value="<?php echo (int)$_SESSION["user_id"];?>"/>
-    <?php } ?>
+    <?php
+    echo renderOwnerSelect([
+        'id' => 'id_owner',
+        'selected' => !empty($static_qrcode['id_owner']) ? (int)$static_qrcode['id_owner'] : null,
+        'empty_label' => 'Unassigned (superuser only)',
+        'col_class' => 'col-sm-4',
+        'preserve_unavailable' => true,
+    ]);
+    ?>
 
     <input type="hidden" name="csrf_token" value="<?php echo getCsrfToken(); ?>"/>
     <input type="hidden" name="id" value="<?php echo (int)$static_qrcode['id'];?>"/>

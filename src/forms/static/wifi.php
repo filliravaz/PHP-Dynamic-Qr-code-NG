@@ -1,5 +1,4 @@
-<form class="form" action="static_qrcode.php?type=wifi" method="post" id="static_form" enctype="multipart/form-data">
-    <input type="hidden" name="csrf_token" value="<?php echo getCsrfToken(); ?>"/>
+<?php echo renderStaticQrFormOpen('wifi'); ?>
     <?php include BASE_PATH.'/forms/qrcode_options.php'; ?>
 <!-- Input forms -->
 <div class="col-sm-12 mb-2">
@@ -7,8 +6,9 @@
 
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <label>Encryption *</label>
-            <select name="encryption" class="form-control">
+            <?php $fieldId = formScopedId('wifi', 'encryption'); ?>
+            <?php echo renderFormLabel($fieldId, 'Encryption *'); ?>
+            <select id="<?php echo $fieldId; ?>" name="encryption" class="form-control">
                 <option value="WPA" Selected>WPA/WPA2</option>
                 <option value="WEP">WEP</option>
                 <option value="nopass">None</option>
@@ -18,15 +18,17 @@
     
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <label>SSID *</label>
-            <input type="text" name="ssid" value="" placeholder="" class="form-control">
+            <?php $fieldId = formScopedId('wifi', 'ssid'); ?>
+            <?php echo renderFormLabel($fieldId, 'SSID *'); ?>
+            <input type="text" id="<?php echo $fieldId; ?>" name="ssid" value="" placeholder="" class="form-control">
         </div>
     </div>
     
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <label>Password</label>
-            <input type="text" name="password" value="" placeholder="" class="form-control">
+            <?php $fieldId = formScopedId('wifi', 'password'); ?>
+            <?php echo renderFormLabel($fieldId, 'Password'); ?>
+            <input type="text" id="<?php echo $fieldId; ?>" name="password" value="" placeholder="" class="form-control">
         </div>
     </div>
     </div>

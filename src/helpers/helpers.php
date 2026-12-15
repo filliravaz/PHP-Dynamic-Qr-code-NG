@@ -743,3 +743,206 @@ function cspNonce(): string {
     }
     return $nonce;
 }
+
+/**
+ * Generate a unique per-instance ID suffix for reusable form fragments.
+ *
+ * Extends the $optUid pattern so repeated form partials never emit duplicate IDs.
+ *
+ * @param string $prefix Prefix for the generated identifier.
+ * @return string Unique identifier string safe for HTML id attributes.
+ */
+function formUniqueUid(string $prefix = 'opt'): string {
+    $safePrefix = preg_replace('/[^A-Za-z0-9_-]/', '_', $prefix);
+    if ($safePrefix === null || $safePrefix === '') {
+        $safePrefix = 'opt';
+    }
+    return $safePrefix . '_' . bin2hex(random_bytes(4));
+}
+
+/**
+ * Build a deterministic, scoped HTML id attribute for a form control.
+ *
+ * @param string $scope Form or tab scope (e.g. 'wifi', 'vcard', 'twofa').
+ * @param string $field Field name within the scope (e.g. 'ssid', 'email').
+ * @return string Scoped HTML id attribute value.
+ */
+function formScopedId(string $scope, string $field): string {
+    $raw = $scope . '_' . $field;
+    $sanitized = preg_replace('/[^A-Za-z0-9_-]/', '_', $raw);
+    return $sanitized !== null ? $sanitized : $raw;
+}
+
+/**
+ * Render an opening <form> tag and hidden CSRF token for a static QR sub-form.
+ *
+ * Emits a unique id="static_form_<type>" and shared .static-qr-form class so all
+ * 22 static tabs can coexist in the same DOM without duplicate IDs while jQuery
+ * Validation binds to every form.
+ *
+ * @param string $type Static QR type slug (e.g. 'text', 'wifi', '2fa').
+ * @return string HTML markup for the opening <form> tag and CSRF input.
+ */
+function renderStaticQrFormOpen(string $type): string {
+    $safeType = preg_replace('/[^A-Za-z0-9_-]/', '_', $type);
+    if ($safeType === null || $safeType === '') {
+        $safeType = 'custom';
+    }
+    $formId = 'static_form_' . $safeType;
+    $action = 'static_qrcode.php?type=' . rawurlencode($type);
+    $csrfToken = htmlspecialchars((string)getCsrfToken(), ENT_QUOTES, 'UTF-8');
+
+    return '<form class="form static-qr-form" action="' . htmlspecialchars($action, ENT_QUOTES, 'UTF-8') . '" method="post" id="' . htmlspecialchars($formId, ENT_QUOTES, 'UTF-8') . '" enctype="multipart/form-data">' . "\n"
+        . '    <input type="hidden" name="csrf_token" value="' . $csrfToken . '"/>';
+}
+
+/**
+ * Render an explicit <label for="..."> element per WCAG 2.2 Technique H44.
+ *
+ * @param string $forId The target control's HTML id attribute.
+ * @param string $labelText Visible (or .sr-only) label text.
+ * @param string $class Optional CSS class attribute.
+ * @param bool $allowHtml Whether $labelText already contains safe HTML markup.
+ * @return string HTML markup for the <label> element.
+ */
+function renderFormLabel(string $forId, string $labelText, string $class = '', bool $allowHtml = false): string {
+    $forAttr = htmlspecialchars($forId, ENT_QUOTES, 'UTF-8');
+    $classAttr = $class !== '' ? ' class="' . htmlspecialchars($class, ENT_QUOTES, 'UTF-8') . '"' : '';
+    $content = $allowHtml ? $labelText : htmlspecialchars($labelText, ENT_QUOTES, 'UTF-8');
+
+    return '<label' . $classAttr . ' for="' . $forAttr . '">' . $content . '</label>';
+}
+
+/**
+ * Render an accessible radio button group wrapped in <fieldset> and <legend>
+ * per WCAG 2.2 Techniques H71 and H44.
+ *
+ * @param string $legendText Group legend text.
+ * @param string $name Shared radio input name attribute.
+ * @param array<int, array{value: string, label: string, id?: string}> $options Radio options.
+ * @param string|null $selectedValue Currently selected option value, if any.
+ * @param array{inline?: bool, required?: bool, group_class?: string} $config Display options.
+ * @return string HTML markup for the <fieldset> radio group.
+ */
+function renderRadioGroup(string $legendText, string $name, array $options, ?string $selectedValue = null, array $config = []): string {
+    $inline = !empty($config['inline']);
+    $required = !empty($config['required']);
+    $groupClass = isset($config['group_class']) ? (string)$config['group_class'] : 'form-group';
+
+    $html = '<fieldset class="border-0 p-0 m-0">' . "\n";
+    $html .= '    <legend class="col-form-label font-weight-bold p-0 mb-2" style="font-size: 1rem;">'
+        . htmlspecialchars($legendText, ENT_QUOTES, 'UTF-8')
+        . '</legend>' . "\n";
+    $html .= '    <div class="' . htmlspecialchars($groupClass, ENT_QUOTES, 'UTF-8') . '">' . "\n";
+
+    $wrapperClass = $inline ? 'form-check form-check-inline' : 'form-check';
+    $escapedName = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
+
+    foreach ($options as $option) {
+        $val = (string)($option['value'] ?? '');
+        $label = (string)($option['label'] ?? '');
+        $id = isset($option['id']) && $option['id'] !== ''
+            ? (string)$option['id']
+            : formScopedId($name, $val);
+
+        $checkedAttr = ($selectedValue !== null && (string)$selectedValue === $val) ? ' checked' : '';
+        $requiredAttr = $required ? ' required="required"' : '';
+
+        $html .= '        <div class="' . $wrapperClass . '">' . "\n";
+        $html .= '            <input class="form-check-input" type="radio" name="' . $escapedName . '" value="'
+            . htmlspecialchars($val, ENT_QUOTES, 'UTF-8') . '" id="'
+            . htmlspecialchars($id, ENT_QUOTES, 'UTF-8') . '"' . $checkedAttr . $requiredAttr . '/>' . "\n";
+        $html .= '            <label class="form-check-label" for="' . htmlspecialchars($id, ENT_QUOTES, 'UTF-8') . '">'
+            . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</label>' . "\n";
+        $html .= '        </div>' . "\n";
+    }
+
+    $html .= '    </div>' . "\n";
+    $html .= '</fieldset>';
+
+    return $html;
+}
+
+/**
+ * Render the shared Owner <select name="id_owner"> control for superusers,
+ * or the hidden id_owner input for standard users.
+ *
+ * @param array{
+ *     id?: string,
+ *     selected?: int|null,
+ *     empty_label?: string,
+ *     users?: array<int, array<string, mixed>>|null,
+ *     col_class?: string,
+ *     label?: string,
+ *     is_super?: bool,
+ *     fallback_user_id?: int,
+ *     preserve_unavailable?: bool
+ * } $options Rendering options.
+ * @return string HTML markup for the owner select or hidden input.
+ */
+function renderOwnerSelect(array $options = []): string {
+    $isSuper = array_key_exists('is_super', $options)
+        ? (bool)$options['is_super']
+        : (isset($_SESSION['type']) && $_SESSION['type'] === 'super');
+
+    if (!$isSuper) {
+        $fallbackUserId = array_key_exists('fallback_user_id', $options)
+            ? (int)$options['fallback_user_id']
+            : (int)($_SESSION['user_id'] ?? 0);
+        return '<input type="hidden" name="id_owner" value="' . $fallbackUserId . '"/>';
+    }
+
+    $id = isset($options['id']) && $options['id'] !== '' ? (string)$options['id'] : 'id_owner';
+    $selectedId = isset($options['selected']) && $options['selected'] !== '' && $options['selected'] !== null
+        ? (int)$options['selected']
+        : null;
+    if ($selectedId === 0) {
+        $selectedId = null;
+    }
+    $emptyLabel = isset($options['empty_label']) ? (string)$options['empty_label'] : 'Unassigned (superuser only)';
+    $colClass = isset($options['col_class']) ? (string)$options['col_class'] : 'col-sm-4';
+    $label = isset($options['label']) ? (string)$options['label'] : 'Owner *';
+    $preserveUnavailable = array_key_exists('preserve_unavailable', $options) ? (bool)$options['preserve_unavailable'] : true;
+
+    $users = $options['users'] ?? null;
+    if ($users === null) {
+        if (!class_exists('Users')) {
+            require_once BASE_PATH . '/lib/Users/Users.php';
+        }
+        $users_instance = new Users();
+        $users = $users_instance->getAllUsers();
+    }
+
+    $escapedId = htmlspecialchars($id, ENT_QUOTES, 'UTF-8');
+    $html = '<div class="' . htmlspecialchars($colClass, ENT_QUOTES, 'UTF-8') . '">' . "\n";
+    $html .= '    <div class="form-group">' . "\n";
+    $html .= '        ' . renderFormLabel($id, $label) . "\n";
+    $html .= '        <select name="id_owner" id="' . $escapedId . '" class="form-control">' . "\n";
+    $html .= '            <option value=""' . ($selectedId === null ? ' selected' : '') . '>'
+        . htmlspecialchars($emptyLabel, ENT_QUOTES, 'UTF-8') . '</option>' . "\n";
+
+    $ownerFound = false;
+    if (is_array($users)) {
+        foreach ($users as $user) {
+            $uid = (int)($user['id'] ?? 0);
+            $isMatch = ($selectedId !== null && $uid === $selectedId);
+            if ($isMatch) {
+                $ownerFound = true;
+            }
+            $selectedAttr = $isMatch ? ' selected' : '';
+            $html .= '            <option value="' . $uid . '"' . $selectedAttr . '>'
+                . htmlspecialchars((string)($user['username'] ?? ''), ENT_QUOTES, 'UTF-8') . '</option>' . "\n";
+        }
+    }
+
+    if ($preserveUnavailable && $selectedId !== null && !$ownerFound) {
+        $html .= '            <option value="' . $selectedId . '" selected>Current Owner (ID: '
+            . $selectedId . ' - unavailable)</option>' . "\n";
+    }
+
+    $html .= '        </select>' . "\n";
+    $html .= '    </div>' . "\n";
+    $html .= '</div>';
+
+    return $html;
+}

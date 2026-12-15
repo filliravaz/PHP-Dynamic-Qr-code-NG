@@ -1,5 +1,4 @@
-<form class="form" action="static_qrcode.php?type=paypal" method="post" id="static_form" enctype="multipart/form-data">
-    <input type="hidden" name="csrf_token" value="<?php echo getCsrfToken(); ?>"/>
+<?php echo renderStaticQrFormOpen('paypal'); ?>
     <?php include BASE_PATH.'/forms/qrcode_options.php'; ?>
 <!-- Input forms -->
 <div class="col-sm-12 mb-2">
@@ -7,8 +6,9 @@
 
     <div class="col-6 col-md-4">
         <div class="form-group">
-            <label>Payment type *</label>
-            <select name="payment_type" class="form-control">
+            <?php $fieldId = formScopedId('paypal', 'payment_type'); ?>
+            <?php echo renderFormLabel($fieldId, 'Payment type *'); ?>
+            <select id="<?php echo $fieldId; ?>" name="payment_type" class="form-control">
                   <option value="_click" selected>Buy now</option>
                   <option value="_cart">Add to cart</option>
                   <option value="_donations">Donations</option>
@@ -18,8 +18,9 @@
     
     <div class="col-6 col-md-4">
         <div class="form-group">
-            <label>Email *</label>
-            <input type="email" name="email" value="" placeholder="" class="form-control">
+            <?php $fieldId = formScopedId('paypal', 'email'); ?>
+            <?php echo renderFormLabel($fieldId, 'Email *'); ?>
+            <input type="email" id="<?php echo $fieldId; ?>" name="email" value="" placeholder="" class="form-control">
         </div>
     </div>
     </div>
@@ -30,15 +31,17 @@
         
         <div class="col-6 col-md-4">
             <div class="form-group">
-                <label>Item name *</label>
-                <input type="text" name="item_name" value="" placeholder="" class="form-control">
+                <?php $fieldId = formScopedId('paypal', 'item_name'); ?>
+                <?php echo renderFormLabel($fieldId, 'Item name *'); ?>
+                <input type="text" id="<?php echo $fieldId; ?>" name="item_name" value="" placeholder="" class="form-control">
             </div>
         </div>
         
         <div class="col-6 col-md-4">
             <div class="form-group">
-                <label>Item ID</label>
-                <input type="text" name="item_id" value="" placeholder="" class="form-control">
+                <?php $fieldId = formScopedId('paypal', 'item_id'); ?>
+                <?php echo renderFormLabel($fieldId, 'Item ID'); ?>
+                <input type="text" id="<?php echo $fieldId; ?>" name="item_id" value="" placeholder="" class="form-control">
             </div>
         </div>
         
@@ -50,14 +53,14 @@
         
         <div class="col-6 col-md-2">
             <div class="form-group">
-                <label>Amount *</label>
+                <?php echo renderFormLabel('paypal_amount', 'Amount *'); ?>
                 <input type="number" step="0.01" min="0" name="amount" id="paypal_amount" value="" placeholder="" class="form-control">
             </div>
         </div>
         
         <div class="col-6 col-md-2">
         <div class="form-group">
-            <label>Currency *</label>
+            <?php echo renderFormLabel('paypal_currency', 'Currency *'); ?>
             <select name="currency" id="paypal_currency" class="form-control">
                   <option value="USD" selected>USD</option>
                   <option value="EUR">EUR</option>
@@ -80,16 +83,17 @@
     
         <div class="col-6 col-md-2">
             <div class="form-group">
-                <label>Shipping </label>
+                <?php echo renderFormLabel('paypal_shipping', 'Shipping'); ?>
                 <input type="number" step="0.01" min="0" name="shipping" id="paypal_shipping" value="" placeholder="" class="form-control">
             </div>
         </div>
         
         <div class="col-6 col-md-2">
             <div class="form-group">
-                <label>Tax rate </label>
+                <?php $fieldId = formScopedId('paypal', 'tax_rate'); ?>
+                <?php echo renderFormLabel($fieldId, 'Tax rate'); ?>
                 <div class="input-group">
-                    <input type="text" name="tax_rate" value="" placeholder="" class="form-control">
+                    <input type="text" id="<?php echo $fieldId; ?>" name="tax_rate" value="" placeholder="" class="form-control">
                     <div class="input-group-append">
                         <span class="input-group-text"><i class="fas fa-percent"></i></span>
                     </div>
@@ -109,7 +113,7 @@
 </div>
                 
 </form>
-<script>
+<script nonce="<?php echo cspNonce(); ?>">
 document.addEventListener('DOMContentLoaded', function() {
     var currencySelect = document.getElementById('paypal_currency');
     var amountInput = document.getElementById('paypal_amount');

@@ -1,11 +1,11 @@
-<form class="form" action="static_qrcode.php?type=text" method="post" id="static_form" enctype="multipart/form-data">
-    <input type="hidden" name="csrf_token" value="<?php echo getCsrfToken(); ?>"/>
+<?php echo renderStaticQrFormOpen('text'); ?>
     <?php include BASE_PATH.'/forms/qrcode_options.php'; ?>
 <!-- Input forms -->
     <div class="col-sm-6">
         <div class="form-group">
-            <label>Text *</label>
-            <textarea class="form-control" name="text" value="" rows="5" placeholder=""></textarea>
+            <?php $fieldId = formScopedId('text', 'text'); ?>
+            <?php echo renderFormLabel($fieldId, 'Text *'); ?>
+            <textarea id="<?php echo $fieldId; ?>" class="form-control" name="text" rows="5" placeholder=""></textarea>
         </div>
     </div>
     
