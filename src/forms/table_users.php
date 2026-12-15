@@ -18,16 +18,14 @@
                 <td><?php echo htmlspecialchars($row['username'], ENT_QUOTES, 'UTF-8'); ?></td>
                 <td><?php echo htmlspecialchars($row['type'], ENT_QUOTES, 'UTF-8'); ?></td>
                 <td>
-                    <!-- EDIT -->
-                    <a href="user.php?edit=true&id=<?php echo (int)$row['id']; ?>" class="btn btn-primary"><i class="fas fa-edit"></i></a>
-                    
-                    <!-- DELETE -->
-                    <a
-                            class="btn btn-danger delete_btn"
-                            data-toggle="modal"
-                            data-target="#delete-modal"
-                            data-del_id="<?php echo (int)$row["id"];?>"
-                    ><i class="fas fa-trash"></i></a>
+                    <?php
+                    echo renderTableRowActions([
+                        'id' => (int)$row['id'],
+                        'entity' => 'user',
+                        'label' => $row['username'] ?? '',
+                        'edit_url' => 'user.php?edit=true&id=' . (int)$row['id'],
+                    ]);
+                    ?>
                 </td>
             </tr>
             <?php endforeach; ?>
@@ -43,41 +41,9 @@
     </div><!-- /.col -->
 </div><!-- /.row -->
 
-<!-- Delete Confirmation Modal -->
-<div class="modal fade" id="delete-modal" role="dialog">
-    <div class="modal-dialog">
-        <form action="user.php" method="POST">
-            <!-- Modal content -->
-
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h4 class="modal-title">Confirm</h4>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-                </div>
-                <div class="modal-body">
-                    <input type="hidden" name="del_id" id="del_id" value="">
-                    <input type="hidden" name="csrf_token" value="<?php echo getCsrfToken(); ?>">
-                    <p>Are you sure you want to delete this row</p>
-                </div>
-                <div class="modal-footer">
-                    <button type="submit" class="btn btn-primary">Save changes</button>
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
-<!-- /.Delete Confirmation Modal -->
-
-<script nonce="<?php echo cspNonce(); ?>">
-    const deleteButtons = document.querySelectorAll('.delete_btn');
-
-    deleteButtons.forEach(button => {
-        button.addEventListener('click', function () {
-            document.getElementById('del_id').value = button.getAttribute('data-del_id');
-
-            const deleteModal = document.querySelector('#delete-modal');
-            deleteModal.style.display = 'block';
-        });
-    });
-</script>
+<?php
+$deleteModalAction = 'user.php';
+$deleteModalTitle = 'Confirm deletion';
+$deleteModalMessage = 'Are you sure you want to delete this row?';
+include BASE_PATH . '/includes/delete_modal.php';
+?>
