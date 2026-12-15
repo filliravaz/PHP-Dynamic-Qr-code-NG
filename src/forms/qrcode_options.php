@@ -1,4 +1,7 @@
 <?php
+if (!function_exists('formUniqueUid')) {
+    require_once BASE_PATH . '/helpers/helpers.php';
+}
 $optUid = formUniqueUid('opt');
 $showOptionsFooter = $qrOptionsShowFooter ?? true;
 $requireColorInputs = $qrOptionsRequireColors ?? false;

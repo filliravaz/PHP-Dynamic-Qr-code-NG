@@ -1,5 +1,3 @@
-<?php echo renderStaticQrFormOpen('vcard'); ?>
-    <?php include BASE_PATH.'/forms/qrcode_options.php'; ?>
 <!-- Input forms -->
 <!-- First row -->
 <div class="col-sm-12 mb-2">
@@ -156,13 +154,3 @@
     
     </div>
 </div>
-
-<div class="col-sm-12 mb-2">
-    <div class="row">
-        <div class="col-6 col-md-3">
-            <button type="submit" class="btn btn-primary">Submit</button>
-        </div>    
-    </div>
-</div>
-                
-</form>

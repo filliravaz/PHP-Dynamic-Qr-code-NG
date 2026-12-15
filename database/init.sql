@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS `dynamic_qrcodes` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `idx_identifier` (`identifier`),
   KEY `id_owner` (`id_owner`),
+  KEY `idx_created_at_scan` (`created_at`, `scan`),
+  KEY `idx_owner_created_at_scan` (`id_owner`, `created_at`, `scan`),
   CONSTRAINT `fk_dynamic_owner` FOREIGN KEY (`id_owner`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -57,6 +59,8 @@ CREATE TABLE IF NOT EXISTS `static_qrcodes` (
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `id_owner` (`id_owner`),
+  KEY `idx_created_at` (`created_at`),
+  KEY `idx_owner_created_at` (`id_owner`, `created_at`),
   CONSTRAINT `fk_static_owner` FOREIGN KEY (`id_owner`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -79,5 +83,6 @@ CREATE TABLE IF NOT EXISTS `schema_version` (
 
 INSERT INTO `schema_version` (`version`, `applied_at`) VALUES
 ('2.0.0', NOW()),
-('2.0.1', NOW())
+('2.0.1', NOW()),
+('2.0.2', NOW())
 ON DUPLICATE KEY UPDATE `applied_at` = NOW();

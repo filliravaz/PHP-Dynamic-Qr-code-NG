@@ -1,6 +1,6 @@
 <div class="row">
     <div class="col-12" id="bulk-action-div" style="display: none;">
-        <div id="err-msg"></div>
+        <?php echo renderLiveAlertContainer('err-msg'); ?>
         <div class="bulk-action-wrapper">
             <form id="bulk-action" action="bulk_action.php" method="POST">
                 <input type="hidden" name="csrf_token" value="<?php echo getCsrfToken(); ?>">
@@ -70,7 +70,7 @@
                     ?>
                 </td>
                 <td>
-                    <?php echo '<img src="download.php?type=static&amp;id=' . (int)$row['id'] . '&amp;view=1" width="100" height="100" alt="QR Code">'; ?>
+                    <?php echo '<img src="download.php?type=static&amp;id=' . (int)$row['id'] . '&amp;view=1" width="100" height="100" loading="lazy" decoding="async" alt="QR Code">'; ?>
                 </td>
                 <td>
                     

@@ -1,5 +1,3 @@
-<?php echo renderStaticQrFormOpen('phone'); ?>
-    <?php include BASE_PATH.'/forms/qrcode_options.php'; ?>
 <!-- Input forms -->
 <div class="col-sm-12 mb-2">
     <div class="row">
@@ -8,9 +6,7 @@
         <div class="form-group">
             <?php $fieldId = formScopedId('phone', 'country_code'); ?>
             <?php echo renderFormLabel($fieldId, 'Country Code *'); ?>
-            <select id="<?php echo $fieldId; ?>" name="country_code" class="form-control">
-            <?php include BASE_PATH . '/forms/static/country-code.html'; ?> 
-            </select>
+            <select id="<?php echo $fieldId; ?>" name="country_code" class="form-control" data-country-code-select="1"></select>
         </div>
     </div>
     
@@ -23,13 +19,3 @@
     </div>
     </div>
 </div>
-
-<div class="col-sm-12 mb-2">
-    <div class="row">
-        <div class="col-6 col-md-3">
-            <button type="submit" class="btn btn-primary">Submit</button>
-        </div>    
-    </div>
-</div>
-                
-</form>
