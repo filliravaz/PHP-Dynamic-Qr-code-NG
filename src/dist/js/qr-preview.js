@@ -1000,6 +1000,18 @@
     $(document).ready(function () {
         if (!$('#qr-preview-canvas').length) return;
 
+        function syncTogglePressedState($buttons, $activeButton) {
+            $buttons.removeClass('active').attr('aria-pressed', 'false');
+            if ($activeButton && $activeButton.length) {
+                $activeButton.addClass('active').attr('aria-pressed', 'true');
+            }
+        }
+
+        // Ensure initial aria-pressed matches .active on toggle buttons
+        $('.btn-quick-angle, .btn-preset-logo').each(function () {
+            $(this).attr('aria-pressed', $(this).hasClass('active') ? 'true' : 'false');
+        });
+
         // Custom File Input
         $(document).on('change', '.input-logo-file', function (e) {
             var file = e.target.files && e.target.files[0];
@@ -1021,8 +1033,7 @@
                 reader.onload = function (ev) {
                     customLogoDataUrl = ev.target.result;
                     presetLogoName = '';
-                    $('.btn-preset-logo').removeClass('active');
-                    $('.btn-preset-logo[data-preset=""]').addClass('active');
+                    syncTogglePressedState($('.btn-preset-logo'), $('.btn-preset-logo[data-preset=""]'));
                     $('.input-preset-logo').val('');
                     $('.select-level').val('H');
                     scheduleRender();
@@ -1035,10 +1046,10 @@
         // Preset Logo Buttons
         $(document).on('click', '.btn-preset-logo', function (e) {
             e.preventDefault();
+            e.stopPropagation();
             var preset = $(this).attr('data-preset');
             var $group = $(this).closest('.preset-logo-group');
-            $group.find('.btn-preset-logo').removeClass('active');
-            $(this).addClass('active');
+            syncTogglePressedState($group.find('.btn-preset-logo'), $(this));
 
             var $form = $(this).closest('form');
             $form.find('.input-preset-logo').val(preset);
@@ -1065,8 +1076,10 @@
             var val = $(this).val();
             var $card = $(this).closest('.card-body');
             $card.find('.gradient-angle-val').text(val + '°');
-            $card.find('.btn-quick-angle').removeClass('active');
-            $card.find('.btn-quick-angle[data-angle="' + val + '"]').addClass('active');
+            syncTogglePressedState(
+                $card.find('.btn-quick-angle'),
+                $card.find('.btn-quick-angle[data-angle="' + val + '"]')
+            );
             scheduleRender();
         });
 
