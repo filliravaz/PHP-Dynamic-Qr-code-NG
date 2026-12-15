@@ -241,6 +241,7 @@ $logger = function($message) use ($isCli) {
 // Execute all pending migrations via MigrationManager
 try {
     MigrationManager::runMigrations($conn, (string)DATABASE_PREFIX, $logger, $operatorId);
+    MigrationManager::resetCache((string)DATABASE_PREFIX);
 } catch (\Throwable $e) {
     abortMigration($conn, $e->getMessage(), $isCli);
 }

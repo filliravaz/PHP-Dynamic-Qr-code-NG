@@ -54,5 +54,6 @@ if (isset($_COOKIE['series_id']) || isset($_COOKIE['remember_token'])) {
 	clearAuthCookie();
 }
 
+header('Clear-Site-Data: "cache"');
 header('Location: login.php');
 exit;

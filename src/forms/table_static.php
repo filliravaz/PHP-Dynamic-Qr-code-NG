@@ -64,7 +64,7 @@
                     ?>
                 </td>
                 <td>
-                    <?php echo '<img src="download.php?type=static&amp;id=' . (int)$row['id'] . '&amp;view=1" width="100" height="100" alt="QR Code">'; ?>
+                    <?php echo '<img src="download.php?type=static&amp;id=' . (int)$row['id'] . '&amp;view=1" width="100" height="100" loading="lazy" decoding="async" alt="QR Code">'; ?>
                 </td>
                 <td>
                     
