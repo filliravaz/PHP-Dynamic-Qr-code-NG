@@ -69,6 +69,51 @@ foreach ($createdQrcode_static as $row) {
         case date("Y-m-d",mktime(0,0,0,date('m'),date('d')-6,date('Y'))): $static_sixday++; break;
     }
 }
+
+$chart_days = [
+    [
+        'date' => date("Y-m-d", mktime(0, 0, 0, date('m'), date('d') - 6, date('Y'))),
+        'dynamic' => (int)$dynamic_sixday,
+        'static' => (int)$static_sixday,
+        'scans' => (int)$scan_sixday,
+    ],
+    [
+        'date' => date("Y-m-d", mktime(0, 0, 0, date('m'), date('d') - 5, date('Y'))),
+        'dynamic' => (int)$dynamic_fiveday,
+        'static' => (int)$static_fiveday,
+        'scans' => (int)$scan_fiveday,
+    ],
+    [
+        'date' => date("Y-m-d", mktime(0, 0, 0, date('m'), date('d') - 4, date('Y'))),
+        'dynamic' => (int)$dynamic_fourday,
+        'static' => (int)$static_fourday,
+        'scans' => (int)$scan_fourday,
+    ],
+    [
+        'date' => date("Y-m-d", mktime(0, 0, 0, date('m'), date('d') - 3, date('Y'))),
+        'dynamic' => (int)$dynamic_threeday,
+        'static' => (int)$static_threeday,
+        'scans' => (int)$scan_threeday,
+    ],
+    [
+        'date' => date("Y-m-d", mktime(0, 0, 0, date('m'), date('d') - 2, date('Y'))),
+        'dynamic' => (int)$dynamic_twoday,
+        'static' => (int)$static_twoday,
+        'scans' => (int)$scan_twoday,
+    ],
+    [
+        'date' => date("Y-m-d", mktime(0, 0, 0, date('m'), date('d') - 1, date('Y'))),
+        'dynamic' => (int)$dynamic_oneday,
+        'static' => (int)$static_oneday,
+        'scans' => (int)$scan_oneday,
+    ],
+    [
+        'date' => date("Y-m-d", mktime(0, 0, 0, date('m'), date('d'), date('Y'))),
+        'dynamic' => (int)$dynamic_today,
+        'static' => (int)$static_today,
+        'scans' => (int)$scan_today,
+    ],
+];
 ?>
 
 <!DOCTYPE html>
@@ -192,7 +237,28 @@ foreach ($createdQrcode_static as $row) {
                                                 </div>
                                             </div>
                     
-                                            <canvas id="created-chart" height="400" width="958" class="chartjs-render-monitor" style="display: block; height: 200px; width: 479px;"></canvas>
+                                            <canvas id="created-chart" role="img" aria-label="Line chart of dynamic and static QR codes created in the last 7 days" aria-describedby="created-chart-table" height="400" width="958" class="chartjs-render-monitor" style="display: block; height: 200px; width: 479px;"></canvas>
+                                            <div class="sr-only">
+                                                <table id="created-chart-table">
+                                                    <caption>QR codes created in the last 7 days</caption>
+                                                    <thead>
+                                                        <tr>
+                                                            <th scope="col">Date</th>
+                                                            <th scope="col">Dynamic QR codes</th>
+                                                            <th scope="col">Static QR codes</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        <?php foreach ($chart_days as $day): ?>
+                                                        <tr>
+                                                            <th scope="row"><?php echo htmlspecialchars($day['date'], ENT_QUOTES, 'UTF-8'); ?></th>
+                                                            <td><?php echo (int)$day['dynamic']; ?></td>
+                                                            <td><?php echo (int)$day['static']; ?></td>
+                                                        </tr>
+                                                        <?php endforeach; ?>
+                                                    </tbody>
+                                                </table>
+                                            </div>
                                         </div>
 
                                         <div class="d-flex flex-row justify-content-end">
@@ -228,7 +294,26 @@ foreach ($createdQrcode_static as $row) {
                                         </div>
                                         
                                         <div class="card-body">
-                                            <canvas class="chart" id="scan-chart" style="min-height: 313px; height: 250px; max-height: 250px; max-width: 100%;"></canvas>
+                                            <canvas class="chart" id="scan-chart" role="img" aria-label="Line chart of QR code scans in the last 7 days" aria-describedby="scan-chart-table" style="min-height: 313px; height: 250px; max-height: 250px; max-width: 100%;"></canvas>
+                                            <div class="sr-only">
+                                                <table id="scan-chart-table">
+                                                    <caption>QR code scans in the last 7 days</caption>
+                                                    <thead>
+                                                        <tr>
+                                                            <th scope="col">Date</th>
+                                                            <th scope="col">Scans</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        <?php foreach ($chart_days as $day): ?>
+                                                        <tr>
+                                                            <th scope="row"><?php echo htmlspecialchars($day['date'], ENT_QUOTES, 'UTF-8'); ?></th>
+                                                            <td><?php echo (int)$day['scans']; ?></td>
+                                                        </tr>
+                                                        <?php endforeach; ?>
+                                                    </tbody>
+                                                </table>
+                                            </div>
                                         </div>
                                     </div>
                                 </section>
@@ -260,27 +345,10 @@ foreach ($createdQrcode_static as $row) {
   var $createdChart = $('#created-chart')
   var createdChart  = new Chart($createdChart, {
     data   : {
-      labels  : [   
-                    '<?php echo date("Y-m-d",mktime(0,0,0,date('m'),date('d')-6,date('Y'))); ?>', 
-                    '<?php echo date("Y-m-d",mktime(0,0,0,date('m'),date('d')-5,date('Y'))); ?>', 
-                    '<?php echo date("Y-m-d",mktime(0,0,0,date('m'),date('d')-4,date('Y'))); ?>', 
-                    '<?php echo date("Y-m-d",mktime(0,0,0,date('m'),date('d')-3,date('Y'))); ?>', 
-                    '<?php echo date("Y-m-d",mktime(0,0,0,date('m'),date('d')-2,date('Y'))); ?>', 
-                    '<?php echo date("Y-m-d",mktime(0,0,0,date('m'),date('d')-1,date('Y'))); ?>', 
-                    '<?php echo date("Y-m-d",mktime(0,0,0,date('m'),date('d'),date('Y'))); ?>'
-                ],
+      labels  : <?php echo json_encode(array_column($chart_days, 'date')); ?>,
       datasets: [{
         type                : 'line',
-        data                : [
-                                <?php echo $dynamic_sixday ?>, 
-                                <?php echo $dynamic_fiveday ?>, 
-                                <?php echo $dynamic_fourday ?>,
-                                <?php echo $dynamic_threeday ?>,
-                                <?php echo $dynamic_twoday ?>,
-                                <?php echo $dynamic_oneday ?>,
-                                <?php echo $dynamic_today ?>,
-
-                            ],
+        data                : <?php echo json_encode(array_column($chart_days, 'dynamic')); ?>,
         backgroundColor     : 'transparent',
         borderColor         : '#007bff',
         pointBorderColor    : '#007bff',
@@ -289,16 +357,7 @@ foreach ($createdQrcode_static as $row) {
       },
         {
           type                : 'line',
-          data                : [
-                                <?php echo $static_sixday ?>, 
-                                <?php echo $static_fiveday ?>, 
-                                <?php echo $static_fourday ?>,
-                                <?php echo $static_threeday ?>,
-                                <?php echo $static_twoday ?>,
-                                <?php echo $static_oneday ?>,
-                                <?php echo $static_today ?>,
-
-                            ],
+          data                : <?php echo json_encode(array_column($chart_days, 'static')); ?>,
           backgroundColor     : 'tansparent',
           borderColor         : '#ced4da',
           pointBorderColor    : '#ced4da',
@@ -362,15 +421,7 @@ $(function () {
   //$('#revenue-chart').get(0).getContext('2d');
 
   var salesGraphChartData = {
-    labels  : [   
-                    '<?php echo date("Y-m-d",mktime(0,0,0,date('m'),date('d')-6,date('Y'))); ?>', 
-                    '<?php echo date("Y-m-d",mktime(0,0,0,date('m'),date('d')-5,date('Y'))); ?>', 
-                    '<?php echo date("Y-m-d",mktime(0,0,0,date('m'),date('d')-4,date('Y'))); ?>', 
-                    '<?php echo date("Y-m-d",mktime(0,0,0,date('m'),date('d')-3,date('Y'))); ?>', 
-                    '<?php echo date("Y-m-d",mktime(0,0,0,date('m'),date('d')-2,date('Y'))); ?>', 
-                    '<?php echo date("Y-m-d",mktime(0,0,0,date('m'),date('d')-1,date('Y'))); ?>', 
-                    '<?php echo date("Y-m-d",mktime(0,0,0,date('m'),date('d'),date('Y'))); ?>'
-                ],
+    labels  : <?php echo json_encode(array_column($chart_days, 'date')); ?>,
     datasets: [
       {
         label               : 'Scan',
@@ -383,16 +434,7 @@ $(function () {
         pointHoverRadius    : 7,
         pointColor          : '#efefef',
         pointBackgroundColor: '#efefef',
-        data                : [
-                                <?php echo $scan_sixday ?>, 
-                                <?php echo $scan_fiveday ?>, 
-                                <?php echo $scan_fourday ?>,
-                                <?php echo $scan_threeday ?>,
-                                <?php echo $scan_twoday ?>,
-                                <?php echo $scan_oneday ?>,
-                                <?php echo $scan_today ?>,
-
-                            ],
+        data                : <?php echo json_encode(array_column($chart_days, 'scans')); ?>,
       }
     ]
   }

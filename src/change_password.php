@@ -83,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <body class="hold-transition login-page" style="min-height: 512.391px;">
 <div class="login-box" style="width: 440px;">
     <div class="login-logo">
-        <img src="dist/img/DynamicQRCode_Original.png" style="width: 90%; height: auto;" alt="Logo">
+        <img src="dist/img/DynamicQRCode_Original.png" style="width: 90%; height: auto;" alt="QR Code Generator">
     </div>
 
     <div class="card card-outline card-primary">
