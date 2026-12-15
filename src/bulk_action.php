@@ -53,21 +53,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($json["action"] === "download") {
-        $files = [];
-
+        $validIds = [];
         foreach ($params as $param) {
             $paramId = filter_var($param, FILTER_VALIDATE_INT);
-            if (!$paramId) {
-                continue;
+            if ($paramId !== false && $paramId > 0) {
+                $validIds[] = (int)$paramId;
             }
+        }
+        $validIds = array_values(array_unique($validIds));
 
-            $db->where('id', $paramId);
-            if ($_SESSION['type'] !== 'super') {
-                $db->where('id_owner', (int)$_SESSION['user_id']);
-            }
+        $instance = ($type === "dynamic") ? new DynamicQrcode() : new StaticQrcode();
+        $ownerId = ($_SESSION['type'] !== 'super') ? (int)$_SESSION['user_id'] : null;
+        $rows = $instance->getQrcodesByIds($validIds, $ownerId);
 
-            $row = $db->getOne("{$type}_qrcodes");
-            if ($row && !empty($row['qrcode'])) {
+        $files = [];
+        foreach ($rows as $row) {
+            if (!empty($row['qrcode'])) {
                 $safeName = basename($row['qrcode']);
                 $filePath = SAVED_QRCODE_DIRECTORY . $safeName;
                 if (file_exists($filePath)) {
@@ -117,8 +118,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($zip->open($relative_dir, ZipArchive::CREATE) === TRUE) {
             foreach ($files as $fileInfo) {
-                $download_file = file_get_contents($fileInfo['path']);
-                $zip->addFromString($fileInfo['name'], $download_file);
+                if (!$zip->addFile($fileInfo['path'], $fileInfo['name'])) {
+                    $zip->close();
+                    @unlink($relative_dir);
+                    http_response_code(500);
+                    echo json_encode([
+                        'data' => 'Failed to add file to zip archive.',
+                        'status' => 500,
+                        'csrf_token' => getCsrfToken()
+                    ]);
+                    exit();
+                }
             }
             if (!$zip->close() || !file_exists($relative_dir)) {
                 http_response_code(500);
@@ -153,13 +163,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $instance = new StaticQrcode();
         }
 
-        try {
-            foreach ($params as $param) {
-                $paramId = filter_var($param, FILTER_VALIDATE_INT);
-                if ($paramId) {
-                    $instance->deleteQrcode($paramId, true);
-                }
+        $validIds = [];
+        foreach ($params as $param) {
+            $paramId = filter_var($param, FILTER_VALIDATE_INT);
+            if ($paramId !== false && $paramId > 0) {
+                $validIds[] = (int)$paramId;
             }
+        }
+        $validIds = array_values(array_unique($validIds));
+
+        try {
+            $instance->deleteQrcodes($validIds, true);
         } catch (\RuntimeException $e) {
             $status = $e->getCode() === 403 ? 403 : 500;
             http_response_code($status);

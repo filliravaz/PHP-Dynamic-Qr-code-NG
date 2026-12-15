@@ -1,25 +1,7 @@
 <?php
 require_once 'config/config.php';
-session_start();
+session_start(['read_and_close' => true]);
 require_once BASE_PATH . '/includes/auth_validate.php';
-
-// Cleanup zip files older than 1 hour in saved_qrcode/zip/
-$zipDir = SAVED_QRCODE_DIRECTORY . 'zip';
-if (is_dir($zipDir)) {
-    $now = time();
-    $files = scandir($zipDir);
-    if ($files !== false) {
-        foreach ($files as $f) {
-            if (!preg_match('/^qrcodes_[a-f0-9]{32}\.zip$/i', $f)) {
-                continue;
-            }
-            $target = $zipDir . '/' . $f;
-            if (is_file($target) && ($now - filemtime($target) > 3600)) {
-                @unlink($target);
-            }
-        }
-    }
-}
 
 // 1. Bulk zip archive download
 if (isset($_GET['zip'])) {
@@ -27,6 +9,24 @@ if (isset($_GET['zip'])) {
     if (!preg_match('/^[a-f0-9]{32}$/i', $zipId)) {
         http_response_code(400);
         exit('Invalid zip identifier format.');
+    }
+
+    // Cleanup zip files older than 1 hour in saved_qrcode/zip/
+    $zipDir = SAVED_QRCODE_DIRECTORY . 'zip';
+    if (is_dir($zipDir)) {
+        $now = time();
+        $files = scandir($zipDir);
+        if ($files !== false) {
+            foreach ($files as $f) {
+                if (!preg_match('/^qrcodes_[a-f0-9]{32}\.zip$/i', $f)) {
+                    continue;
+                }
+                $target = $zipDir . '/' . $f;
+                if (is_file($target) && ($now - filemtime($target) > 3600)) {
+                    @unlink($target);
+                }
+            }
+        }
     }
 
     $zipPath = $zipDir . '/qrcodes_' . $zipId . '.zip';
@@ -111,6 +111,57 @@ $mime = $mimes[$ext] ?? 'application/octet-stream';
 $isView = isset($_GET['view']);
 $disposition = $isView ? 'inline' : 'attachment';
 $downloadFilename = (!empty($row['filename']) ? basename($row['filename']) : 'qrcode') . '.' . $ext;
+$fileSize = filesize($realFilePath);
+
+if ($isView) {
+    $fileMtime = filemtime($realFilePath);
+    $etag = '"' . hash('sha256', basename($realFilePath) . ':' . ($fileSize !== false ? $fileSize : 0) . ':' . ($fileMtime !== false ? $fileMtime : 0)) . '"';
+    $lastModified = ($fileMtime !== false) ? gmdate('D, d M Y H:i:s', $fileMtime) . ' GMT' : null;
+
+    header_remove('Pragma');
+    header_remove('Expires');
+    header('Cache-Control: private, max-age=300, must-revalidate');
+    header('ETag: ' . $etag);
+    if ($lastModified !== null) {
+        header('Last-Modified: ' . $lastModified);
+    }
+
+    $notModified = false;
+    $ifNoneMatch = $_SERVER['HTTP_IF_NONE_MATCH'] ?? '';
+    if ($ifNoneMatch !== '') {
+        $ifNoneMatchTrimmed = trim($ifNoneMatch);
+        if ($ifNoneMatchTrimmed === '*') {
+            $notModified = true;
+        } else {
+            foreach (explode(',', $ifNoneMatchTrimmed) as $candidateTag) {
+                $candidateTag = trim($candidateTag);
+                if (str_starts_with($candidateTag, 'W/')) {
+                    $candidateTag = substr($candidateTag, 2);
+                }
+                if ($candidateTag === $etag) {
+                    $notModified = true;
+                    break;
+                }
+            }
+        }
+    } elseif (!empty($_SERVER['HTTP_IF_MODIFIED_SINCE']) && $fileMtime !== false) {
+        $rawIfModifiedSince = explode(';', $_SERVER['HTTP_IF_MODIFIED_SINCE'])[0];
+        $ifModifiedSince = strtotime(trim($rawIfModifiedSince));
+        if ($ifModifiedSince !== false && $fileMtime <= $ifModifiedSince) {
+            $notModified = true;
+        }
+    }
+
+    if ($notModified) {
+        if ($ext === 'svg') {
+            header("Content-Security-Policy: default-src 'none'");
+        }
+        http_response_code(304);
+        exit;
+    }
+} else {
+    header('Cache-Control: no-store, private');
+}
 
 header('Content-Type: ' . $mime);
 if ($ext === 'svg') {
@@ -118,8 +169,7 @@ if ($ext === 'svg') {
     header("Content-Security-Policy: default-src 'none'");
 }
 header('Content-Disposition: ' . $disposition . '; filename="' . $downloadFilename . '"');
-header('Content-Length: ' . filesize($realFilePath));
-header('Cache-Control: no-store, private');
+header('Content-Length: ' . $fileSize);
 
 while (ob_get_level()) {
     ob_end_clean();

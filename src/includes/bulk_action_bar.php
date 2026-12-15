@@ -8,7 +8,7 @@
 $bulkActionType = isset($bulkActionType) ? (string)$bulkActionType : 'dynamic';
 ?>
     <div class="col-12" id="bulk-action-div" style="display: none;">
-        <div id="err-msg" role="alert"></div>
+        <?php echo renderLiveAlertContainer('err-msg'); ?>
         <div class="bulk-action-wrapper">
             <form id="bulk-action" action="bulk_action.php" method="POST">
                 <input type="hidden" name="csrf_token" value="<?php echo getCsrfToken(); ?>">
