@@ -550,6 +550,22 @@
     });
   }
 
+  function setBulkAlertMessage(message) {
+    var $err = $('#err-msg');
+    if (!$err.length) {
+      return;
+    }
+    $err.empty();
+    if (!message) {
+      return;
+    }
+    var $alert = $('<div class="alert alert-danger alert-dismissible"></div>');
+    var $closeBtn = $('<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>');
+    var $icon = $('<i class="fas fa-exclamation-circle" aria-hidden="true"></i>');
+    $alert.append($closeBtn, $icon, document.createTextNode(' ' + message));
+    $err.append($alert);
+  }
+
   var bulk_form = $('form#bulk-action');
   if (bulk_form.length) {
     bulk_form.on('submit', function (e) {
@@ -588,16 +604,14 @@
           if (res.status == 200) {
             if (data['action'] === 'download') {
               window.location.href = res.data;
-              $('#err-msg').css('display', 'none');
+              setBulkAlertMessage('');
             } else if (data['action'] === 'delete') {
               location.reload();
             }
           }
 
           if (res.status == 400 || res.status == 403) {
-            var $err = $('#err-msg').empty().append('<i class="fas fa-exclamation-circle"></i> ');
-            $err.append(document.createTextNode(' ' + (res.data || 'Error occurred')));
-            $('#err-msg').css('display', 'block');
+            setBulkAlertMessage(res.data || 'Error occurred');
           }
         },
         error: function (err) {
@@ -611,9 +625,7 @@
             $('input[name=csrf_token]').val(res.csrf_token);
           }
           var errorText = (res && res.data) ? res.data : ((err && err.responseText) ? err.responseText : 'An unexpected error occurred.');
-          var $err = $('#err-msg').empty().append('<i class="fas fa-exclamation-circle"></i> ');
-          $err.append(document.createTextNode(' ' + errorText));
-          $('#err-msg').css('display', 'block');
+          setBulkAlertMessage(errorText);
         }
       });
 

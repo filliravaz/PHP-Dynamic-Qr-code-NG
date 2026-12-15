@@ -1,6 +1,6 @@
 <div class="row">
     <div class="col-12" id="bulk-action-div" style="display: none;">
-        <div id="err-msg"></div>
+        <?php echo renderLiveAlertContainer('err-msg'); ?>
         <div class="bulk-action-wrapper">
             <form id="bulk-action" action="bulk_action.php" method="POST">
                 <input type="hidden" name="csrf_token" value="<?php echo getCsrfToken(); ?>">

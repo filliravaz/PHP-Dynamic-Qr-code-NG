@@ -1,10 +1,6 @@
 .bulk-action-wrapper {
     padding: 10px 0;
 }
-#err-msg {
-    display: none;
-    color: red;
-}
 
 /* Align footer block on login / change-password pages */
 .login-page .main-footer {
