@@ -53,7 +53,13 @@
                     ?>
                 </td>
                 <td>
-                    <?php echo '<img src="download.php?type=static&amp;id=' . (int)$row['id'] . '&amp;view=1" width="100" height="100" loading="lazy" decoding="async" alt="QR Code">'; ?>
+                    <?php
+                    $qrFilename = trim((string)($row['filename'] ?? ''));
+                    $qrAlt = ($qrFilename !== '')
+                        ? 'QR code for ' . $qrFilename
+                        : 'QR code #' . (int)$row['id'];
+                    echo '<img src="download.php?type=static&amp;id=' . (int)$row['id'] . '&amp;view=1" width="100" height="100" loading="lazy" decoding="async" alt="' . htmlspecialchars($qrAlt, ENT_QUOTES, 'UTF-8') . '">';
+                    ?>
                 </td>
                 <td>
                     <?php

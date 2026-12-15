@@ -514,6 +514,43 @@
     var presetLogoName = '';
     var renderTimer = null;
     var renderSequence = 0;
+    var statusTimer = null;
+    var lastStatusText = '';
+    var PREVIEW_ERROR_CLASSES = 'alert alert-danger py-2 px-3 text-left small mb-3';
+
+    function setPreviewError(message) {
+        var errorEl = document.getElementById('qr-preview-error');
+        if (!errorEl) return;
+        if (message) {
+            if (errorEl.textContent !== message) {
+                errorEl.className = PREVIEW_ERROR_CLASSES;
+                errorEl.textContent = message;
+            }
+        } else if (errorEl.textContent !== '' || errorEl.className !== '') {
+            errorEl.textContent = '';
+            errorEl.className = '';
+        }
+    }
+
+    function scheduleStatusUpdate(message) {
+        if (statusTimer) clearTimeout(statusTimer);
+        if (!message) {
+            var statusEl = document.getElementById('qr-preview-status');
+            if (statusEl && statusEl.textContent !== '') {
+                statusEl.textContent = '';
+            }
+            lastStatusText = '';
+            return;
+        }
+        statusTimer = setTimeout(function () {
+            var statusEl = document.getElementById('qr-preview-status');
+            if (!statusEl) return;
+            if (lastStatusText !== message) {
+                statusEl.textContent = message;
+                lastStatusText = message;
+            }
+        }, 350);
+    }
 
     function toValidColor(color, fallback) {
         if (!color || typeof color !== 'string') return fallback;
@@ -769,7 +806,11 @@
             qr.make();
         } catch (e) {
             // Oversized or unsupported payload: do not truncate data to avoid misleading QR preview
+            var errorMessage = 'Payload exceeds preview size. Full QR generated on submit.';
             canvas.dataset.hasError = 'true';
+            canvas.setAttribute('aria-label', 'Live QR code preview unavailable: ' + errorMessage);
+            setPreviewError(errorMessage);
+            scheduleStatusUpdate('');
             ctx.fillStyle = data.background;
             ctx.fillRect(0, 0, canvasSize, canvasSize);
             ctx.fillStyle = data.foreground;
@@ -785,6 +826,17 @@
 
         delete canvas.dataset.hasError;
         $('#btn-download-preview').prop('disabled', false);
+        setPreviewError('');
+        var eccLabel = eccName[data.level] || data.level;
+        var blockLabel = blockStyleNames[data.roundBlock] || 'Square (Standard)';
+        var payloadSummary = data.payload.length > 80 ? data.payload.slice(0, 77) + '...' : data.payload;
+        canvas.setAttribute(
+            'aria-label',
+            'Live QR code preview for ' + payloadSummary + ', ' + data.size + ' by ' + data.size + ' pixels, error correction ' + eccLabel + ', emblem ' + emblemLabel
+        );
+        scheduleStatusUpdate(
+            'QR preview updated for ' + payloadSummary + ', ' + data.size + ' by ' + data.size + ' pixels, error correction ' + eccLabel + ', style ' + blockLabel + ', emblem ' + emblemLabel + '.'
+        );
 
         var moduleCount = qr.getModuleCount();
 

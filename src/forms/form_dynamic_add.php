@@ -203,54 +203,11 @@
                     </div>
                 </div>
 
-                <div class="mt-2">
-                    <label class="text-sm d-block mb-1">Or Pick Preset Emblem:</label>
-                    <input type="hidden" name="preset_logo" id="preset_logo" class="input-preset-logo" value="">
-                    <div class="btn-group-toggle d-flex flex-wrap preset-logo-group" data-toggle="buttons">
-                        <button type="button" class="btn btn-xs btn-outline-secondary mr-1 mb-1 btn-preset-logo active" data-preset="" aria-pressed="true">
-                            <i class="fas fa-ban mr-1" aria-hidden="true"></i> None
-                        </button>
-                        <button type="button" class="btn btn-xs btn-outline-secondary mr-1 mb-1 btn-preset-logo" data-preset="whatsapp" aria-pressed="false">
-                            <img src="dist/img/presets/whatsapp.svg" width="14" height="14" class="mr-1" alt="WhatsApp"> WhatsApp
-                        </button>
-                        <button type="button" class="btn btn-xs btn-outline-secondary mr-1 mb-1 btn-preset-logo" data-preset="telegram" aria-pressed="false">
-                            <img src="dist/img/presets/telegram.svg" width="14" height="14" class="mr-1" alt="Telegram"> Telegram
-                        </button>
-                        <button type="button" class="btn btn-xs btn-outline-secondary mr-1 mb-1 btn-preset-logo" data-preset="youtube" aria-pressed="false">
-                            <img src="dist/img/presets/youtube.svg" width="14" height="14" class="mr-1" alt="YouTube"> YouTube
-                        </button>
-                        <button type="button" class="btn btn-xs btn-outline-secondary mr-1 mb-1 btn-preset-logo" data-preset="instagram" aria-pressed="false">
-                            <img src="dist/img/presets/instagram.svg" width="14" height="14" class="mr-1" alt="Instagram"> Instagram
-                        </button>
-                        <button type="button" class="btn btn-xs btn-outline-secondary mr-1 mb-1 btn-preset-logo" data-preset="x-twitter" aria-pressed="false">
-                            <img src="dist/img/presets/x-twitter.svg" width="14" height="14" class="mr-1" alt="X"> X (Twitter)
-                        </button>
-                        <button type="button" class="btn btn-xs btn-outline-secondary mr-1 mb-1 btn-preset-logo" data-preset="linkedin" aria-pressed="false">
-                            <img src="dist/img/presets/linkedin.svg" width="14" height="14" class="mr-1" alt="LinkedIn"> LinkedIn
-                        </button>
-                        <button type="button" class="btn btn-xs btn-outline-secondary mr-1 mb-1 btn-preset-logo" data-preset="paypal" aria-pressed="false">
-                            <img src="dist/img/presets/paypal.svg" width="14" height="14" class="mr-1" alt="PayPal"> PayPal
-                        </button>
-                        <button type="button" class="btn btn-xs btn-outline-secondary mr-1 mb-1 btn-preset-logo" data-preset="bitcoin" aria-pressed="false">
-                            <img src="dist/img/presets/bitcoin.svg" width="14" height="14" class="mr-1" alt="Bitcoin"> Bitcoin
-                        </button>
-                        <button type="button" class="btn btn-xs btn-outline-secondary mr-1 mb-1 btn-preset-logo" data-preset="ethereum" aria-pressed="false">
-                            <img src="dist/img/presets/ethereum.svg" width="14" height="14" class="mr-1" alt="Ethereum"> Ethereum
-                        </button>
-                        <button type="button" class="btn btn-xs btn-outline-secondary mr-1 mb-1 btn-preset-logo" data-preset="wifi" aria-pressed="false">
-                            <img src="dist/img/presets/wifi.svg" width="14" height="14" class="mr-1" alt="Wi-Fi"> Wi-Fi
-                        </button>
-                        <button type="button" class="btn btn-xs btn-outline-secondary mr-1 mb-1 btn-preset-logo" data-preset="link" aria-pressed="false">
-                            <img src="dist/img/presets/link.svg" width="14" height="14" class="mr-1" alt="Link"> Link
-                        </button>
-                        <button type="button" class="btn btn-xs btn-outline-secondary mr-1 mb-1 btn-preset-logo" data-preset="phone" aria-pressed="false">
-                            <img src="dist/img/presets/phone.svg" width="14" height="14" class="mr-1" alt="Phone"> Phone
-                        </button>
-                        <button type="button" class="btn btn-xs btn-outline-secondary mr-1 mb-1 btn-preset-logo" data-preset="email" aria-pressed="false">
-                            <img src="dist/img/presets/email.svg" width="14" height="14" class="mr-1" alt="Email"> Email
-                        </button>
-                    </div>
-                </div>
+                <?php
+                $presetLogoInputId = 'preset_logo';
+                include BASE_PATH . '/includes/preset_emblem_selector.php';
+                unset($presetLogoInputId);
+                ?>
             </div>
         </div>
     </div>

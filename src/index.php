@@ -110,6 +110,16 @@ $static_threeday = $staticByDay[$chartDates[3]];
 $static_twoday   = $staticByDay[$chartDates[4]];
 $static_oneday   = $staticByDay[$chartDates[5]];
 $static_today    = $staticByDay[$chartDates[6]];
+
+$chart_days = [];
+foreach ($chartDates as $chartDate) {
+    $chart_days[] = [
+        'date' => $chartDate,
+        'dynamic' => (int)$dynamicByDay[$chartDate],
+        'static' => (int)$staticByDay[$chartDate],
+        'scans' => (int)$scanByDay[$chartDate],
+    ];
+}
 ?>
 
 <!DOCTYPE html>
@@ -233,7 +243,28 @@ $static_today    = $staticByDay[$chartDates[6]];
                                                 </div>
                                             </div>
                     
-                                            <canvas id="created-chart" height="400" width="958" class="chartjs-render-monitor" style="display: block; height: 200px; width: 479px;"></canvas>
+                                            <canvas id="created-chart" role="img" aria-label="Line chart of dynamic and static QR codes created in the last 7 days" aria-describedby="created-chart-table" height="400" width="958" class="chartjs-render-monitor" style="display: block; height: 200px; width: 479px;"></canvas>
+                                            <div class="sr-only">
+                                                <table id="created-chart-table">
+                                                    <caption>QR codes created in the last 7 days</caption>
+                                                    <thead>
+                                                        <tr>
+                                                            <th scope="col">Date</th>
+                                                            <th scope="col">Dynamic QR codes</th>
+                                                            <th scope="col">Static QR codes</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        <?php foreach ($chart_days as $day): ?>
+                                                        <tr>
+                                                            <th scope="row"><?php echo htmlspecialchars($day['date'], ENT_QUOTES, 'UTF-8'); ?></th>
+                                                            <td><?php echo (int)$day['dynamic']; ?></td>
+                                                            <td><?php echo (int)$day['static']; ?></td>
+                                                        </tr>
+                                                        <?php endforeach; ?>
+                                                    </tbody>
+                                                </table>
+                                            </div>
                                         </div>
 
                                         <div class="d-flex flex-row justify-content-end">
@@ -269,7 +300,26 @@ $static_today    = $staticByDay[$chartDates[6]];
                                         </div>
                                         
                                         <div class="card-body">
-                                            <canvas class="chart" id="scan-chart" style="min-height: 313px; height: 250px; max-height: 250px; max-width: 100%;"></canvas>
+                                            <canvas class="chart" id="scan-chart" role="img" aria-label="Line chart of QR code scans in the last 7 days" aria-describedby="scan-chart-table" style="min-height: 313px; height: 250px; max-height: 250px; max-width: 100%;"></canvas>
+                                            <div class="sr-only">
+                                                <table id="scan-chart-table">
+                                                    <caption>QR code scans in the last 7 days</caption>
+                                                    <thead>
+                                                        <tr>
+                                                            <th scope="col">Date</th>
+                                                            <th scope="col">Scans</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        <?php foreach ($chart_days as $day): ?>
+                                                        <tr>
+                                                            <th scope="row"><?php echo htmlspecialchars($day['date'], ENT_QUOTES, 'UTF-8'); ?></th>
+                                                            <td><?php echo (int)$day['scans']; ?></td>
+                                                        </tr>
+                                                        <?php endforeach; ?>
+                                                    </tbody>
+                                                </table>
+                                            </div>
                                         </div>
                                     </div>
                                 </section>
@@ -316,27 +366,10 @@ $static_today    = $staticByDay[$chartDates[6]];
   var $createdChart = $('#created-chart')
   var createdChart  = new Chart($createdChart, {
     data   : {
-      labels  : [   
-                    '<?php echo $chartDates[0]; ?>', 
-                    '<?php echo $chartDates[1]; ?>', 
-                    '<?php echo $chartDates[2]; ?>', 
-                    '<?php echo $chartDates[3]; ?>', 
-                    '<?php echo $chartDates[4]; ?>', 
-                    '<?php echo $chartDates[5]; ?>', 
-                    '<?php echo $chartDates[6]; ?>'
-                ],
+      labels  : <?php echo json_encode(array_column($chart_days, 'date')); ?>,
       datasets: [{
         type                : 'line',
-        data                : [
-                                <?php echo $dynamic_sixday ?>, 
-                                <?php echo $dynamic_fiveday ?>, 
-                                <?php echo $dynamic_fourday ?>,
-                                <?php echo $dynamic_threeday ?>,
-                                <?php echo $dynamic_twoday ?>,
-                                <?php echo $dynamic_oneday ?>,
-                                <?php echo $dynamic_today ?>,
-
-                            ],
+        data                : <?php echo json_encode(array_column($chart_days, 'dynamic')); ?>,
         backgroundColor     : 'transparent',
         borderColor         : chartColors.createdDynamic,
         pointBorderColor    : chartColors.createdDynamic,
@@ -345,16 +378,7 @@ $static_today    = $staticByDay[$chartDates[6]];
       },
         {
           type                : 'line',
-          data                : [
-                                <?php echo $static_sixday ?>, 
-                                <?php echo $static_fiveday ?>, 
-                                <?php echo $static_fourday ?>,
-                                <?php echo $static_threeday ?>,
-                                <?php echo $static_twoday ?>,
-                                <?php echo $static_oneday ?>,
-                                <?php echo $static_today ?>,
-
-                            ],
+          data                : <?php echo json_encode(array_column(, 'static')); ?>,
           backgroundColor     : 'transparent',
           borderColor         : chartColors.createdStatic,
           borderDash          : [6, 4],
@@ -446,15 +470,7 @@ $(function () {
   var scanColors = getScanThemeColors();
 
   var salesGraphChartData = {
-    labels  : [   
-                    '<?php echo $chartDates[0]; ?>', 
-                    '<?php echo $chartDates[1]; ?>', 
-                    '<?php echo $chartDates[2]; ?>', 
-                    '<?php echo $chartDates[3]; ?>', 
-                    '<?php echo $chartDates[4]; ?>', 
-                    '<?php echo $chartDates[5]; ?>', 
-                    '<?php echo $chartDates[6]; ?>'
-                ],
+    labels  : <?php echo json_encode(array_column($chart_days, 'date')); ?>,
     datasets: [
       {
         label               : 'Scan',
@@ -468,16 +484,7 @@ $(function () {
         pointColor          : scanColors.scanLine,
         pointBorderColor    : scanColors.scanLine,
         pointBackgroundColor: scanColors.scanLine,
-        data                : [
-                                <?php echo $scan_sixday ?>, 
-                                <?php echo $scan_fiveday ?>, 
-                                <?php echo $scan_fourday ?>,
-                                <?php echo $scan_threeday ?>,
-                                <?php echo $scan_twoday ?>,
-                                <?php echo $scan_oneday ?>,
-                                <?php echo $scan_today ?>,
-
-                            ],
+        data                : <?php echo json_encode(array_column(, 'scans')); ?>,
       }
     ]
   }
