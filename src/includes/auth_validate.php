@@ -13,6 +13,9 @@ $authUser = $db->getOne('users', ['id', 'session_version', 'must_change_password
 
 if (!$authUser) {
 	clearAuthCookie();
+	if (session_status() === PHP_SESSION_NONE) {
+		session_start();
+	}
 	$_SESSION = [];
 	if (session_status() === PHP_SESSION_ACTIVE) {
 		session_destroy();
@@ -30,6 +33,9 @@ $activeSessionVersion  = isset($_SESSION['session_version']) ? (int)$_SESSION['s
 if ($activeSessionVersion !== $currentSessionVersion) {
 	// Session was invalidated (e.g. password changed on another device or by admin)
 	clearAuthCookie();
+	if (session_status() === PHP_SESSION_NONE) {
+		session_start();
+	}
 	$_SESSION = [];
 	if (session_status() === PHP_SESSION_ACTIVE) {
 		session_destroy();

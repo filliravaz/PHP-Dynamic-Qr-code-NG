@@ -5,115 +5,121 @@ require_once 'includes/auth_validate.php';
 
 $db = getDbInstance();
 
-//Get Dynamic qr code rows
-if($_SESSION['type'] !== 'super') {
-    $db->where('id_owner', (int)$_SESSION['user_id']);
+$isSuper = ($_SESSION['type'] === 'super');
+$ownerId = (int)$_SESSION['user_id'];
+
+//Get Dynamic qr code count and total scan in a single query
+if (!$isSuper) {
+    $db->where('id_owner', $ownerId);
 }
-$numQrcode_dynamic = $db->getValue("dynamic_qrcodes", "count(*)");
+$dynamicStats = $db->getOne("dynamic_qrcodes", "COUNT(*) AS total_dynamic, SUM(scan) AS numScan");
+$numQrcode_dynamic = (int)($dynamicStats['total_dynamic'] ?? 0);
+$numScan = ['numScan' => $dynamicStats['numScan'] ?? null];
 
 //Get Static qr code rows
-if($_SESSION['type'] !== 'super') {
-    $db->where('id_owner', (int)$_SESSION['user_id']);
+if (!$isSuper) {
+    $db->where('id_owner', $ownerId);
 }
-$numQrcode_static = $db->getValue("static_qrcodes", "count(*)");
+$numQrcode_static = (int)$db->getValue("static_qrcodes", "count(*)");
 
 $total = $numQrcode_dynamic + $numQrcode_static;
 
-//Get Total scan
-if($_SESSION['type'] !== 'super') {
-    $db->where('id_owner', (int)$_SESSION['user_id']);
+                                                /* CREATED CHART & SCAN CHART */
+// Compute the 7-day date labels and query bounds once from a single timestamp to avoid midnight rollover drift
+$now = time();
+$baseYear = (int)date('Y', $now);
+$baseMonth = (int)date('m', $now);
+$baseDay = (int)date('d', $now);
+$chartDates = [];
+for ($offset = 6; $offset >= 0; $offset--) {
+    $chartDates[] = date('Y-m-d', mktime(0, 0, 0, $baseMonth, $baseDay - $offset, $baseYear));
 }
-$numScan = $db->getOne("dynamic_qrcodes", "sum(scan) as numScan");
+$sixDaysAgo = $chartDates[0];
+$tomorrow = date('Y-m-d', mktime(0, 0, 0, $baseMonth, $baseDay + 1, $baseYear));
+$rangeStart = $sixDaysAgo . ' 00:00:00';
+$rangeEnd = $tomorrow . ' 00:00:00';
 
-                                                /* CREATED CHART */
-//I initialize the variables that will contain the daily values to 0 otherwise in the foreach loop they will be reset every time
+//Get the number of DYNAMIC qr codes created in the last 7 days and their total scans (aggregated in SQL)
+$dynamicTable = DATABASE_PREFIX . 'dynamic_qrcodes';
+$dynamicSql = "SELECT DATE(`created_at`) AS `day`, COUNT(*) AS `created_count`, COALESCE(SUM(`scan`), 0) AS `scan_sum` "
+    . "FROM `{$dynamicTable}` "
+    . "WHERE `created_at` >= ? AND `created_at` < ?";
+$dynamicParams = [$rangeStart, $rangeEnd];
+if (!$isSuper) {
+    $dynamicSql .= " AND `id_owner` = ?";
+    $dynamicParams[] = $ownerId;
+}
+$dynamicSql .= " GROUP BY DATE(`created_at`)";
+$createdQrcode_dynamic = $db->rawQuery($dynamicSql, $dynamicParams);
 
-//Get the number of DYNAMIC qr code created in 7 days and total scan (BUG-02)
-if($_SESSION['type'] !== 'super')
-    $createdQrcode_dynamic = $db->query("select `created_at`, `scan` from " . DATABASE_PREFIX . "dynamic_qrcodes where `created_at` >= DATE_SUB(CURDATE(), INTERVAL 7 DAY) AND `id_owner`= " . (int)$_SESSION['user_id'] . ";");
-else
-    $createdQrcode_dynamic = $db->query("select `created_at`, `scan` from ".DATABASE_PREFIX."dynamic_qrcodes where `created_at` >= DATE_SUB(CURDATE(), INTERVAL 7 DAY);");
-
-
-$dynamic_today = $dynamic_oneday = $dynamic_twoday = $dynamic_threeday = $dynamic_fourday = $dynamic_fiveday = $dynamic_sixday  = 0;
-$scan_today = $scan_oneday = $scan_twoday = $scan_threeday = $scan_fourday = $scan_fiveday = $scan_sixday = 0;
-foreach ($createdQrcode_dynamic as $row) {
-    switch (substr($row['created_at'],0,10)){
-        case date("Y-m-d",mktime(0,0,0,date('m'),date('d'),date('Y'))): $dynamic_today++; $scan_today = $scan_today + $row['scan']; break; 
-        case date("Y-m-d",mktime(0,0,0,date('m'),date('d')-1,date('Y'))): $dynamic_oneday++; $scan_oneday = $scan_oneday + $row['scan']; break;
-        case date("Y-m-d",mktime(0,0,0,date('m'),date('d')-2,date('Y'))): $dynamic_twoday++; $scan_twoday = $scan_twoday + $row['scan']; break;
-        case date("Y-m-d",mktime(0,0,0,date('m'),date('d')-3,date('Y'))): $dynamic_threeday++; $scan_threeday = $scan_threeday + $row['scan']; break;
-        case date("Y-m-d",mktime(0,0,0,date('m'),date('d')-4,date('Y'))): $dynamic_fourday++; $scan_fourday = $scan_fourday + $row['scan']; break;
-        case date("Y-m-d",mktime(0,0,0,date('m'),date('d')-5,date('Y'))): $dynamic_fiveday++; $scan_fiveday = $scan_fiveday + $row['scan']; break;
-        case date("Y-m-d",mktime(0,0,0,date('m'),date('d')-6,date('Y'))): $dynamic_sixday++; $scan_sixday = $scan_sixday + $row['scan']; break;
-        //I increase the daily variable and update the variable of the number of scans for a given day
+$dynamicByDay = array_fill_keys($chartDates, 0);
+$scanByDay = array_fill_keys($chartDates, 0);
+if (is_array($createdQrcode_dynamic)) {
+    foreach ($createdQrcode_dynamic as $row) {
+        $day = $row['day'] ?? '';
+        if (isset($dynamicByDay[$day])) {
+            $dynamicByDay[$day] = (int)$row['created_count'];
+            $scanByDay[$day] = (int)$row['scan_sum'];
+        }
     }
 }
 
-                                                /* SCAN CHART */
-//Get the number of STATIC qr code created in 7 days (BUG-02)
-if($_SESSION['type'] !==  'super')
-    $createdQrcode_static = $db->query("select `created_at` from " . DATABASE_PREFIX . "static_qrcodes where `created_at` >= DATE_SUB(CURDATE(), INTERVAL 7 DAY) AND `id_owner`=" . (int)$_SESSION['user_id'] . ";");
-else
-    $createdQrcode_static = $db->query("select `created_at` from ".DATABASE_PREFIX."static_qrcodes where `created_at` >= DATE_SUB(CURDATE(), INTERVAL 7 DAY);");
+$dynamic_sixday   = $dynamicByDay[$chartDates[0]];
+$dynamic_fiveday  = $dynamicByDay[$chartDates[1]];
+$dynamic_fourday  = $dynamicByDay[$chartDates[2]];
+$dynamic_threeday = $dynamicByDay[$chartDates[3]];
+$dynamic_twoday   = $dynamicByDay[$chartDates[4]];
+$dynamic_oneday   = $dynamicByDay[$chartDates[5]];
+$dynamic_today    = $dynamicByDay[$chartDates[6]];
 
-$static_today = $static_oneday = $static_twoday = $static_threeday = $static_fourday = $static_fiveday = $static_sixday = 0;
-foreach ($createdQrcode_static as $row) {
-    switch (substr($row['created_at'],0,10)){
-        case date("Y-m-d",mktime(0,0,0,date('m'),date('d'),date('Y'))): $static_today++; break;
-        case date("Y-m-d",mktime(0,0,0,date('m'),date('d')-1,date('Y'))): $static_oneday++; break;
-        case date("Y-m-d",mktime(0,0,0,date('m'),date('d')-2,date('Y'))): $static_twoday++; break;
-        case date("Y-m-d",mktime(0,0,0,date('m'),date('d')-3,date('Y'))): $static_threeday++; break;
-        case date("Y-m-d",mktime(0,0,0,date('m'),date('d')-4,date('Y'))): $static_fourday++; break;
-        case date("Y-m-d",mktime(0,0,0,date('m'),date('d')-5,date('Y'))): $static_fiveday++; break;
-        case date("Y-m-d",mktime(0,0,0,date('m'),date('d')-6,date('Y'))): $static_sixday++; break;
+$scan_sixday   = $scanByDay[$chartDates[0]];
+$scan_fiveday  = $scanByDay[$chartDates[1]];
+$scan_fourday  = $scanByDay[$chartDates[2]];
+$scan_threeday = $scanByDay[$chartDates[3]];
+$scan_twoday   = $scanByDay[$chartDates[4]];
+$scan_oneday   = $scanByDay[$chartDates[5]];
+$scan_today    = $scanByDay[$chartDates[6]];
+
+//Get the number of STATIC qr codes created in the last 7 days (aggregated in SQL)
+$staticTable = DATABASE_PREFIX . 'static_qrcodes';
+$staticSql = "SELECT DATE(`created_at`) AS `day`, COUNT(*) AS `created_count` "
+    . "FROM `{$staticTable}` "
+    . "WHERE `created_at` >= ? AND `created_at` < ?";
+$staticParams = [$rangeStart, $rangeEnd];
+if (!$isSuper) {
+    $staticSql .= " AND `id_owner` = ?";
+    $staticParams[] = $ownerId;
+}
+$staticSql .= " GROUP BY DATE(`created_at`)";
+$createdQrcode_static = $db->rawQuery($staticSql, $staticParams);
+
+$staticByDay = array_fill_keys($chartDates, 0);
+if (is_array($createdQrcode_static)) {
+    foreach ($createdQrcode_static as $row) {
+        $day = $row['day'] ?? '';
+        if (isset($staticByDay[$day])) {
+            $staticByDay[$day] = (int)$row['created_count'];
+        }
     }
 }
 
-$chart_days = [
-    [
-        'date' => date("Y-m-d", mktime(0, 0, 0, date('m'), date('d') - 6, date('Y'))),
-        'dynamic' => (int)$dynamic_sixday,
-        'static' => (int)$static_sixday,
-        'scans' => (int)$scan_sixday,
-    ],
-    [
-        'date' => date("Y-m-d", mktime(0, 0, 0, date('m'), date('d') - 5, date('Y'))),
-        'dynamic' => (int)$dynamic_fiveday,
-        'static' => (int)$static_fiveday,
-        'scans' => (int)$scan_fiveday,
-    ],
-    [
-        'date' => date("Y-m-d", mktime(0, 0, 0, date('m'), date('d') - 4, date('Y'))),
-        'dynamic' => (int)$dynamic_fourday,
-        'static' => (int)$static_fourday,
-        'scans' => (int)$scan_fourday,
-    ],
-    [
-        'date' => date("Y-m-d", mktime(0, 0, 0, date('m'), date('d') - 3, date('Y'))),
-        'dynamic' => (int)$dynamic_threeday,
-        'static' => (int)$static_threeday,
-        'scans' => (int)$scan_threeday,
-    ],
-    [
-        'date' => date("Y-m-d", mktime(0, 0, 0, date('m'), date('d') - 2, date('Y'))),
-        'dynamic' => (int)$dynamic_twoday,
-        'static' => (int)$static_twoday,
-        'scans' => (int)$scan_twoday,
-    ],
-    [
-        'date' => date("Y-m-d", mktime(0, 0, 0, date('m'), date('d') - 1, date('Y'))),
-        'dynamic' => (int)$dynamic_oneday,
-        'static' => (int)$static_oneday,
-        'scans' => (int)$scan_oneday,
-    ],
-    [
-        'date' => date("Y-m-d", mktime(0, 0, 0, date('m'), date('d'), date('Y'))),
-        'dynamic' => (int)$dynamic_today,
-        'static' => (int)$static_today,
-        'scans' => (int)$scan_today,
-    ],
-];
+$static_sixday   = $staticByDay[$chartDates[0]];
+$static_fiveday  = $staticByDay[$chartDates[1]];
+$static_fourday  = $staticByDay[$chartDates[2]];
+$static_threeday = $staticByDay[$chartDates[3]];
+$static_twoday   = $staticByDay[$chartDates[4]];
+$static_oneday   = $staticByDay[$chartDates[5]];
+$static_today    = $staticByDay[$chartDates[6]];
+
+$chart_days = [];
+foreach ($chartDates as $chartDate) {
+    $chart_days[] = [
+        'date' => $chartDate,
+        'dynamic' => (int)$dynamicByDay[$chartDate],
+        'static' => (int)$staticByDay[$chartDate],
+        'scans' => (int)$scanByDay[$chartDate],
+    ];
+}
 ?>
 
 <!DOCTYPE html>
