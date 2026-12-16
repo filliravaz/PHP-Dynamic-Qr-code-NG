@@ -49,6 +49,7 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 }
 $pageTitle = $edit ? 'Edit Dynamic QR Code' : 'Add Dynamic QR Code';
+$pageAssets = ['validation', 'colorpicker'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
