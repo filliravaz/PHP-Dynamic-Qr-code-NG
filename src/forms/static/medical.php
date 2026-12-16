@@ -6,9 +6,12 @@
         <div class="row">
             <div class="col-12 col-md-4">
                 <div class="form-group">
-                    <?php $fieldId = formScopedId('medical', 'name'); ?>
-                    <?php echo renderFormLabel($fieldId, 'Full Patient / Person Name', '', false, true); ?>
-                    <input type="text" id="<?php echo $fieldId; ?>" name="name" class="form-control" placeholder="Jane Doe" required="required" aria-required="true">
+                    <?php echo renderFormInput('medical', 'name', 'Full Patient / Person Name *', [
+                        'type' => 'text',
+                        'placeholder' => 'Jane Doe',
+                        'required' => true,
+                        'autocomplete' => 'name',
+                    ]); ?>
                 </div>
             </div>
             <div class="col-12 col-md-3">
@@ -31,8 +34,8 @@
             <div class="col-12 col-md-5">
                 <div class="form-group">
                     <?php $fieldId = formScopedId('medical', 'emergency_contact'); ?>
-                    <?php echo renderFormLabel($fieldId, 'Emergency Contact (Name & Phone)', '', false, true); ?>
-                    <input type="text" id="<?php echo $fieldId; ?>" name="emergency_contact" class="form-control" placeholder="John Doe (Spouse) +1 555-0199" required="required" aria-required="true">
+                    <?php echo renderFormLabel($fieldId, 'Emergency Contact (Name & Phone) *'); ?>
+                    <input type="text" id="<?php echo $fieldId; ?>" name="emergency_contact" class="form-control" placeholder="John Doe (Spouse) +1 555-0199" required="required">
                 </div>
             </div>
         </div>

@@ -1,4 +1,8 @@
 <?php
+if (!function_exists('formUniqueUid')) {
+    require_once dirname(__DIR__) . '/helpers/helpers.php';
+}
+$presetEmblemLabelId = formUniqueUid('preset_emblem_label');
 $presetEmblems = [
     'whatsapp'  => 'WhatsApp',
     'telegram'  => 'Telegram',
@@ -16,9 +20,9 @@ $presetEmblems = [
 ];
 ?>
 <div class="mt-2">
-    <label class="text-sm d-block mb-1">Or Pick Preset Emblem:</label>
+    <span id="<?php echo htmlspecialchars($presetEmblemLabelId, ENT_QUOTES, 'UTF-8'); ?>" class="text-sm font-weight-bold d-block mb-1">Or Pick Preset Emblem:</span>
     <input type="hidden" name="preset_logo"<?php echo !empty($presetLogoInputId) ? ' id="' . htmlspecialchars($presetLogoInputId, ENT_QUOTES, 'UTF-8') . '"' : ''; ?> class="input-preset-logo" value="">
-    <div class="btn-group-toggle d-flex flex-wrap preset-logo-group" data-toggle="buttons">
+    <div class="btn-group-toggle d-flex flex-wrap preset-logo-group" role="group" aria-labelledby="<?php echo htmlspecialchars($presetEmblemLabelId, ENT_QUOTES, 'UTF-8'); ?>">
         <button type="button" class="btn btn-xs btn-outline-secondary mr-1 mb-1 btn-preset-logo active" data-preset="" aria-pressed="true">
             <i class="fas fa-ban mr-1" aria-hidden="true"></i> None
         </button>

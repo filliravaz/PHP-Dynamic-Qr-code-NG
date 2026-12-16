@@ -2,16 +2,67 @@
 require_once 'config/config.php';
 session_start();
 require_once BASE_PATH.'/includes/auth_validate.php';
+
+$staticPartialMap = [
+    'text'     => 'text.php',
+    'email'    => 'email.php',
+    'phone'    => 'phone.php',
+    'sms'      => 'sms.php',
+    'whatsapp' => 'whatsapp.php',
+    'skype'    => 'skype.php',
+    'location' => 'location.php',
+    'vcard'    => 'vcard.php',
+    'event'    => 'event.php',
+    'bookmark' => 'bookmark.php',
+    'wifi'     => 'wifi.php',
+    'paypal'   => 'paypal.php',
+    'bitcoin'  => 'bitcoin.php',
+    '2fa'      => '2fa.php',
+    'telegram' => 'telegram.php',
+    'social'   => 'social.php',
+    'crypto'   => 'crypto.php',
+    'sepa'     => 'sepa.php',
+    'pix'      => 'pix.php',
+    'meeting'  => 'meeting.php',
+    'mecard'   => 'mecard.php',
+    'medical'  => 'medical.php',
+];
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && array_key_exists('partial', $_GET)) {
+    $partialType = $_GET['partial'];
+    if (!is_string($partialType) || !isset($staticPartialMap[$partialType])) {
+        http_response_code(400);
+        header('Content-Type: text/plain; charset=UTF-8');
+        echo 'Invalid static QR partial type.';
+        exit();
+    }
+
+    header('Content-Type: text/html; charset=UTF-8');
+    header('X-Static-Tab-Partial: 1');
+    header_remove('Pragma');
+    header_remove('Expires');
+    header('Cache-Control: private, max-age=300');
+    include BASE_PATH . '/forms/static/' . $staticPartialMap[$partialType];
+    exit();
+}
+
 require_once BASE_PATH . '/lib/StaticQrcode/StaticQrcode.php';
 
 $static_qrcode_instance = new StaticQrcode();
 
 $edit = false;
 if($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["edit"]) && $_GET["edit"] == "true" && isset($_GET["id"])) {
+    if (!is_scalar($_GET["id"]) || filter_var($_GET["id"], FILTER_VALIDATE_INT) === false || (int)$_GET["id"] <= 0) {
+        $_SESSION['failure'] = "Qrcode not found";
+        header('Location: static_qrcodes.php');
+        exit();
+    }
     $edit = true;
-    $static_qrcode = $static_qrcode_instance->getQrcode($_GET["id"]);
+    $static_qrcode = $static_qrcode_instance->getQrcode((int)$_GET["id"]);
     if ($_SESSION['type'] !== 'super' && (empty($static_qrcode['id_owner']) || (int)$static_qrcode['id_owner'] !== (int)$_SESSION['user_id'])) {
-        $_SESSION['failure'] = "You cannot edit this qrcode because it belongs to another user";
+        withSessionWrite(function () {
+            $_SESSION['failure'] = "You cannot edit this qrcode because it belongs to another user";
+        });
         header('Location: static_qrcodes.php');
         exit();
     }
@@ -19,26 +70,44 @@ if($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["edit"]) && $_GET["edit"]
 
 if($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!validateCsrfToken()) {
-        $_SESSION['failure'] = "Invalid or missing CSRF token";
+        withSessionWrite(function () {
+            $_SESSION['failure'] = "Invalid or missing CSRF token";
+        });
         header('Location: static_qrcodes.php');
         exit();
     }
 
+    // Release session lock before external QR HTTP fetch, file writes, and DB mutations
+    releaseSessionLock();
+
     if(isset($_POST["del_id"])) {
+        if (!is_scalar($_POST["del_id"])) {
+            $_SESSION['failure'] = "Qrcode not found";
+            header('Location: static_qrcodes.php');
+            exit();
+        }
         $static_qrcode_instance->deleteQrcode($_POST["del_id"]);
     } else if(isset($_POST["edit"])) {
         if(
             isset($_POST["filename"]) &&
             isset($_POST["id_owner"]) &&
             isset($_POST["id"])
-        )
+        ) {
+            if (!is_scalar($_POST["id"])) {
+                $_SESSION['failure'] = "Qrcode not found";
+                header('Location: static_qrcodes.php');
+                exit();
+            }
             $static_qrcode_instance->editQrcode($_POST);
+        }
     } else {
         // CSRF token is validated above for all static QR type submissions
         // The shared static QR form provides a hidden csrf_token field
         $type = $_GET['type'] ?? '';
         if (!is_string($type)) {
-            $_SESSION['failure'] = 'Invalid input provided.';
+            withSessionWrite(function () {
+                $_SESSION['failure'] = 'Invalid input provided.';
+            });
             header('Location: static_qrcodes.php');
             exit();
         }
@@ -70,7 +139,9 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
         if (isset($typeFields[$type])) {
             foreach ($typeFields[$type] as $field) {
                 if (isset($_POST[$field]) && !is_scalar($_POST[$field])) {
-                    $_SESSION['failure'] = 'Invalid input provided.';
+                    withSessionWrite(function () {
+                        $_SESSION['failure'] = 'Invalid input provided.';
+                    });
                     header('Location: static_qrcodes.php');
                     exit();
                 }
@@ -147,12 +218,17 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 }
 
+getCsrfToken();
+$flashMessages = consumeFlashMessages();
+releaseSessionLock();
+
 // PERF-02: Pre-fetch users list once for all static QR sub-form tabs
 if (isset($_SESSION['type']) && $_SESSION['type'] === 'super') {
     require_once BASE_PATH . '/lib/Users/Users.php';
     $allUsers = (new Users())->getAllUsers();
 }
 $pageTitle = $edit ? 'Edit Static QR Code' : 'Add Static QR Code';
+$pageAssets = ['validation'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -246,15 +322,6 @@ $(document).ready(function(){
     <script nonce="<?php echo cspNonce(); ?>">
         $(function () {
 
-            //Colorpicker
-            $('.my-colorpicker1').colorpicker()
-            //color picker with addon
-            $('.my-colorpicker2').colorpicker()
-
-            $('.my-colorpicker2').on('colorpickerChange', function(event) {
-                $(this).find('.fa-square').css('color', event.color.toString());
-            });
-
             function populateCountryCodeSelects($container) {
                 var template = document.getElementById('country-code-options');
                 if (!template || !template.content) {
@@ -265,6 +332,108 @@ $(document).ready(function(){
                         this.appendChild(template.content.cloneNode(true));
                     }
                 });
+            }
+
+            function initPaypalPrecision($container) {
+                var currencySelect = $container.find('#paypal_currency')[0];
+                var amountInput = $container.find('#paypal_amount')[0];
+                var shippingInput = $container.find('#paypal_shipping')[0];
+                if (!currencySelect || !amountInput || !shippingInput) {
+                    return;
+                }
+                var zeroDecimalCurrencies = ['HUF', 'JPY'];
+                function updatePaypalPrecision() {
+                    var curr = currencySelect.value;
+                    var step = zeroDecimalCurrencies.indexOf(curr) !== -1 ? '1' : '0.01';
+                    amountInput.setAttribute('step', step);
+                    shippingInput.setAttribute('step', step);
+                }
+                if (currencySelect.dataset.paypalPrecisionBound !== '1') {
+                    currencySelect.addEventListener('change', updatePaypalPrecision);
+                    currencySelect.dataset.paypalPrecisionBound = '1';
+                }
+                updatePaypalPrecision();
+            }
+
+            function initStaticPaneWidgets(qrType, $pane) {
+                if (qrType === 'paypal') {
+                    initPaypalPrecision($pane);
+                }
+            }
+
+            function showPaneStatus($pane, html) {
+                var $status = $pane.children('.static-qr-pane-status');
+                if (!$status.length) {
+                    $status = $('<div class="static-qr-pane-status"></div>').prependTo($pane);
+                }
+                $status.html(html);
+            }
+
+            function clearPaneStatus($pane) {
+                $pane.children('.static-qr-pane-status').remove();
+            }
+
+            function loadStaticQrPane($tabLink, $activePane, qrType) {
+                if (!qrType || $activePane.attr('data-loaded') === 'true' || $activePane.attr('data-loading') === 'true') {
+                    return;
+                }
+                $activePane.attr('data-loading', 'true');
+                showPaneStatus(
+                    $activePane,
+                    '<div class="text-muted py-2"><i class="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i>Loading fields...</div>'
+                );
+
+                fetch('static_qrcode.php?partial=' + encodeURIComponent(qrType), {
+                    credentials: 'same-origin',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                })
+                    .then(function (response) {
+                        if (
+                            response.status !== 200 ||
+                            response.redirected ||
+                            response.headers.get('X-Static-Tab-Partial') !== '1'
+                        ) {
+                            throw new Error('Unexpected partial response');
+                        }
+                        return response.text();
+                    })
+                    .then(function (html) {
+                        var $fieldset = $activePane.children('fieldset');
+                        $fieldset.html(html);
+                        clearPaneStatus($activePane);
+                        $activePane.attr('data-loaded', 'true');
+                        $activePane.removeAttr('data-loading');
+                        populateCountryCodeSelects($activePane);
+                        initStaticPaneWidgets(qrType, $activePane);
+
+                        var $currentActiveLink = $('a[data-toggle="pill"][data-qr-type].active');
+                        var isStillActive = $activePane.hasClass('active') &&
+                            $currentActiveLink.length === 1 &&
+                            $currentActiveLink.attr('href') === '#' + $activePane.attr('id');
+
+                        if (isStillActive) {
+                            $('.tab-content .tab-pane > fieldset').prop('disabled', true);
+                            $fieldset.prop('disabled', false);
+                            var $firstControl = $fieldset.find('input, textarea, select').first();
+                            if ($firstControl.length) {
+                                $firstControl.trigger('change');
+                            }
+                        } else {
+                            $fieldset.prop('disabled', true);
+                        }
+                    })
+                    .catch(function () {
+                        $activePane.removeAttr('data-loading');
+                        $activePane.attr('data-loaded', 'false');
+                        $activePane.children('fieldset').prop('disabled', true);
+                        showPaneStatus(
+                            $activePane,
+                            '<div class="alert alert-warning d-flex align-items-center justify-content-between mb-2" role="alert">' +
+                                '<span>Unable to load tab fields. Your session may have expired or the network request failed.</span>' +
+                                '<button type="button" class="btn btn-sm btn-outline-dark ml-2 static-qr-retry-btn">Retry</button>' +
+                            '</div>'
+                        );
+                    });
             }
 
             function activateStaticQrTab($tabLink) {
@@ -279,8 +448,13 @@ $(document).ready(function(){
                         window.clearFormValidationState('#static_form', '#static-form-error-summary');
                     }
                     $('.tab-content .tab-pane > fieldset').prop('disabled', true);
-                    $activePane.children('fieldset').prop('disabled', false);
-                    populateCountryCodeSelects($activePane);
+                    if ($activePane.attr('data-loaded') === 'true') {
+                        $activePane.children('fieldset').prop('disabled', false);
+                        populateCountryCodeSelects($activePane);
+                        initStaticPaneWidgets(qrType, $activePane);
+                    } else {
+                        loadStaticQrPane($tabLink, $activePane, qrType);
+                    }
                 }
             }
 
@@ -288,47 +462,26 @@ $(document).ready(function(){
                 activateStaticQrTab($(event.target));
             });
 
-            var currencySelect = document.getElementById('paypal_currency');
-            var amountInput = document.getElementById('paypal_amount');
-            var shippingInput = document.getElementById('paypal_shipping');
-            if (currencySelect && amountInput && shippingInput) {
-                var zeroDecimalCurrencies = ['HUF', 'JPY'];
-                function updatePaypalPrecision() {
-                    var curr = currencySelect.value;
-                    var step = zeroDecimalCurrencies.indexOf(curr) !== -1 ? '1' : '0.01';
-                    amountInput.setAttribute('step', step);
-                    shippingInput.setAttribute('step', step);
+            $(document).on('click', '.static-qr-retry-btn', function () {
+                var $pane = $(this).closest('.tab-pane');
+                var paneId = $pane.attr('id');
+                if (!paneId) {
+                    return;
                 }
-                currencySelect.addEventListener('change', updatePaypalPrecision);
-                updatePaypalPrecision();
-            }
-
-            if ($('#start').length && typeof moment === 'function') {
-                $('#start').daterangepicker({
-                timePicker: true,
-                timePicker24Hour: true,
-                singleDatePicker: true,
-                showDropdowns: true,
-                minYear: parseInt(moment().subtract(2, 'years').format('YYYY'), 10),
-                maxYear: parseInt(moment().add(8, 'years').format('YYYY'), 10),
-                locale: {
-                    format: 'YYYY-MM-DD HH:mm'
-                }
+                var $tabLink = $('a[data-toggle="pill"][href="#' + paneId + '"]');
+                var qrType = $tabLink.attr('data-qr-type');
+                loadStaticQrPane($tabLink, $pane, qrType);
             });
-            }
 
-            if ($('#end').length && typeof moment === 'function') {
-                $('#end').daterangepicker({
-                timePicker: true,
-                timePicker24Hour: true,
-                singleDatePicker: true,
-                showDropdowns: true,
-                minYear: parseInt(moment().subtract(2, 'years').format('YYYY'), 10),
-                maxYear: parseInt(moment().add(8, 'years').format('YYYY'), 10),
-                locale: {
-                    format: 'YYYY-MM-DD HH:mm'
-                }
-            });
+            var staticFormEl = document.getElementById('static_form');
+            if (staticFormEl) {
+                staticFormEl.addEventListener('submit', function (event) {
+                    var activePane = staticFormEl.querySelector('.tab-content .tab-pane.active');
+                    if (activePane && activePane.getAttribute('data-loaded') === 'false') {
+                        event.preventDefault();
+                        event.stopImmediatePropagation();
+                    }
+                }, true);
             }
 
         })

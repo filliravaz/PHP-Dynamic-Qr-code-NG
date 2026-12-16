@@ -6,16 +6,20 @@
         <div class="row">
             <div class="col-12 col-md-6">
                 <div class="form-group">
-                    <?php $fieldId = formScopedId('sepa', 'name'); ?>
-                    <?php echo renderFormLabel($fieldId, 'Beneficiary Name', '', false, true); ?>
-                    <input type="text" id="<?php echo $fieldId; ?>" name="name" class="form-control" placeholder="John Doe or Acme Inc." maxlength="70" required="required" aria-required="true">
+                    <?php echo renderFormInput('sepa', 'name', 'Beneficiary Name *', [
+                        'type' => 'text',
+                        'placeholder' => 'John Doe or Acme Inc.',
+                        'maxlength' => 70,
+                        'required' => true,
+                        'autocomplete' => 'name',
+                    ]); ?>
                 </div>
             </div>
             <div class="col-12 col-md-6">
                 <div class="form-group">
                     <?php $fieldId = formScopedId('sepa', 'iban'); ?>
-                    <?php echo renderFormLabel($fieldId, 'IBAN', '', false, true); ?>
-                    <input type="text" id="<?php echo $fieldId; ?>" name="iban" class="form-control" placeholder="DE89 3704 0044 0532 0130 00" required="required" aria-required="true">
+                    <?php echo renderFormLabel($fieldId, 'IBAN *'); ?>
+                    <input type="text" id="<?php echo $fieldId; ?>" name="iban" class="form-control" placeholder="DE89 3704 0044 0532 0130 00" required="required">
                 </div>
             </div>
         </div>

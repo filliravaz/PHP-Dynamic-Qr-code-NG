@@ -3,14 +3,15 @@
         <div class="row">
             <div class="col-12 col-md-4">
                 <div class="form-group">
-                    <?php $fieldId = formScopedId('telegram', 'username'); ?>
-                    <?php echo renderFormLabel($fieldId, 'Telegram Username or Channel', '', false, true); ?>
-                    <div class="input-group">
-                        <div class="input-group-prepend">
-                            <span class="input-group-text">@</span>
-                        </div>
-                        <input type="text" id="<?php echo $fieldId; ?>" name="username" class="form-control" placeholder="username" required="required" pattern="^@?[A-Za-z0-9_]+$" title="Letters, numbers, and underscores only" aria-required="true">
-                    </div>
+                    <?php echo renderFormInput('telegram', 'username', 'Telegram Username or Channel *', [
+                        'type' => 'text',
+                        'placeholder' => 'username',
+                        'required' => true,
+                        'pattern' => '^@?[A-Za-z0-9_]+$',
+                        'title' => 'Letters, numbers, and underscores only',
+                        'prepend' => '@',
+                        'autocomplete' => 'section-telegram username',
+                    ]); ?>
                 </div>
             </div>
             <div class="col-12 col-md-6">

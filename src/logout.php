@@ -13,6 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $token = $_POST['csrf_token'] ?? null;
 if (!empty($_SESSION['user_logged_in'])) {
     if (!$token || !validateCsrfToken($token, false)) {
+        releaseSessionLock();
         header('Location: index.php');
         exit;
     }
@@ -20,6 +21,7 @@ if (!empty($_SESSION['user_logged_in'])) {
 
 $userId = $_SESSION['user_id'] ?? null;
 $seriesId = $_COOKIE['series_id'] ?? null;
+releaseSessionLock();
 
 // Revoke persistent remember-me session in the database
 if ($userId || $seriesId) {
@@ -40,15 +42,19 @@ if ($userId || $seriesId) {
     }
 }
 
-$_SESSION = [];
-if (ini_get("session.use_cookies")) {
-    $params = session_get_cookie_params();
-    setcookie(session_name(), '', time() - 42000,
-        $params["path"], $params["domain"],
-        $params["secure"], $params["httponly"]
-    );
-}
-session_destroy();
+withSessionWrite(function () {
+    $_SESSION = [];
+    if (ini_get("session.use_cookies")) {
+        $params = session_get_cookie_params();
+        setcookie(session_name(), '', time() - 42000,
+            $params["path"], $params["domain"],
+            $params["secure"], $params["httponly"]
+        );
+    }
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_destroy();
+    }
+});
 
 if (isset($_COOKIE['series_id']) || isset($_COOKIE['remember_token'])) {
 	clearAuthCookie();

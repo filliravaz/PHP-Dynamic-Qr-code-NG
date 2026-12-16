@@ -7,22 +7,30 @@
             <div class="col-12 col-md-4">
                 <div class="form-group">
                     <?php $fieldId = formScopedId('pix', 'pix_key'); ?>
-                    <?php echo renderFormLabel($fieldId, 'Pix Key (CPF, CNPJ, Email, Phone, EVP)', '', false, true); ?>
-                    <input type="text" id="<?php echo $fieldId; ?>" name="pix_key" class="form-control" placeholder="user@domain.com or +5511999999999" required="required" aria-required="true">
+                    <?php echo renderFormLabel($fieldId, 'Pix Key (CPF, CNPJ, Email, Phone, EVP) *'); ?>
+                    <input type="text" id="<?php echo $fieldId; ?>" name="pix_key" class="form-control" placeholder="user@domain.com or +5511999999999" required="required">
                 </div>
             </div>
             <div class="col-12 col-md-4">
                 <div class="form-group">
-                    <?php $fieldId = formScopedId('pix', 'merchant_name'); ?>
-                    <?php echo renderFormLabel($fieldId, 'Receiver / Merchant Name', '', false, true); ?>
-                    <input type="text" id="<?php echo $fieldId; ?>" name="merchant_name" class="form-control" placeholder="Maria Silva" maxlength="25" required="required" aria-required="true">
+                    <?php echo renderFormInput('pix', 'merchant_name', 'Receiver / Merchant Name *', [
+                        'type' => 'text',
+                        'placeholder' => 'Maria Silva',
+                        'maxlength' => 25,
+                        'required' => true,
+                        'autocomplete' => 'name',
+                    ]); ?>
                 </div>
             </div>
             <div class="col-12 col-md-4">
                 <div class="form-group">
-                    <?php $fieldId = formScopedId('pix', 'merchant_city'); ?>
-                    <?php echo renderFormLabel($fieldId, 'City', '', false, true); ?>
-                    <input type="text" id="<?php echo $fieldId; ?>" name="merchant_city" class="form-control" placeholder="SAO PAULO" maxlength="15" required="required" aria-required="true">
+                    <?php echo renderFormInput('pix', 'merchant_city', 'City *', [
+                        'type' => 'text',
+                        'placeholder' => 'SAO PAULO',
+                        'maxlength' => 15,
+                        'required' => true,
+                        'autocomplete' => 'address-level2',
+                    ]); ?>
                 </div>
             </div>
         </div>

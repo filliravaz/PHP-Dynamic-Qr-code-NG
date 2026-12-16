@@ -5,33 +5,45 @@
 
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <?php $fieldId = formScopedId('vcard', 'full_name'); ?>
-            <?php echo renderFormLabel($fieldId, 'Full name', '', false, true); ?>
-            <input type="text" id="<?php echo $fieldId; ?>" name="full_name" value="" placeholder="" class="form-control" required aria-required="true">
+            <?php echo renderFormInput('vcard', 'full_name', 'Full name *', [
+                'type' => 'text',
+                'value' => '',
+                'placeholder' => '',
+                'autocomplete' => 'name',
+            ]); ?>
         </div>
     </div>
     
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <?php $fieldId = formScopedId('vcard', 'nickname'); ?>
-            <?php echo renderFormLabel($fieldId, 'Nickname'); ?>
-            <input type="text" id="<?php echo $fieldId; ?>" name="nickname" value="" placeholder="" class="form-control">
+            <?php echo renderFormInput('vcard', 'nickname', 'Nickname', [
+                'type' => 'text',
+                'value' => '',
+                'placeholder' => '',
+                'autocomplete' => 'nickname',
+            ]); ?>
         </div>
     </div>
     
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <?php $fieldId = formScopedId('vcard', 'email'); ?>
-            <?php echo renderFormLabel($fieldId, 'Email'); ?>
-            <input type="email" id="<?php echo $fieldId; ?>" name="email" value="" placeholder="" class="form-control">
+            <?php echo renderFormInput('vcard', 'email', 'Email', [
+                'type' => 'email',
+                'value' => '',
+                'placeholder' => '',
+                'autocomplete' => 'email',
+            ]); ?>
         </div>
     </div>
     
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <?php $fieldId = formScopedId('vcard', 'website'); ?>
-            <?php echo renderFormLabel($fieldId, 'Website'); ?>
-            <input type="url" id="<?php echo $fieldId; ?>" name="website" value="" placeholder="https://google.it" class="form-control">
+            <?php echo renderFormInput('vcard', 'website', 'Website', [
+                'type' => 'url',
+                'value' => '',
+                'placeholder' => 'https://google.it',
+                'autocomplete' => 'url',
+            ]); ?>
         </div>
     </div>
     
@@ -44,33 +56,45 @@
 
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <?php $fieldId = formScopedId('vcard', 'phone'); ?>
-            <?php echo renderFormLabel($fieldId, 'Phone', '', false, true); ?>
-            <input type="text" id="<?php echo $fieldId; ?>" name="phone" value="" placeholder="" class="form-control" required aria-required="true">
+            <?php echo renderFormInput('vcard', 'phone', 'Phone *', [
+                'type' => 'tel',
+                'value' => '',
+                'placeholder' => '',
+                'autocomplete' => 'tel',
+            ]); ?>
         </div>
     </div>
     
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <?php $fieldId = formScopedId('vcard', 'home_phone'); ?>
-            <?php echo renderFormLabel($fieldId, 'Home Phone'); ?>
-            <input type="text" id="<?php echo $fieldId; ?>" name="home_phone" value="" placeholder="" class="form-control">
+            <?php echo renderFormInput('vcard', 'home_phone', 'Home Phone', [
+                'type' => 'tel',
+                'value' => '',
+                'placeholder' => '',
+                'autocomplete' => 'home tel',
+            ]); ?>
         </div>
     </div>
     
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <?php $fieldId = formScopedId('vcard', 'work_phone'); ?>
-            <?php echo renderFormLabel($fieldId, 'Work phone'); ?>
-            <input type="text" id="<?php echo $fieldId; ?>" name="work_phone" value="" placeholder="" class="form-control">
+            <?php echo renderFormInput('vcard', 'work_phone', 'Work phone', [
+                'type' => 'tel',
+                'value' => '',
+                'placeholder' => '',
+                'autocomplete' => 'work tel',
+            ]); ?>
         </div>
     </div>
     
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <?php $fieldId = formScopedId('vcard', 'company'); ?>
-            <?php echo renderFormLabel($fieldId, 'Company'); ?>
-            <input type="text" id="<?php echo $fieldId; ?>" name="company" value="" placeholder="" class="form-control">
+            <?php echo renderFormInput('vcard', 'company', 'Company', [
+                'type' => 'text',
+                'value' => '',
+                'placeholder' => '',
+                'autocomplete' => 'organization',
+            ]); ?>
         </div>
     </div>
     
@@ -83,9 +107,12 @@
 
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <?php $fieldId = formScopedId('vcard', 'role'); ?>
-            <?php echo renderFormLabel($fieldId, 'Role'); ?>
-            <input type="text" id="<?php echo $fieldId; ?>" name="role" value="" placeholder="CEO, CFO, COO" class="form-control">
+            <?php echo renderFormInput('vcard', 'role', 'Role', [
+                'type' => 'text',
+                'value' => '',
+                'placeholder' => 'CEO, CFO, COO',
+                'autocomplete' => 'organization-title',
+            ]); ?>
         </div>
     </div>
     
@@ -107,9 +134,12 @@
     
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <?php $fieldId = formScopedId('vcard', 'photo'); ?>
-            <?php echo renderFormLabel($fieldId, 'Photo'); ?>
-            <input type="url" id="<?php echo $fieldId; ?>" name="photo" value="" placeholder="Enter the url of the photo" class="form-control">
+            <?php echo renderFormInput('vcard', 'photo', 'Photo', [
+                'type' => 'url',
+                'value' => '',
+                'placeholder' => 'Enter the url of the photo',
+                'autocomplete' => 'photo',
+            ]); ?>
         </div>
     </div>
     
@@ -122,33 +152,45 @@
 
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <?php $fieldId = formScopedId('vcard', 'address'); ?>
-            <?php echo renderFormLabel($fieldId, 'Address'); ?>
-            <input type="text" id="<?php echo $fieldId; ?>" name="address" value="" placeholder="" class="form-control">
+            <?php echo renderFormInput('vcard', 'address', 'Address', [
+                'type' => 'text',
+                'value' => '',
+                'placeholder' => '',
+                'autocomplete' => 'street-address',
+            ]); ?>
         </div>
     </div>
     
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <?php $fieldId = formScopedId('vcard', 'city'); ?>
-            <?php echo renderFormLabel($fieldId, 'City'); ?>
-            <input type="text" id="<?php echo $fieldId; ?>" name="city" value="" placeholder="" class="form-control">
+            <?php echo renderFormInput('vcard', 'city', 'City', [
+                'type' => 'text',
+                'value' => '',
+                'placeholder' => '',
+                'autocomplete' => 'address-level2',
+            ]); ?>
         </div>
     </div>
     
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <?php $fieldId = formScopedId('vcard', 'post_code'); ?>
-            <?php echo renderFormLabel($fieldId, 'Post Code'); ?>
-            <input type="text" id="<?php echo $fieldId; ?>" name="post_code" value="" placeholder="" class="form-control">
+            <?php echo renderFormInput('vcard', 'post_code', 'Post Code', [
+                'type' => 'text',
+                'value' => '',
+                'placeholder' => '',
+                'autocomplete' => 'postal-code',
+            ]); ?>
         </div>
     </div>
     
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <?php $fieldId = formScopedId('vcard', 'state'); ?>
-            <?php echo renderFormLabel($fieldId, 'State'); ?>
-            <input type="text" id="<?php echo $fieldId; ?>" name="state" value="" placeholder="" class="form-control">
+            <?php echo renderFormInput('vcard', 'state', 'State', [
+                'type' => 'text',
+                'value' => '',
+                'placeholder' => '',
+                'autocomplete' => 'address-level1',
+            ]); ?>
         </div>
     </div>
     

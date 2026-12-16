@@ -6,9 +6,12 @@
         <div class="row">
             <div class="col-12 col-md-4">
                 <div class="form-group">
-                    <?php $fieldId = formScopedId('mecard', 'name'); ?>
-                    <?php echo renderFormLabel($fieldId, 'Full Name', '', false, true); ?>
-                    <input type="text" id="<?php echo $fieldId; ?>" name="name" class="form-control" placeholder="Doe, John" required="required" aria-required="true">
+                    <?php echo renderFormInput('mecard', 'name', 'Full Name *', [
+                        'type' => 'text',
+                        'placeholder' => 'Doe, John',
+                        'required' => true,
+                        'autocomplete' => 'name',
+                    ]); ?>
                 </div>
             </div>
             <div class="col-12 col-md-4">
@@ -20,32 +23,40 @@
             </div>
             <div class="col-12 col-md-4">
                 <div class="form-group">
-                    <?php $fieldId = formScopedId('mecard', 'tel'); ?>
-                    <?php echo renderFormLabel($fieldId, 'Phone Number'); ?>
-                    <input type="tel" id="<?php echo $fieldId; ?>" name="tel" class="form-control" placeholder="+1234567890">
+                    <?php echo renderFormInput('mecard', 'tel', 'Phone Number', [
+                        'type' => 'tel',
+                        'placeholder' => '+1234567890',
+                        'autocomplete' => 'tel',
+                    ]); ?>
                 </div>
             </div>
         </div>
         <div class="row">
             <div class="col-12 col-md-4">
                 <div class="form-group">
-                    <?php $fieldId = formScopedId('mecard', 'email'); ?>
-                    <?php echo renderFormLabel($fieldId, 'Email Address'); ?>
-                    <input type="email" id="<?php echo $fieldId; ?>" name="email" class="form-control" placeholder="john.doe@example.com">
+                    <?php echo renderFormInput('mecard', 'email', 'Email Address', [
+                        'type' => 'email',
+                        'placeholder' => 'john.doe@example.com',
+                        'autocomplete' => 'email',
+                    ]); ?>
                 </div>
             </div>
             <div class="col-12 col-md-4">
                 <div class="form-group">
-                    <?php $fieldId = formScopedId('mecard', 'url'); ?>
-                    <?php echo renderFormLabel($fieldId, 'Website URL'); ?>
-                    <input type="url" id="<?php echo $fieldId; ?>" name="url" class="form-control" placeholder="https://example.com">
+                    <?php echo renderFormInput('mecard', 'url', 'Website URL', [
+                        'type' => 'url',
+                        'placeholder' => 'https://example.com',
+                        'autocomplete' => 'url',
+                    ]); ?>
                 </div>
             </div>
             <div class="col-12 col-md-4">
                 <div class="form-group">
-                    <?php $fieldId = formScopedId('mecard', 'address'); ?>
-                    <?php echo renderFormLabel($fieldId, 'Address'); ?>
-                    <input type="text" id="<?php echo $fieldId; ?>" name="address" class="form-control" placeholder="123 Main St, Springfield">
+                    <?php echo renderFormInput('mecard', 'address', 'Address', [
+                        'type' => 'text',
+                        'placeholder' => '123 Main St, Springfield',
+                        'autocomplete' => 'street-address',
+                    ]); ?>
                 </div>
             </div>
         </div>

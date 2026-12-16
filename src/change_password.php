@@ -17,7 +17,11 @@ $pwStart = (int)($_SESSION['pwd_change_start'] ?? time());
 
 // If the 15-minute window has expired, clear session counters and reinitialize
 if ((time() - $pwStart) >= 900) {
-    unset($_SESSION['pwd_change_attempts'], $_SESSION['pwd_change_start']);
+    if (isset($_SESSION['pwd_change_attempts']) || isset($_SESSION['pwd_change_start'])) {
+        withSessionWrite(function () {
+            unset($_SESSION['pwd_change_attempts'], $_SESSION['pwd_change_start']);
+        });
+    }
     $pwAttempts = 0;
     $pwStart = time();
 }
@@ -26,11 +30,14 @@ $isRateLimited = ($pwAttempts >= 5);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($isRateLimited) {
+        releaseSessionLock();
         usleep(250000);
         $generalErrors[] = 'Too many failed password change attempts. Please wait 15 minutes before trying again.';
     } elseif (!validateCsrfToken()) {
+        releaseSessionLock();
         $generalErrors[] = 'Invalid or expired CSRF token. Please try again.';
     } else {
+        releaseSessionLock();
         $current_password = (string)($_POST['current_password'] ?? '');
         $new_password     = (string)($_POST['new_password'] ?? '');
         $confirm_password = (string)($_POST['confirm_password'] ?? '');
@@ -40,10 +47,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $user = $db->getOne('users');
 
         if (!$user || !password_verify($current_password, $user['password'])) {
-            $_SESSION['pwd_change_attempts'] = $pwAttempts + 1;
-            if (empty($_SESSION['pwd_change_start'])) {
-                $_SESSION['pwd_change_start'] = time();
-            }
+            withSessionWrite(function () use ($pwAttempts) {
+                $_SESSION['pwd_change_attempts'] = $pwAttempts + 1;
+                if (empty($_SESSION['pwd_change_start'])) {
+                    $_SESSION['pwd_change_start'] = time();
+                }
+            });
             usleep(250000);
             $fieldErrors['current_password'] = 'Current password is incorrect.';
         } elseif (strlen($new_password) < 8) {
@@ -67,10 +76,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($updated) {
                 clearAuthCookie();
-                session_regenerate_id(true);
-                $_SESSION['session_version'] = $newSessionVersion;
-                unset($_SESSION['must_change_password'], $_SESSION['pwd_change_attempts'], $_SESSION['pwd_change_start']);
-                $_SESSION['success'] = 'Password changed successfully! You may now access the application.';
+                withSessionWrite(function () use ($newSessionVersion) {
+                    session_regenerate_id(true);
+                    $_SESSION['session_version'] = $newSessionVersion;
+                    unset($_SESSION['must_change_password'], $_SESSION['pwd_change_attempts'], $_SESSION['pwd_change_start']);
+                    $_SESSION['success'] = 'Password changed successfully! You may now access the application.';
+                });
                 header('Location: index.php');
                 exit;
             } else {
@@ -79,6 +90,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
+getCsrfToken();
+releaseSessionLock();
 $pageTitle = 'Change Password';
 ?>
 <!DOCTYPE html>
