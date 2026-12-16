@@ -928,6 +928,11 @@ summary:focus-visible,
     box-shadow: 0 0 0 var(--focus-ring-halo-width) var(--focus-ring-halo) !important;
 }
 
+[role="tablist"] [role="tab"]:focus-visible {
+    position: relative;
+    z-index: 2;
+}
+
 .custom-range:focus-visible {
     border-radius: 0.25rem;
 }
