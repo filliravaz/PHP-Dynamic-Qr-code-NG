@@ -124,7 +124,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $displayName = (!empty($row['filename']) ? basename($row['filename']) : 'qrcode') . '_' . $row['id'] . '.' . $ext;
                     $files[] = [
                         'path' => $filePath,
-                        'name' => $displayName
+                        'name' => $displayName,
+                        'ext' => $ext
                     ];
                 }
             }
@@ -176,6 +177,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'csrf_token' => getCsrfToken()
                     ]);
                     exit();
+                }
+                if (getBulkZipCompressionMethod($fileInfo['ext']) === ZipArchive::CM_STORE) {
+                    $zip->setCompressionName($fileInfo['name'], ZipArchive::CM_STORE);
                 }
             }
             if (!$zip->close() || !file_exists($relative_dir)) {
