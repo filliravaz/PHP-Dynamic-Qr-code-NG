@@ -39,14 +39,14 @@
            </a>
          </li>
           <li class="nav-item has-treeview<?php echo $isDynamicSection ? ' menu-open' : ''; ?>">
-            <a href="#" class="nav-link<?php echo $isDynamicSection ? ' active' : ''; ?>" aria-expanded="<?php echo $isDynamicSection ? 'true' : 'false'; ?>">
+            <a href="#" class="nav-link<?php echo $isDynamicSection ? ' active' : ''; ?>" role="button" aria-expanded="<?php echo $isDynamicSection ? 'true' : 'false'; ?>" aria-controls="sidebar-dynamic-qr-menu">
               <i class="nav-icon fa fa-qrcode" aria-hidden="true"></i>
               <p>
                 Dynamic Qr codes
                 <i class="right fas fa-angle-left" aria-hidden="true"></i>
               </p>
             </a>
-            <ul class="nav nav-treeview">
+            <ul id="sidebar-dynamic-qr-menu" class="nav nav-treeview">
               <li class="nav-item">
                 <a href="./dynamic_qrcodes.php" class="nav-link<?php echo (CURRENT_PAGE === 'dynamic_qrcodes.php') ? ' active' : ''; ?>"<?php echo (CURRENT_PAGE === 'dynamic_qrcodes.php') ? ' aria-current="page"' : ''; ?>>
                   <i class="far fa-circle nav-icon" aria-hidden="true"></i>
@@ -62,14 +62,14 @@
             </ul>
           </li>
             <li class="nav-item has-treeview<?php echo $isStaticSection ? ' menu-open' : ''; ?>">
-                <a href="#" class="nav-link<?php echo $isStaticSection ? ' active' : ''; ?>" aria-expanded="<?php echo $isStaticSection ? 'true' : 'false'; ?>">
+                <a href="#" class="nav-link<?php echo $isStaticSection ? ' active' : ''; ?>" role="button" aria-expanded="<?php echo $isStaticSection ? 'true' : 'false'; ?>" aria-controls="sidebar-static-qr-menu">
                     <i class="nav-icon fa fa-qrcode" aria-hidden="true"></i>
                     <p>
                         Static Qr codes
                         <i class="right fas fa-angle-left" aria-hidden="true"></i>
                     </p>
                 </a>
-                <ul class="nav nav-treeview">
+                <ul id="sidebar-static-qr-menu" class="nav nav-treeview">
                     <li class="nav-item">
                         <a href="./static_qrcodes.php" class="nav-link<?php echo (CURRENT_PAGE === 'static_qrcodes.php') ? ' active' : ''; ?>"<?php echo (CURRENT_PAGE === 'static_qrcodes.php') ? ' aria-current="page"' : ''; ?>>
                             <i class="far fa-circle nav-icon" aria-hidden="true"></i>

@@ -176,8 +176,12 @@ class Users
             $data_to_db['expires'] = null;
             $data_to_db['session_version'] = (int)($currentUser['session_version'] ?? 1) + 1;
             if (isset($_SESSION['user_id']) && (int)$_SESSION['user_id'] === $userId) {
-                $_SESSION['session_version'] = $data_to_db['session_version'];
-                $_SESSION['type'] = $input_data['type'];
+                $newSessionVersion = $data_to_db['session_version'];
+                $newRole = $input_data['type'];
+                withSessionWrite(function () use ($newSessionVersion, $newRole) {
+                    $_SESSION['session_version'] = $newSessionVersion;
+                    $_SESSION['type'] = $newRole;
+                });
             }
         }
 
@@ -199,7 +203,10 @@ class Users
                     $data_to_db["must_change_password"] = 1;
                 } else {
                     $data_to_db["must_change_password"] = 0;
-                    $_SESSION['session_version'] = $data_to_db['session_version'];
+                    $newSessionVersion = $data_to_db['session_version'];
+                    withSessionWrite(function () use ($newSessionVersion) {
+                        $_SESSION['session_version'] = $newSessionVersion;
+                    });
                 }
             } else {
                 // Password unchanged: preserve existing flag
@@ -311,7 +318,9 @@ class Users
      */
     public function failure(string $message, string $location = 'Location: users.php'): void
     {
-        $_SESSION['failure'] = $message;
+        withSessionWrite(function () use ($message) {
+            $_SESSION['failure'] = $message;
+        });
         header($location);
         exit();
     }
@@ -324,7 +333,9 @@ class Users
      */
     public function success(string $message): void
     {
-        $_SESSION['success'] = $message;
+        withSessionWrite(function () use ($message) {
+            $_SESSION['success'] = $message;
+        });
         header('Location: users.php');
         exit();
     }
@@ -337,7 +348,9 @@ class Users
      */
     public function info(string $message): void
     {
-        $_SESSION['info'] = $message;
+        withSessionWrite(function () use ($message) {
+            $_SESSION['info'] = $message;
+        });
         header('Location: users.php');
         exit();
     }

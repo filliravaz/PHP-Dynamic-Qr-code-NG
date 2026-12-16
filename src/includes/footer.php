@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/assets.php';
+
 $appVersionInfo = function_exists('getAppVersionInfo') ? getAppVersionInfo() : [
     'is_nightly' => false,
     'channel'    => 'LTS',
@@ -6,6 +8,7 @@ $appVersionInfo = function_exists('getAppVersionInfo') ? getAppVersionInfo() : [
     'commit'     => '',
     'tag'        => '2.3.0',
 ];
+$resolvedPageAssets = (isset($pageAssets) && is_array($pageAssets)) ? $pageAssets : [];
 ?>
 <!-- Control Sidebar -->
   <aside class="control-sidebar control-sidebar-dark" aria-label="Theme customization">
@@ -28,18 +31,4 @@ $appVersionInfo = function_exists('getAppVersionInfo') ? getAppVersionInfo() : [
 <!-- ./wrapper -->
 
 <!-- REQUIRED SCRIPTS -->
-<!-- jQuery -->
-<script src="plugins/jquery/jquery.min.js"></script>
-<!-- Bootstrap -->
-<script src="plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
-<!-- jquery-validation -->
-<script src="plugins/jquery-validation/jquery.validate.min.js"></script>
-<script src="plugins/jquery-validation/additional-methods.min.js"></script>
-<!-- AdminLTE App -->
-<script src="dist/js/adminlte.min.js"></script>
-<!-- AdminLTE Custom-->
-<script src="dist/js/custom.js?v=<?php echo urlencode($appVersionInfo['tag']); ?>"></script>
-<!-- Moment -->
-<script src="plugins/moment/moment.min.js"></script>
-<!-- Overlay scrollbar -->
-<script type="text/javascript" src="plugins/overlayScrollbars/js/OverlayScrollbars.js"></script>
+<?php echo renderPageScripts($resolvedPageAssets, (string)($appVersionInfo['tag'] ?? '2.3.0')); ?>

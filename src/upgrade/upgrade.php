@@ -105,6 +105,8 @@ if (!$isCli) {
         }
     }
     $authConn->close();
+    getCsrfToken();
+    releaseSessionLock();
 }
 
 $conn = MigrationManager::createConnection();
@@ -218,6 +220,7 @@ if (!$isCli) {
         $conn->close();
         exit(1);
     }
+    releaseSessionLock();
 }
 
 $operatorId = null;

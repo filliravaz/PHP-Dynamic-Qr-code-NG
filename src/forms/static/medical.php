@@ -6,9 +6,12 @@
         <div class="row">
             <div class="col-12 col-md-4">
                 <div class="form-group">
-                    <?php $fieldId = formScopedId('medical', 'name'); ?>
-                    <?php echo renderFormLabel($fieldId, 'Full Patient / Person Name *'); ?>
-                    <input type="text" id="<?php echo $fieldId; ?>" name="name" class="form-control" placeholder="Jane Doe" required="required">
+                    <?php echo renderFormInput('medical', 'name', 'Full Patient / Person Name *', [
+                        'type' => 'text',
+                        'placeholder' => 'Jane Doe',
+                        'required' => true,
+                        'autocomplete' => 'name',
+                    ]); ?>
                 </div>
             </div>
             <div class="col-12 col-md-3">

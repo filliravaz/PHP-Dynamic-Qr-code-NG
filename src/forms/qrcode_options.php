@@ -98,8 +98,8 @@ $colorRequiredStar = $requireColorInputs ? ' *' : '';
                         <label class="text-sm" for="gradient_angle_<?php echo $optUid; ?>">Rotation Angle</label>
                         <span class="badge badge-info gradient-angle-val text-xs align-self-center">45°</span>
                     </div>
-                    <input type="range" id="gradient_angle_<?php echo $optUid; ?>" class="custom-range input-gradient-angle" name="gradient_angle" min="0" max="360" step="5" value="45">
-                    <div class="btn-group btn-group-toggle w-100 mt-1">
+                    <input type="range" id="gradient_angle_<?php echo $optUid; ?>" class="custom-range input-gradient-angle" name="gradient_angle" min="0" max="360" step="5" value="45" aria-valuetext="45 degrees">
+                    <div class="btn-group btn-group-toggle w-100 mt-1" role="group" aria-label="Quick rotation angles">
                         <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-angle" data-angle="0" aria-pressed="false">0°</button>
                         <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-angle active" data-angle="45" aria-pressed="true">45°</button>
                         <button type="button" class="btn btn-xs btn-outline-secondary btn-quick-angle" data-angle="90" aria-pressed="false">90°</button>
@@ -112,7 +112,7 @@ $colorRequiredStar = $requireColorInputs ? ' *' : '';
                         <label class="text-sm" for="gradient_balance_<?php echo $optUid; ?>">Gradient Balance</label>
                         <span class="badge badge-secondary gradient-balance-val text-xs align-self-center">50%</span>
                     </div>
-                    <input type="range" id="gradient_balance_<?php echo $optUid; ?>" class="custom-range input-gradient-balance" name="gradient_balance" min="10" max="90" step="1" value="50">
+                    <input type="range" id="gradient_balance_<?php echo $optUid; ?>" class="custom-range input-gradient-balance" name="gradient_balance" min="10" max="90" step="1" value="50" aria-valuetext="50 percent">
                     <div class="d-flex justify-content-between text-muted" style="font-size: 10px;">
                         <span>Color 1</span>
                         <span>Equal (50%)</span>
@@ -191,13 +191,13 @@ $colorRequiredStar = $requireColorInputs ? ' *' : '';
                     <div class="custom-file">
                         <input type="hidden" name="MAX_FILE_SIZE" value="5242880">
                         <input type="file" id="logo_file_<?php echo $optUid; ?>" class="custom-file-input input-logo-file" name="logo_file" accept="image/png,image/jpeg,image/webp">
-                        <label class="custom-file-label text-truncate" for="logo_file_<?php echo $optUid; ?>">Choose image...</label>
+                        <span class="custom-file-label text-truncate" aria-hidden="true">Choose image...</span>
                     </div>
                     <small class="text-muted">PNG, JPG or WebP (max 5MB)</small>
                 </div>
                 <div class="col-12 col-md-3 mb-2">
                     <label class="text-sm" for="logo_scale_<?php echo $optUid; ?>">Logo Scale: <strong class="logo-scale-value">20%</strong></label>
-                    <input type="range" id="logo_scale_<?php echo $optUid; ?>" class="custom-range input-logo-scale" name="logo_scale" min="15" max="35" value="20" step="1">
+                    <input type="range" id="logo_scale_<?php echo $optUid; ?>" class="custom-range input-logo-scale" name="logo_scale" min="15" max="35" value="20" step="1" aria-valuetext="20 percent">
                     <small class="text-muted">Auto-elevates ECC to High for scanability</small>
                 </div>
             </div>
