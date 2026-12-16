@@ -383,7 +383,8 @@ function checkLoginRateLimit($username, $ip, $maxAttempts = 5, $decayMinutes = 1
                 PRIMARY KEY (`id`),
                 KEY `idx_ip_time` (`ip_address`, `attempted_at`),
                 KEY `idx_user_time` (`username`, `attempted_at`),
-                KEY `idx_user_ip_time` (`username`, `ip_address`, `attempted_at`)
+                KEY `idx_user_ip_time` (`username`, `ip_address`, `attempted_at`),
+                KEY `idx_attempted_at` (`attempted_at`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         };
 
