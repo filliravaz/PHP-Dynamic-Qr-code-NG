@@ -1279,7 +1279,11 @@ class StaticQrcode {
      * @return array The associative array containing QR code record data.
      */
     public function getQrcode($id) {
-        return $this->qrcode_instance->getQrcode($id);
+        $intId = is_bool($id) ? false : filter_var($id, FILTER_VALIDATE_INT);
+        if ($intId === false || $intId <= 0) {
+            $this->failure("Qrcode not found");
+        }
+        return $this->qrcode_instance->getQrcode((int)$intId);
     }
 
     /**
@@ -1345,7 +1349,13 @@ class StaticQrcode {
      * @return void
      */
     public function editQrcode($input_data) {
-        $existing = $this->getQrcode($input_data["id"]);
+        $rawId = $input_data["id"] ?? null;
+        $intId = is_bool($rawId) ? false : filter_var($rawId, FILTER_VALIDATE_INT);
+        if ($intId === false || $intId <= 0) {
+            $this->failure("Qrcode not found");
+        }
+        $input_data["id"] = (int)$intId;
+        $existing = $this->getQrcode((int)$intId);
         if ($_SESSION['type'] !== 'super') {
             if (!isset($existing['id_owner']) || (int)$existing['id_owner'] !== (int)$_SESSION['user_id']) {
                 $this->failure("You cannot edit this qrcode because it belongs to another user");
@@ -1369,7 +1379,11 @@ class StaticQrcode {
      * @return void
      */
     public function deleteQrcode($id, $async = false) {
-        $this->deleteQrcodes([$id], (bool)$async);
+        $intId = is_bool($id) ? false : filter_var($id, FILTER_VALIDATE_INT);
+        if ($intId === false || $intId <= 0) {
+            $this->failure("Qrcode not found", (bool)$async);
+        }
+        $this->deleteQrcodes([(int)$intId], (bool)$async);
     }
 
     /**

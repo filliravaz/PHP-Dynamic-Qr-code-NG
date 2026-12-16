@@ -42,9 +42,14 @@ class Qrcode {
     }
 
     public function getQrcode($id) {
+        $intId = is_bool($id) ? false : filter_var($id, FILTER_VALIDATE_INT);
+        if ($intId === false || $intId <= 0) {
+            $this->failure("Qrcode not found");
+        }
+
         $db = getDbInstance();
 
-        $db->where('id', $id);
+        $db->where('id', (int)$intId);
         $result = $db->getOne($this->table);
 
         if($result !== NULL)
@@ -369,8 +374,14 @@ class Qrcode {
      * 
      */
     public function editQrcode($input_data, $data_to_db) {
+        $rawId = $input_data["id"] ?? null;
+        $intId = is_bool($rawId) ? false : filter_var($rawId, FILTER_VALIDATE_INT);
+        if ($intId === false || $intId <= 0) {
+            $this->failure("Qrcode not found");
+        }
+
         $db = getDbInstance();
-        $old_qrcode = $this->getQrcode($input_data["id"]);
+        $old_qrcode = $this->getQrcode((int)$intId);
 
         $data_to_db['filename'] = $this->sanitizeFilename($data_to_db['filename']);
         // SEC-06 & CWE-639: Do not accept a user-supplied basename as the record's file reference.
@@ -390,7 +401,7 @@ class Qrcode {
             }
         }
 
-        $db->where('id', (int)$input_data["id"]);
+        $db->where('id', (int)$intId);
         $stat = $db->update($this->table, $data_to_db);
 
         if ($stat){
@@ -408,7 +419,11 @@ class Qrcode {
      * 
      */
     public function deleteQrcode($id, $async = false) {
-        $this->deleteQrcodes([$id], (bool)$async);
+        $intId = is_bool($id) ? false : filter_var($id, FILTER_VALIDATE_INT);
+        if ($intId === false || $intId <= 0) {
+            $this->failure("Qrcode not found", (bool)$async);
+        }
+        $this->deleteQrcodes([(int)$intId], (bool)$async);
     }
 
     /**

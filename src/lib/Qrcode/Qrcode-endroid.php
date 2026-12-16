@@ -82,8 +82,13 @@ class Qrcode {
      * @return array The associative array containing QR code record data.
      */
     public function getQrcode($id) {
+        $intId = is_bool($id) ? false : filter_var($id, FILTER_VALIDATE_INT);
+        if ($intId === false || $intId <= 0) {
+            $this->failure("Qrcode not found");
+        }
+
         $db = getDbInstance();
-        $db->where('id', (int)$id);
+        $db->where('id', (int)$intId);
         $result = $db->getOne($this->table);
 
         if ($result !== null) {
@@ -1063,8 +1068,14 @@ class Qrcode {
      * @return void
      */
     public function editQrcode(array $input_data, array $data_to_db): void {
+        $rawId = $input_data["id"] ?? null;
+        $intId = is_bool($rawId) ? false : filter_var($rawId, FILTER_VALIDATE_INT);
+        if ($intId === false || $intId <= 0) {
+            $this->failure("Qrcode not found");
+        }
+
         $db = getDbInstance();
-        $old_qrcode = $this->getQrcode($input_data["id"]);
+        $old_qrcode = $this->getQrcode((int)$intId);
 
         $data_to_db['filename'] = $this->sanitizeFilename($data_to_db['filename']);
         // SEC-06 & CWE-639: Do not accept a user-supplied basename as the record's file reference.
@@ -1084,7 +1095,7 @@ class Qrcode {
             }
         }
 
-        $db->where('id', (int)$input_data["id"]);
+        $db->where('id', (int)$intId);
         $stat = $db->update($this->table, $data_to_db);
 
         if ($stat) {
@@ -1103,7 +1114,11 @@ class Qrcode {
      * @return void
      */
     public function deleteQrcode($id, bool $async = false): void {
-        $this->deleteQrcodes([$id], $async);
+        $intId = is_bool($id) ? false : filter_var($id, FILTER_VALIDATE_INT);
+        if ($intId === false || $intId <= 0) {
+            $this->failure("Qrcode not found", $async);
+        }
+        $this->deleteQrcodes([(int)$intId], $async);
     }
 
     /**
