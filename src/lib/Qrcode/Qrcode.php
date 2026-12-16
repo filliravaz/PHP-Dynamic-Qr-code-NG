@@ -593,7 +593,9 @@ class Qrcode {
         if ($async) {
             throw new \RuntimeException($message, 500);
         }
-        $_SESSION['failure'] = $message;
+        withSessionWrite(function () use ($message) {
+            $_SESSION['failure'] = $message;
+        });
         header('Location: ' . $this->redirect_url);
     	exit();
     }
@@ -602,7 +604,9 @@ class Qrcode {
      * Flash message Success process
      */
     private function success($message) {
-        $_SESSION['success'] = $message;
+        withSessionWrite(function () use ($message) {
+            $_SESSION['success'] = $message;
+        });
         header('Location: ' . $this->redirect_url);
     	exit();
     }
@@ -611,7 +615,9 @@ class Qrcode {
      * Flash message Info process
      */
     private function info($message) {
-        $_SESSION['info'] = $message;
+        withSessionWrite(function () use ($message) {
+            $_SESSION['info'] = $message;
+        });
         header('Location: ' . $this->redirect_url);
     	exit();
     }

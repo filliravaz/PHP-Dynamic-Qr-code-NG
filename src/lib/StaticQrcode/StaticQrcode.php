@@ -1434,7 +1434,9 @@ class StaticQrcode {
         if ($async) {
             throw new \RuntimeException($message, 403);
         }
-        $_SESSION['failure'] = $message;
+        withSessionWrite(function () use ($message) {
+            $_SESSION['failure'] = $message;
+        });
         header('Location: static_qrcodes.php');
     	exit();
     }
@@ -1443,7 +1445,9 @@ class StaticQrcode {
      * Flash message Success process
      */
     private function success($message) {
-        $_SESSION['success'] = $message;
+        withSessionWrite(function () use ($message) {
+            $_SESSION['success'] = $message;
+        });
         header('Location: static_qrcodes.php');
     	exit();
     }
@@ -1452,7 +1456,9 @@ class StaticQrcode {
      * Flash message Info process
      */
     private function info($message) {
-        $_SESSION['info'] = $message;
+        withSessionWrite(function () use ($message) {
+            $_SESSION['info'] = $message;
+        });
         header('Location: static_qrcodes.php');
     	exit();
     }

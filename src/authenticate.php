@@ -7,10 +7,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST')
 {
 	// Validate CSRF token (SEC-07)
 	if (!validateCsrfToken()) {
-		$_SESSION['login_failure'] = 'Invalid or expired session token. Please try again.';
+		withSessionWrite(function () {
+			$_SESSION['login_failure'] = 'Invalid or expired session token. Please try again.';
+		});
 		header('Location: login.php');
 		exit;
 	}
+
+	// Release session lock before rate-limit DB queries, bcrypt verification, remember-me hashing, and delays
+	releaseSessionLock();
 
 	$username = filter_input(INPUT_POST, 'username', FILTER_UNSAFE_RAW);
 	$username = is_string($username) ? trim($username) : '';
@@ -22,7 +27,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST')
 	// Check rate limit: maximum 5 attempts per 15 minutes (SEC-07)
 	if (!checkLoginRateLimit($username, $clientIp, 5, 15)) {
 		usleep(250000);
-		$_SESSION['login_failure'] = 'Too many failed login attempts. Please wait 15 minutes before trying again.';
+		withSessionWrite(function () {
+			$_SESSION['login_failure'] = 'Too many failed login attempts. Please wait 15 minutes before trying again.';
+		});
 		header('Location: login.php');
 		exit;
 	}
@@ -30,7 +37,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST')
 	// Pre-record login attempt before user lookup; fail closed if recording fails
 	if (!recordLoginAttempt($username, $clientIp)) {
 		usleep(250000);
-		$_SESSION['login_failure'] = 'Unable to process login request. Please try again.';
+		withSessionWrite(function () {
+			$_SESSION['login_failure'] = 'Unable to process login request. Please try again.';
+		});
 		header('Location: login.php');
 		exit;
 	}
@@ -50,12 +59,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST')
         {
 			// Authentication successful: clear failed attempts
 			clearLoginAttempts($username, $clientIp);
-
-			session_regenerate_id(true);
-			$_SESSION['user_logged_in'] = TRUE;
-			$_SESSION['type'] = $row['type'];
-			$_SESSION['user_id'] = (int)$row['id'];
-			$_SESSION['session_version'] = (int)($row['session_version'] ?? 1);
 
 			if ($remember)
             {
@@ -89,8 +92,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST')
 				$db->update('users', $update_remember);
 			}
 
-			if (!empty($row['must_change_password'])) {
-				$_SESSION['must_change_password'] = true;
+			$mustChangePassword = !empty($row['must_change_password']);
+			withSessionWrite(function () use ($row, $mustChangePassword) {
+				session_regenerate_id(true);
+				$_SESSION['user_logged_in'] = TRUE;
+				$_SESSION['type'] = $row['type'];
+				$_SESSION['user_id'] = (int)$row['id'];
+				$_SESSION['session_version'] = (int)($row['session_version'] ?? 1);
+				if ($mustChangePassword) {
+					$_SESSION['must_change_password'] = true;
+				}
+			});
+
+			if ($mustChangePassword) {
 				header('Location: change_password.php');
 				exit;
 			}
@@ -102,7 +116,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST')
         else
         {
 			usleep(250000);
-			$_SESSION['login_failure'] = 'Invalid username or password';
+			withSessionWrite(function () {
+				$_SESSION['login_failure'] = 'Invalid username or password';
+			});
 			header('Location: login.php');
 			exit;
 		}
@@ -110,7 +126,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST')
     else
     {
 		usleep(250000);
-		$_SESSION['login_failure'] = 'Invalid username or password';
+		withSessionWrite(function () {
+			$_SESSION['login_failure'] = 'Invalid username or password';
+		});
 		header('Location: login.php');
 		exit;
 	}

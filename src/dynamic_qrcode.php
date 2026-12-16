@@ -11,7 +11,9 @@ if($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["edit"]) && $_GET["edit"]
     $edit = true;
     $dynamic_qrcode = $dynamic_qrcode_instance->getQrcode($_GET["id"]);
     if ($_SESSION['type'] !== 'super' && (empty($dynamic_qrcode['id_owner']) || (int)$dynamic_qrcode['id_owner'] !== (int)$_SESSION['user_id'])) {
-        $_SESSION['failure'] = "You cannot edit this qrcode because it belongs to another user";
+        withSessionWrite(function () {
+            $_SESSION['failure'] = "You cannot edit this qrcode because it belongs to another user";
+        });
         header('Location: dynamic_qrcodes.php');
         exit();
     }
@@ -19,10 +21,15 @@ if($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["edit"]) && $_GET["edit"]
 
 if($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!validateCsrfToken()) {
-        $_SESSION['failure'] = "Invalid or missing CSRF token";
+        withSessionWrite(function () {
+            $_SESSION['failure'] = "Invalid or missing CSRF token";
+        });
         header('Location: dynamic_qrcodes.php');
         exit();
     }
+
+    // Release session lock before external QR HTTP fetch, file writes, and DB mutations
+    releaseSessionLock();
 
     if(isset($_POST["del_id"])) {
         $dynamic_qrcode_instance->deleteQrcode($_POST["del_id"]);
@@ -48,6 +55,9 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
             $dynamic_qrcode_instance->addQrcode($_POST);
     }
 }
+getCsrfToken();
+$flashMessages = consumeFlashMessages();
+releaseSessionLock();
 $pageTitle = $edit ? 'Edit Dynamic QR Code' : 'Add Dynamic QR Code';
 ?>
 <!DOCTYPE html>
