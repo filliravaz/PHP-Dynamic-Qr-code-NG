@@ -819,6 +819,314 @@ function renderFormLabel(string $forId, string $labelText, string $class = '', b
 }
 
 /**
+ * Return the allowlist of WCAG 2.2 Input Purposes autocomplete tokens.
+ *
+ * @see https://www.w3.org/TR/WCAG22/#input-purposes
+ * @return array<int, string>
+ */
+function getWcagAutocompleteTokens(): array {
+    return [
+        'name',
+        'honorific-prefix',
+        'given-name',
+        'additional-name',
+        'family-name',
+        'honorific-suffix',
+        'nickname',
+        'organization-title',
+        'username',
+        'new-password',
+        'current-password',
+        'organization',
+        'street-address',
+        'address-line1',
+        'address-line2',
+        'address-line3',
+        'address-level4',
+        'address-level3',
+        'address-level2',
+        'address-level1',
+        'country',
+        'country-name',
+        'postal-code',
+        'cc-name',
+        'cc-given-name',
+        'cc-additional-name',
+        'cc-family-name',
+        'cc-number',
+        'cc-exp',
+        'cc-exp-month',
+        'cc-exp-year',
+        'cc-csc',
+        'cc-type',
+        'transaction-currency',
+        'transaction-amount',
+        'language',
+        'bday',
+        'bday-day',
+        'bday-month',
+        'bday-year',
+        'sex',
+        'url',
+        'photo',
+        'tel',
+        'tel-country-code',
+        'tel-national',
+        'tel-area-code',
+        'tel-local',
+        'tel-local-prefix',
+        'tel-local-suffix',
+        'tel-extension',
+        'email',
+        'impp',
+    ];
+}
+
+/**
+ * Validate and normalize a WCAG 2.2 / HTML autofill autocomplete attribute value.
+ *
+ * Supports optional `section-*`, optional `shipping`/`billing`, optional contact
+ * type modifier (`home`, `work`, `mobile`, `fax`, `pager`) for contact fields,
+ * and a required final token from getWcagAutocompleteTokens().
+ *
+ * @param string $autocomplete Raw autocomplete token sequence.
+ * @return string Normalized autocomplete attribute value.
+ * @throws InvalidArgumentException If the token sequence is not valid per WCAG 2.2.
+ */
+function validateWcagAutocomplete(string $autocomplete): string {
+    $trimmed = trim($autocomplete);
+    if ($trimmed === '') {
+        throw new InvalidArgumentException('Autocomplete token must not be empty.');
+    }
+
+    $parts = preg_split('/\s+/', strtolower($trimmed));
+    if (!is_array($parts) || count($parts) === 0) {
+        throw new InvalidArgumentException('Invalid autocomplete token.');
+    }
+
+    $index = 0;
+    $count = count($parts);
+
+    if ($index < $count && strpos($parts[$index], 'section-') === 0) {
+        if (!preg_match('/^section-[a-z0-9_-]+$/', $parts[$index])) {
+            throw new InvalidArgumentException('Invalid autocomplete section token: ' . $parts[$index]);
+        }
+        $index++;
+    }
+
+    if ($index < $count && in_array($parts[$index], ['shipping', 'billing'], true)) {
+        $index++;
+    }
+
+    $contactModifiers = ['home', 'work', 'mobile', 'fax', 'pager'];
+    $hasContactModifier = false;
+    if ($index < $count && in_array($parts[$index], $contactModifiers, true)) {
+        $hasContactModifier = true;
+        $index++;
+    }
+
+    if ($index !== $count - 1) {
+        throw new InvalidArgumentException('Invalid autocomplete token sequence: ' . $autocomplete);
+    }
+
+    $fieldToken = $parts[$index];
+    $allowedTokens = getWcagAutocompleteTokens();
+    if (!in_array($fieldToken, $allowedTokens, true)) {
+        throw new InvalidArgumentException('Unsupported WCAG 2.2 autocomplete token: ' . $fieldToken);
+    }
+
+    if ($hasContactModifier) {
+        $contactTokens = [
+            'tel',
+            'tel-country-code',
+            'tel-national',
+            'tel-area-code',
+            'tel-local',
+            'tel-local-prefix',
+            'tel-local-suffix',
+            'tel-extension',
+            'email',
+            'impp',
+        ];
+        if (!in_array($fieldToken, $contactTokens, true)) {
+            throw new InvalidArgumentException('Contact modifier is only valid for contact autocomplete tokens: ' . $autocomplete);
+        }
+    }
+
+    return implode(' ', $parts);
+}
+
+/**
+ * Render an accessible labeled <input> with optional Bootstrap input-group addons
+ * and validated WCAG 2.2 autocomplete attribute per Techniques H44 and H98.
+ *
+ * @param string $scope Form or tab scope (e.g. 'vcard', 'mecard', 'telegram').
+ * @param string $field Field slug used for default id and name attributes.
+ * @param string $labelText Visible label text.
+ * @param array{
+ *     type?: string,
+ *     id?: string,
+ *     name?: string,
+ *     value?: string|null,
+ *     placeholder?: string|null,
+ *     class?: string,
+ *     autocomplete?: string|null,
+ *     required?: bool,
+ *     maxlength?: int|string|null,
+ *     pattern?: string|null,
+ *     title?: string|null,
+ *     prepend?: string|null,
+ *     prepend_html?: bool,
+ *     append?: string|null,
+ *     append_html?: bool,
+ *     label_class?: string,
+ *     label_allow_html?: bool
+ * } $options Rendering options.
+ * @return string HTML markup for the <label> and <input> (or .input-group).
+ */
+function renderFormInput(string $scope, string $field, string $labelText, array $options = []): string {
+    $id = isset($options['id']) && $options['id'] !== ''
+        ? (string)$options['id']
+        : formScopedId($scope, $field);
+    $name = isset($options['name']) && $options['name'] !== ''
+        ? (string)$options['name']
+        : $field;
+    $type = isset($options['type']) && $options['type'] !== ''
+        ? (string)$options['type']
+        : 'text';
+    $class = isset($options['class'])
+        ? (string)$options['class']
+        : 'form-control';
+    $labelClass = isset($options['label_class']) ? (string)$options['label_class'] : '';
+    $labelAllowHtml = !empty($options['label_allow_html']);
+
+    $attrs = [
+        'type="' . htmlspecialchars($type, ENT_QUOTES, 'UTF-8') . '"',
+        'id="' . htmlspecialchars($id, ENT_QUOTES, 'UTF-8') . '"',
+        'name="' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '"',
+    ];
+
+    if (array_key_exists('value', $options) && $options['value'] !== null) {
+        $attrs[] = 'value="' . htmlspecialchars((string)$options['value'], ENT_QUOTES, 'UTF-8') . '"';
+    }
+
+    if (array_key_exists('placeholder', $options) && $options['placeholder'] !== null) {
+        $attrs[] = 'placeholder="' . htmlspecialchars((string)$options['placeholder'], ENT_QUOTES, 'UTF-8') . '"';
+    }
+
+    if ($class !== '') {
+        $attrs[] = 'class="' . htmlspecialchars($class, ENT_QUOTES, 'UTF-8') . '"';
+    }
+
+    if (isset($options['autocomplete']) && $options['autocomplete'] !== '') {
+        $validatedAutocomplete = validateWcagAutocomplete((string)$options['autocomplete']);
+        $attrs[] = 'autocomplete="' . htmlspecialchars($validatedAutocomplete, ENT_QUOTES, 'UTF-8') . '"';
+    }
+
+    if (isset($options['maxlength']) && $options['maxlength'] !== '') {
+        $attrs[] = 'maxlength="' . htmlspecialchars((string)$options['maxlength'], ENT_QUOTES, 'UTF-8') . '"';
+    }
+
+    if (!empty($options['required'])) {
+        $attrs[] = 'required="required"';
+    }
+
+    if (isset($options['pattern']) && $options['pattern'] !== '') {
+        $attrs[] = 'pattern="' . htmlspecialchars((string)$options['pattern'], ENT_QUOTES, 'UTF-8') . '"';
+    }
+
+    if (isset($options['title']) && $options['title'] !== '') {
+        $attrs[] = 'title="' . htmlspecialchars((string)$options['title'], ENT_QUOTES, 'UTF-8') . '"';
+    }
+
+    $inputHtml = '<input ' . implode(' ', $attrs) . '>';
+
+    $hasPrepend = isset($options['prepend']) && $options['prepend'] !== '';
+    $hasAppend = isset($options['append']) && $options['append'] !== '';
+
+    if ($hasPrepend || $hasAppend) {
+        $groupHtml = '<div class="input-group">' . "\n";
+        if ($hasPrepend) {
+            $prependContent = !empty($options['prepend_html'])
+                ? (string)$options['prepend']
+                : htmlspecialchars((string)$options['prepend'], ENT_QUOTES, 'UTF-8');
+            $groupHtml .= '    <div class="input-group-prepend">' . "\n"
+                . '        <span class="input-group-text">' . $prependContent . '</span>' . "\n"
+                . '    </div>' . "\n";
+        }
+        $groupHtml .= '    ' . $inputHtml . "\n";
+        if ($hasAppend) {
+            $appendContent = !empty($options['append_html'])
+                ? (string)$options['append']
+                : htmlspecialchars((string)$options['append'], ENT_QUOTES, 'UTF-8');
+            $groupHtml .= '    <div class="input-group-append">' . "\n"
+                . '        <span class="input-group-text">' . $appendContent . '</span>' . "\n"
+                . '    </div>' . "\n";
+        }
+        $groupHtml .= '</div>';
+        $controlHtml = $groupHtml;
+    } else {
+        $controlHtml = $inputHtml;
+    }
+
+    return renderFormLabel($id, $labelText, $labelClass, $labelAllowHtml) . "\n" . $controlHtml;
+}
+
+/**
+ * Render the shared country code <select> and national phone number <input>
+ * field pair for Phone, SMS, and WhatsApp static QR forms.
+ *
+ * The country_code <select> intentionally renders empty with
+ * data-country-code-select="1" so it is lazily populated from
+ * <template id="country-code-options"> when the tab is activated.
+ *
+ * @param string $scope Form or tab scope ('phone', 'sms', 'whatsapp').
+ * @param array{
+ *     col_class?: string,
+ *     country_label?: string,
+ *     phone_label?: string
+ * } $options Optional rendering overrides.
+ * @return string HTML markup for the two-column phone field pair.
+ */
+function renderPhoneFieldPair(string $scope, array $options = []): string {
+    $colClass = isset($options['col_class']) && $options['col_class'] !== ''
+        ? (string)$options['col_class']
+        : 'col-6 col-md-3';
+    $countryLabel = isset($options['country_label']) && $options['country_label'] !== ''
+        ? (string)$options['country_label']
+        : 'Country Code *';
+    $phoneLabel = isset($options['phone_label']) && $options['phone_label'] !== ''
+        ? (string)$options['phone_label']
+        : 'Phone number *';
+
+    $escapedColClass = htmlspecialchars($colClass, ENT_QUOTES, 'UTF-8');
+    $countryCodeId = formScopedId($scope, 'country_code');
+    $countryAutocomplete = validateWcagAutocomplete('tel-country-code');
+
+    $countryColumn = '<div class="' . $escapedColClass . '">' . "\n"
+        . '    <div class="form-group">' . "\n"
+        . '        ' . renderFormLabel($countryCodeId, $countryLabel) . "\n"
+        . '        <select id="' . htmlspecialchars($countryCodeId, ENT_QUOTES, 'UTF-8') . '" name="country_code" class="form-control" data-country-code-select="1" autocomplete="' . htmlspecialchars($countryAutocomplete, ENT_QUOTES, 'UTF-8') . '"></select>' . "\n"
+        . '    </div>' . "\n"
+        . '</div>';
+
+    $phoneControl = renderFormInput($scope, 'phone_number', $phoneLabel, [
+        'type' => 'tel',
+        'value' => '',
+        'placeholder' => '',
+        'autocomplete' => 'tel-national',
+    ]);
+
+    $phoneColumn = '<div class="' . $escapedColClass . '">' . "\n"
+        . '    <div class="form-group">' . "\n"
+        . '        ' . str_replace("\n", "\n        ", $phoneControl) . "\n"
+        . '    </div>' . "\n"
+        . '</div>';
+
+    return $countryColumn . "\n" . $phoneColumn;
+}
+
+/**
  * Render an accessible radio button group wrapped in <fieldset> and <legend>
  * per WCAG 2.2 Techniques H71 and H44.
  *

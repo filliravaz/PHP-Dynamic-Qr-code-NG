@@ -16,9 +16,12 @@
     
     <div class="col-6 col-md-4">
         <div class="form-group">
-            <?php $fieldId = formScopedId('paypal', 'email'); ?>
-            <?php echo renderFormLabel($fieldId, 'Email *'); ?>
-            <input type="email" id="<?php echo $fieldId; ?>" name="email" value="" placeholder="" class="form-control">
+            <?php echo renderFormInput('paypal', 'email', 'Email *', [
+                'type' => 'email',
+                'value' => '',
+                'placeholder' => '',
+                'autocomplete' => 'email',
+            ]); ?>
         </div>
     </div>
     </div>
