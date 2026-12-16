@@ -18,7 +18,6 @@
     'navbar-pink',
     'navbar-navy',
     'navbar-lightblue',
-    'navbar-teal',
     'navbar-cyan',
     'navbar-dark',
     'navbar-gray-dark',
@@ -29,7 +28,8 @@
     'navbar-light',
     'navbar-warning',
     'navbar-white',
-    'navbar-orange'
+    'navbar-orange',
+    'navbar-teal'
   ];
 
   var navbar_all_colors = navbar_dark_skins.concat(navbar_light_skins);
@@ -101,7 +101,7 @@
       label: 'Emerald Teal',
       icon: 'fas fa-leaf text-success',
       darkMode: true,
-      navbarSkin: 'navbar-dark navbar-teal',
+      navbarSkin: 'navbar-light navbar-teal',
       sidebarSkin: 'sidebar-dark-teal',
       accentSkin: 'accent-teal'
     },
@@ -109,7 +109,7 @@
       label: 'Sunset Amber',
       icon: 'fas fa-fire text-warning',
       darkMode: true,
-      navbarSkin: 'navbar-dark navbar-orange',
+      navbarSkin: 'navbar-light navbar-orange',
       sidebarSkin: 'sidebar-dark-warning',
       accentSkin: 'accent-warning'
     },
@@ -391,6 +391,88 @@
       if (e.key === ' ' || e.key === 'Spacebar' || e.keyCode === 32) {
         e.preventDefault();
         $(this).trigger('click');
+      }
+    });
+
+    // Shared Bootstrap 4 [role="tablist"] roving tabindex & manual-activation keyboard controller
+    function syncTablistRovingTabindex($tablist, $activeTab) {
+      if (!$tablist || !$tablist.length) return;
+      var $tabs = $tablist.find('[role="tab"]');
+      if (!$tabs.length) return;
+
+      var $selected = ($activeTab && $activeTab.length)
+        ? $activeTab.first()
+        : $tabs.filter('[aria-selected="true"]').first();
+
+      if (!$selected.length) {
+        $selected = $tabs.filter('.active').first();
+      }
+      if (!$selected.length) {
+        $selected = $tabs.not(':disabled, .disabled, [aria-disabled="true"]').first();
+      }
+
+      $tabs.attr('tabindex', '-1');
+      if ($selected.length) {
+        $selected.attr('tabindex', '0');
+      }
+    }
+
+    $('[role="tablist"]').each(function () {
+      syncTablistRovingTabindex($(this));
+    });
+
+    $(document).on('shown.bs.tab', '[role="tablist"] [role="tab"]', function () {
+      var $tab = $(this);
+      var $tablist = $tab.closest('[role="tablist"]');
+      syncTablistRovingTabindex($tablist, $tab);
+    });
+
+    $(document).on('keydown', '[role="tablist"] [role="tab"]', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+
+      var $tab = $(this);
+      var $tablist = $tab.closest('[role="tablist"]');
+      if (!$tablist.length) return;
+
+      var $tabs = $tablist.find('[role="tab"]').filter(function () {
+        var $el = $(this);
+        return !$el.is(':disabled') && !$el.hasClass('disabled') && $el.attr('aria-disabled') !== 'true';
+      });
+      if (!$tabs.length) return;
+
+      var key = e.key || '';
+      var keyCode = e.keyCode;
+      var isVertical = $tablist.attr('aria-orientation') === 'vertical';
+      var currentIndex = $tabs.index($tab);
+      if (currentIndex === -1) return;
+
+      var nextIndex = null;
+      if ((!isVertical && (key === 'ArrowRight' || key === 'Right' || keyCode === 39)) ||
+          (isVertical && (key === 'ArrowDown' || key === 'Down' || keyCode === 40))) {
+        nextIndex = (currentIndex + 1) % $tabs.length;
+      } else if ((!isVertical && (key === 'ArrowLeft' || key === 'Left' || keyCode === 37)) ||
+          (isVertical && (key === 'ArrowUp' || key === 'Up' || keyCode === 38))) {
+        nextIndex = (currentIndex - 1 + $tabs.length) % $tabs.length;
+      } else if (key === 'Home' || keyCode === 36) {
+        nextIndex = 0;
+      } else if (key === 'End' || keyCode === 35) {
+        nextIndex = $tabs.length - 1;
+      } else if (key === ' ' || key === 'Spacebar' || keyCode === 32 || key === 'Enter' || keyCode === 13) {
+        e.preventDefault();
+        if (typeof $tab.tab === 'function') {
+          $tab.tab('show');
+        } else {
+          $tab.trigger('click');
+        }
+        return;
+      }
+
+      if (nextIndex !== null) {
+        e.preventDefault();
+        var nextEl = $tabs.get(nextIndex);
+        if (nextEl && typeof nextEl.focus === 'function') {
+          nextEl.focus();
+        }
       }
     });
 
@@ -752,6 +834,67 @@
     $(this).addClass('active');
   });
 
+  // Reusable keyboard focus trap for Bootstrap modals (WCAG 2.2 SC 2.4.3, G59)
+  function bindModalFocusTrap($modal) {
+    if (!$modal || !$modal.length) {
+      return;
+    }
+
+    var modalEl = $modal.get(0);
+    var focusableSelector = 'a[href], area[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    var eventNamespace = 'keydown.modalFocusTrap.' + (modalEl.id || 'modal');
+
+    function getVisibleFocusableElements() {
+      var nodes = modalEl.querySelectorAll(focusableSelector);
+      var visible = [];
+      for (var i = 0; i < nodes.length; i++) {
+        var el = nodes[i];
+        if (el.getClientRects().length > 0 && window.getComputedStyle(el).visibility !== 'hidden') {
+          visible.push(el);
+        }
+      }
+      return visible;
+    }
+
+    $modal.on('shown.bs.modal', function () {
+      $(document).off(eventNamespace).on(eventNamespace, function (e) {
+        if (e.key !== 'Tab' && e.keyCode !== 9) {
+          return;
+        }
+
+        var focusable = getVisibleFocusableElements();
+        if (!focusable.length) {
+          e.preventDefault();
+          modalEl.focus();
+          return;
+        }
+
+        var first = focusable[0];
+        var last = focusable[focusable.length - 1];
+        var active = document.activeElement;
+
+        if (e.shiftKey) {
+          if (active === first || active === modalEl || !modalEl.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (active === last || !modalEl.contains(active)) {
+            e.preventDefault();
+            first.focus();
+          } else if (active === modalEl) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      });
+    });
+
+    $modal.on('hidden.bs.modal', function () {
+      $(document).off(eventNamespace);
+    });
+  }
+
   // Delete confirmation modal lifecycle & focus management
   var $deleteModal = $('#delete-modal');
   if ($deleteModal.length) {
@@ -759,6 +902,8 @@
     if ($deleteModal.closest('.wrapper').length) {
       $deleteModal.appendTo(document.body);
     }
+
+    bindModalFocusTrap($deleteModal);
 
     var lastDeleteTrigger = null;
 
@@ -775,11 +920,23 @@
         delIdInput.value = delId;
       }
 
-      $('.wrapper').attr('aria-hidden', 'true');
+      var $wrapper = $('.wrapper');
+      $wrapper.attr('aria-hidden', 'true');
+      $wrapper.each(function () {
+        if ('inert' in this) {
+          this.inert = true;
+        }
+      });
     });
 
     $deleteModal.on('hidden.bs.modal', function () {
-      $('.wrapper').removeAttr('aria-hidden');
+      var $wrapper = $('.wrapper');
+      $wrapper.removeAttr('aria-hidden');
+      $wrapper.each(function () {
+        if ('inert' in this) {
+          this.inert = false;
+        }
+      });
 
       if (lastDeleteTrigger && typeof lastDeleteTrigger.focus === 'function' && document.contains(lastDeleteTrigger)) {
         lastDeleteTrigger.focus();

@@ -1,12 +1,17 @@
 <?php
-if (isset($_SESSION['success'])) {
+$hasPreExtractedFlash = isset($flashMessages) && is_array($flashMessages);
+$flashSuccess = $hasPreExtractedFlash ? ($flashMessages['success'] ?? null) : ($_SESSION['success'] ?? null);
+$flashFailure = $hasPreExtractedFlash ? ($flashMessages['failure'] ?? null) : ($_SESSION['failure'] ?? null);
+$flashInfo = $hasPreExtractedFlash ? ($flashMessages['info'] ?? null) : ($_SESSION['info'] ?? null);
+
+if ($flashSuccess !== null) {
     echo '
 <section class="content">
   <div class="container-fluid">
     <div class="row">
           <div class="col-12">
               <div class="card-body p-0">
-                ' . renderAlert('success', $_SESSION['success'], [
+                ' . renderAlert('success', $flashSuccess, [
                     'dismissible' => true,
                     'icon' => 'icon fas fa-check',
                     'title' => 'Success!',
@@ -16,17 +21,19 @@ if (isset($_SESSION['success'])) {
     </div>
   </div>
 </section>';
-    unset($_SESSION['success']);
+    if (!$hasPreExtractedFlash) {
+        unset($_SESSION['success']);
+    }
 }
 
-if (isset($_SESSION['failure'])) {
+if ($flashFailure !== null) {
     echo '
 <section class="content">
   <div class="container-fluid">
     <div class="row">
           <div class="col-12">
               <div class="card-body p-0">
-                ' . renderAlert('danger', $_SESSION['failure'], [
+                ' . renderAlert('danger', $flashFailure, [
                     'dismissible' => true,
                     'icon' => 'fas fa-times',
                     'title' => 'Oops!',
@@ -36,17 +43,19 @@ if (isset($_SESSION['failure'])) {
     </div>
   </div>
 </section>';
-    unset($_SESSION['failure']);
+    if (!$hasPreExtractedFlash) {
+        unset($_SESSION['failure']);
+    }
 }
 
-if (isset($_SESSION['info'])) {
+if ($flashInfo !== null) {
     echo '
 <section class="content">
   <div class="container-fluid">
     <div class="row">
           <div class="col-12">
               <div class="card-body p-0">
-                ' . renderAlert('info', $_SESSION['info'], [
+                ' . renderAlert('info', $flashInfo, [
                     'dismissible' => true,
                     'icon' => 'fas fa-info-circle',
                 ]) . '
@@ -55,6 +64,8 @@ if (isset($_SESSION['info'])) {
     </div>
   </div>
 </section>';
-    unset($_SESSION['info']);
+    if (!$hasPreExtractedFlash) {
+        unset($_SESSION['info']);
+    }
 }
 ?>

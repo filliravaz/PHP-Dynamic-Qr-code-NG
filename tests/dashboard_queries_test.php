@@ -173,8 +173,9 @@ $usersTable = $prefix . 'users';
 $verTable = $prefix . 'schema_version';
 
 // 1. Verify MigrationManager version and seeded indexes
-assertSameValue('2.0.2', MigrationManager::getLatestVersion(), 'Latest migration version must be 2.0.2');
+assertSameValue('2.0.3', MigrationManager::getLatestVersion(), 'Latest migration version must be 2.0.3');
 assertTrue(MigrationManager::hasVersionRecord($mysqli, $prefix, '2.0.2'), 'Schema version 2.0.2 must be recorded');
+assertTrue(MigrationManager::hasVersionRecord($mysqli, $prefix, '2.0.3'), 'Schema version 2.0.3 must be recorded');
 
 $dynIndexes = getIndexNames($mysqli, $dynTable);
 assertTrue(in_array('id_owner', $dynIndexes, true), 'Existing id_owner index on dynamic_qrcodes must remain');

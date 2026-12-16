@@ -16,8 +16,8 @@ $isDynamic = !empty($isDynamicQr) || (isset($_SERVER['PHP_SELF']) && basename($_
         <div id="qr-preview-error" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
         <?php if ($isDynamic): ?>
-        <div class="alert alert-warning py-2 px-3 text-left small mb-3 border-0" style="font-size: 11.5px; border-left: 4px solid #ffc107 !important; background-color: rgba(255, 193, 7, 0.15);">
-            <i class="fas fa-exclamation-triangle mr-1 text-warning"></i>
+        <div class="alert alert-warning qr-preview-disclaimer py-2 px-3 text-left small mb-3 border-0">
+            <i class="fas fa-exclamation-triangle mr-1" aria-hidden="true"></i>
             <strong>Disclaimer:</strong> This preview may differ from the final QR code (the final code encodes an auto-generated slug for the integrated shortener).
         </div>
         <?php endif; ?>

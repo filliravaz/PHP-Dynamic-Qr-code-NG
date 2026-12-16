@@ -82,8 +82,13 @@ class Qrcode {
      * @return array The associative array containing QR code record data.
      */
     public function getQrcode($id) {
+        $intId = is_bool($id) ? false : filter_var($id, FILTER_VALIDATE_INT);
+        if ($intId === false || $intId <= 0) {
+            $this->failure("Qrcode not found");
+        }
+
         $db = getDbInstance();
-        $db->where('id', (int)$id);
+        $db->where('id', (int)$intId);
         $result = $db->getOne($this->table);
 
         if ($result !== null) {
@@ -783,6 +788,69 @@ class Qrcode {
     }
 
     /**
+     * Persists rendered PNG bytes to disk in the requested raster format,
+     * bypassing GD decode/re-encode for unstyled PNGs and avoiding redundant
+     * canvas copies in the GD fallback path.
+     *
+     * @param string $pngBytes Raw PNG bytes returned by Endroid PngWriter.
+     * @param string $filename Destination file path.
+     * @param string $fileExt Target raster extension ('png', 'webp', 'jpg', 'jpeg').
+     * @param bool $skipRasterStyling Whether raster styling and logo compositing can be bypassed.
+     * @param array $options Normalized QR rendering options.
+     * @param string|null $logoPath Resolved path to logo file, if any.
+     * @return void
+     * @throws \RuntimeException If GD decoding fails or the output file cannot be written.
+     */
+    private function saveRasterQrResult(
+        string $pngBytes,
+        string $filename,
+        string $fileExt,
+        bool $skipRasterStyling,
+        array $options,
+        ?string $logoPath
+    ): void {
+        if ($skipRasterStyling && $fileExt === 'png') {
+            if ($pngBytes === '' || @file_put_contents($filename, $pngBytes) === false) {
+                throw new \RuntimeException("Failed to save final QR image to " . $filename);
+            }
+            return;
+        }
+
+        $rawIm = @imagecreatefromstring($pngBytes);
+        if ($rawIm === false) {
+            throw new \RuntimeException("Failed to initialize GD image from generated QR data.");
+        }
+
+        // Ensure a genuine TrueColor GD image without redundant canvas copies
+        if (imageistruecolor($rawIm)) {
+            $im = $rawIm;
+        } elseif (imagepalettetotruecolor($rawIm)) {
+            $im = $rawIm;
+        } else {
+            $w = imagesx($rawIm);
+            $h = imagesy($rawIm);
+            $im = imagecreatetruecolor($w, $h);
+            imagecopy($im, $rawIm, 0, 0, 0, 0, $w, $h);
+            imagedestroy($rawIm);
+        }
+
+        if (!$skipRasterStyling) {
+            $im = $this->applyRasterStyling($im, $options, $logoPath);
+        }
+
+        $saved = match ($fileExt) {
+            'webp'        => function_exists('imagewebp') ? @imagewebp($im, $filename, 95) : @imagepng($im, $filename, 6),
+            'jpg', 'jpeg' => @imagejpeg($im, $filename, 95),
+            default       => @imagepng($im, $filename, 6)
+        };
+        imagedestroy($im);
+
+        if (!$saved) {
+            throw new \RuntimeException("Failed to save final QR image to " . $filename);
+        }
+    }
+
+    /**
      * Generates a new QR code image, applies raster or vector styling, and persists the record to the database.
      *
      * @param array $input_data Rendering options and form parameters.
@@ -997,32 +1065,7 @@ class Qrcode {
                         ? [PngWriter::WRITER_OPTION_NUMBER_OF_COLORS => null]
                         : [];
                     $result = !empty($writerOptions) ? $writer->write($qrCode, options: $writerOptions) : $writer->write($qrCode);
-                    $rawIm = @imagecreatefromstring($result->getString());
-                    if ($rawIm === false) {
-                        throw new \RuntimeException("Failed to initialize GD image from generated QR data.");
-                    }
-
-                    // Convert palette-based PNG from Endroid to a genuine TrueColor GD image
-                    $w = imagesx($rawIm);
-                    $h = imagesy($rawIm);
-                    $im = imagecreatetruecolor($w, $h);
-                    imagecopy($im, $rawIm, 0, 0, 0, 0, $w, $h);
-                    imagedestroy($rawIm);
-
-                    if (!$skipRasterStyling) {
-                        $im = $this->applyRasterStyling($im, $options, $logoPath);
-                    }
-
-                    $saved = match ($fileExt) {
-                        'webp'        => function_exists('imagewebp') ? imagewebp($im, $filename, 95) : imagepng($im, $filename, 9),
-                        'jpg', 'jpeg' => imagejpeg($im, $filename, 95),
-                        default       => imagepng($im, $filename, 9)
-                    };
-                    imagedestroy($im);
-
-                    if (!$saved) {
-                        throw new \RuntimeException("Failed to save final QR image to " . $filename);
-                    }
+                    $this->saveRasterQrResult($result->getString(), $filename, $fileExt, $skipRasterStyling, $options, $logoPath);
                 }
             } catch (Throwable $e) {
                 $this->failure("Error generating QR code: " . $e->getMessage());
@@ -1063,8 +1106,14 @@ class Qrcode {
      * @return void
      */
     public function editQrcode(array $input_data, array $data_to_db): void {
+        $rawId = $input_data["id"] ?? null;
+        $intId = is_bool($rawId) ? false : filter_var($rawId, FILTER_VALIDATE_INT);
+        if ($intId === false || $intId <= 0) {
+            $this->failure("Qrcode not found");
+        }
+
         $db = getDbInstance();
-        $old_qrcode = $this->getQrcode($input_data["id"]);
+        $old_qrcode = $this->getQrcode((int)$intId);
 
         $data_to_db['filename'] = $this->sanitizeFilename($data_to_db['filename']);
         // SEC-06 & CWE-639: Do not accept a user-supplied basename as the record's file reference.
@@ -1084,7 +1133,7 @@ class Qrcode {
             }
         }
 
-        $db->where('id', (int)$input_data["id"]);
+        $db->where('id', (int)$intId);
         $stat = $db->update($this->table, $data_to_db);
 
         if ($stat) {
@@ -1103,7 +1152,11 @@ class Qrcode {
      * @return void
      */
     public function deleteQrcode($id, bool $async = false): void {
-        $this->deleteQrcodes([$id], $async);
+        $intId = is_bool($id) ? false : filter_var($id, FILTER_VALIDATE_INT);
+        if ($intId === false || $intId <= 0) {
+            $this->failure("Qrcode not found", $async);
+        }
+        $this->deleteQrcodes([(int)$intId], $async);
     }
 
     /**
@@ -1269,7 +1322,9 @@ class Qrcode {
         if ($async) {
             throw new \RuntimeException($message, 500);
         }
-        $_SESSION['failure'] = $message;
+        withSessionWrite(function () use ($message) {
+            $_SESSION['failure'] = $message;
+        });
         header('Location: ' . $this->redirect_url);
         exit();
     }
@@ -1282,7 +1337,9 @@ class Qrcode {
      */
     private function success(string $message): void {
         $this->cleanupUploadedLogo();
-        $_SESSION['success'] = $message;
+        withSessionWrite(function () use ($message) {
+            $_SESSION['success'] = $message;
+        });
         header('Location: ' . $this->redirect_url);
         exit();
     }
@@ -1294,7 +1351,9 @@ class Qrcode {
      * @return void
      */
     private function info(string $message): void {
-        $_SESSION['info'] = $message;
+        withSessionWrite(function () use ($message) {
+            $_SESSION['info'] = $message;
+        });
         header('Location: ' . $this->redirect_url);
         exit();
     }

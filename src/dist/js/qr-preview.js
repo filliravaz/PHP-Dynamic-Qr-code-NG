@@ -517,6 +517,35 @@
     var statusTimer = null;
     var lastStatusText = '';
     var PREVIEW_ERROR_CLASSES = 'alert alert-danger py-2 px-3 text-left small mb-3';
+    var cachedMatrixPayload = null;
+    var cachedMatrixEcc = null;
+    var cachedQrModel = null;
+    var cachedMatrixError = null;
+    var logoImageCache = Object.create(null);
+    var NON_PREVIEW_FIELDS = {
+        filename: true,
+        format: true,
+        id_owner: true,
+        csrf_token: true,
+        MAX_FILE_SIZE: true
+    };
+
+    function setCustomLogoDataUrl(nextUrl) {
+        if (customLogoDataUrl && customLogoDataUrl !== nextUrl && logoImageCache[customLogoDataUrl]) {
+            delete logoImageCache[customLogoDataUrl];
+        }
+        customLogoDataUrl = nextUrl;
+    }
+
+    function initColorpickers($elements) {
+        if (!$.fn.colorpicker) return;
+        $elements.each(function () {
+            var $el = $(this);
+            if (!$el.data('colorpicker')) {
+                try { $el.colorpicker(); } catch (e) {}
+            }
+        });
+    }
 
     function setPreviewError(message) {
         var errorEl = document.getElementById('qr-preview-error');
@@ -798,13 +827,35 @@
         canvas.width = canvasSize;
         canvas.height = canvasSize;
 
-        // Generate matrix
-        var qr;
-        try {
-            qr = new QRCodeModel(0, ecc);
-            qr.addData(data.payload);
-            qr.make();
-        } catch (e) {
+        // Generate or reuse cached matrix keyed by (payload, effective ecc)
+        var qr = null;
+        var matrixError = null;
+        if (
+            cachedMatrixPayload === data.payload &&
+            cachedMatrixEcc === ecc &&
+            (cachedQrModel !== null || cachedMatrixError !== null)
+        ) {
+            qr = cachedQrModel;
+            matrixError = cachedMatrixError;
+        } else {
+            try {
+                qr = new QRCodeModel(0, ecc);
+                qr.addData(data.payload);
+                qr.make();
+                cachedMatrixPayload = data.payload;
+                cachedMatrixEcc = ecc;
+                cachedQrModel = qr;
+                cachedMatrixError = null;
+            } catch (e) {
+                matrixError = e;
+                cachedMatrixPayload = data.payload;
+                cachedMatrixEcc = ecc;
+                cachedQrModel = null;
+                cachedMatrixError = e;
+            }
+        }
+
+        if (matrixError) {
             // Oversized or unsupported payload: do not truncate data to avoid misleading QR preview
             var errorMessage = 'Payload exceeds preview size. Full QR generated on submit.';
             canvas.dataset.hasError = 'true';
@@ -951,12 +1002,7 @@
         var presetVersion = window.__qrAssetVersion || '1.0';
         var logoSource = customLogoDataUrl || (presetLogoName ? 'dist/img/presets/' + presetLogoName + '.svg?v=' + presetVersion : null);
         if (logoSource) {
-            var logoImg = new Image();
-            logoImg.crossOrigin = 'anonymous';
-            logoImg.onload = function () {
-                if (currentSequence !== renderSequence) {
-                    return;
-                }
+            var drawLogo = function (img) {
                 var logoPixelSize = Math.round(canvasSize * (data.logoScale / 100));
                 var logoX = (canvasSize - logoPixelSize) / 2;
                 var logoY = (canvasSize - logoPixelSize) / 2;
@@ -990,9 +1036,38 @@
                 }
 
                 // Draw Emblem Image
-                ctx.drawImage(logoImg, logoX, logoY, logoPixelSize, logoPixelSize);
+                ctx.drawImage(img, logoX, logoY, logoPixelSize, logoPixelSize);
             };
-            logoImg.src = logoSource;
+
+            var cachedLogoImg = logoImageCache[logoSource];
+            if (cachedLogoImg && cachedLogoImg.complete && cachedLogoImg.naturalWidth === 0) {
+                delete logoImageCache[logoSource];
+                cachedLogoImg = null;
+            }
+
+            if (cachedLogoImg && cachedLogoImg.complete && cachedLogoImg.naturalWidth > 0) {
+                drawLogo(cachedLogoImg);
+            } else {
+                var logoImg = cachedLogoImg || new Image();
+                if (!cachedLogoImg) {
+                    logoImg.crossOrigin = 'anonymous';
+                    logoImageCache[logoSource] = logoImg;
+                }
+                logoImg.onload = function () {
+                    if (currentSequence !== renderSequence) {
+                        return;
+                    }
+                    drawLogo(logoImg);
+                };
+                logoImg.onerror = function () {
+                    if (logoImageCache[logoSource] === logoImg) {
+                        delete logoImageCache[logoSource];
+                    }
+                };
+                if (!cachedLogoImg) {
+                    logoImg.src = logoSource;
+                }
+            }
         }
     }
 
@@ -1024,12 +1099,7 @@
                 $card.find('.gradient-direction-group').hide();
             }
 
-            if ($.fn.colorpicker) {
-                $card.find('.gradient-color-group .my-colorpicker2').each(function () {
-                    try { $(this).colorpicker('destroy'); } catch(e){}
-                    try { $(this).colorpicker(); } catch(e){}
-                });
-            }
+            initColorpickers($card.find('.gradient-color-group .my-colorpicker2'));
         });
 
         $('.toggle-custom-eyes').each(function () {
@@ -1037,12 +1107,7 @@
             var $card = $chk.closest('.card-body');
             if ($chk.is(':checked')) {
                 $card.find('.custom-eyes-group').css('display', 'flex');
-                if ($.fn.colorpicker) {
-                    $card.find('.custom-eyes-group .my-colorpicker2').each(function () {
-                        try { $(this).colorpicker('destroy'); } catch(e){}
-                        try { $(this).colorpicker(); } catch(e){}
-                    });
-                }
+                initColorpickers($card.find('.custom-eyes-group .my-colorpicker2'));
             } else {
                 $card.find('.custom-eyes-group').hide();
             }
@@ -1086,6 +1151,9 @@
             syncRangeAriaValueText($(this), 'percent');
         });
 
+        // Initialize .my-colorpicker2 widgets once
+        initColorpickers($('.my-colorpicker2'));
+
         // Custom File Input
         $(document).on('change', '.input-logo-file', function (e) {
             var file = e.target.files && e.target.files[0];
@@ -1105,7 +1173,7 @@
                 }
                 var reader = new FileReader();
                 reader.onload = function (ev) {
-                    customLogoDataUrl = ev.target.result;
+                    setCustomLogoDataUrl(ev.target.result);
                     presetLogoName = '';
                     syncTogglePressedState($('.btn-preset-logo'), $('.btn-preset-logo[data-preset=""]'));
                     $('.input-preset-logo').val('');
@@ -1128,7 +1196,7 @@
             var $form = $(this).closest('form');
             $form.find('.input-preset-logo').val(preset);
             presetLogoName = preset;
-            customLogoDataUrl = null;
+            setCustomLogoDataUrl(null);
             $form.find('.input-logo-file').val('');
             $form.find('.custom-file-label').text('Choose image...');
 
@@ -1206,8 +1274,12 @@
             scheduleRender();
         });
 
-        // Inputs & Selects generic listener
-        $(document).on('input change keyup', 'input, textarea, select', function () {
+        // Inputs & Selects generic listener scoped to QR preview forms
+        $('#dynamic_form, #static_form').on('input change', 'input, textarea, select', function () {
+            var fieldName = this.name || '';
+            if (NON_PREVIEW_FIELDS[fieldName] || $(this).hasClass('input-logo-file')) {
+                return;
+            }
             scheduleRender();
         });
 
@@ -1237,10 +1309,6 @@
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
-        });
-
-        $(document).on('change', '.select-gradient-type, .toggle-custom-eyes', function () {
-            window.updateQrGradientVisibility();
         });
 
         // Initial setup

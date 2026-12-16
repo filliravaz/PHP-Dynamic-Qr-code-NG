@@ -12,7 +12,9 @@ CREATE TABLE IF NOT EXISTS `users` (
   `must_change_password` tinyint(1) NOT NULL DEFAULT 0,
   `session_version` int(11) NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `username` (`username`)
+  UNIQUE KEY `username` (`username`),
+  KEY `idx_series_id` (`series_id`),
+  KEY `idx_type` (`type`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Initial default superadmin account:
@@ -72,7 +74,8 @@ CREATE TABLE IF NOT EXISTS `login_attempts` (
   PRIMARY KEY (`id`),
   KEY `idx_ip_time` (`ip_address`, `attempted_at`),
   KEY `idx_user_time` (`username`, `attempted_at`),
-  KEY `idx_user_ip_time` (`username`, `ip_address`, `attempted_at`)
+  KEY `idx_user_ip_time` (`username`, `ip_address`, `attempted_at`),
+  KEY `idx_attempted_at` (`attempted_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `schema_version` (
@@ -84,5 +87,6 @@ CREATE TABLE IF NOT EXISTS `schema_version` (
 INSERT INTO `schema_version` (`version`, `applied_at`) VALUES
 ('2.0.0', NOW()),
 ('2.0.1', NOW()),
-('2.0.2', NOW())
+('2.0.2', NOW()),
+('2.0.3', NOW())
 ON DUPLICATE KEY UPDATE `applied_at` = NOW();

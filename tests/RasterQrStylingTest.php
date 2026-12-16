@@ -442,6 +442,146 @@ foreach (['circle', 'square', 'rounded', 'none'] as $logoShape) {
     imagedestroy($base2000);
 }
 
+// 9. saveRasterQrResult(): direct unstyled PNG byte parity, styled PNG, webp/jpg, and error handling
+{
+    $saveRaster = new ReflectionMethod(Qrcode::class, 'saveRasterQrResult');
+    $saveRaster->setAccessible(true);
+
+    $makePngBytes = function (
+        int $size,
+        Color $fg,
+        Color $bg,
+        ?int $numberOfColors = null
+    ): string {
+        $writer = new PngWriter();
+        $qr = new EndroidQrCode(
+            data: 'https://example.com/qr-direct-png-test',
+            encoding: new Encoding('UTF-8'),
+            errorCorrectionLevel: ErrorCorrectionLevel::High,
+            size: $size,
+            margin: 10,
+            roundBlockSizeMode: RoundBlockSizeMode::Margin,
+            foregroundColor: $fg,
+            backgroundColor: $bg
+        );
+        $writerOptions = defined(PngWriter::class . '::WRITER_OPTION_NUMBER_OF_COLORS')
+            ? [PngWriter::WRITER_OPTION_NUMBER_OF_COLORS => $numberOfColors]
+            : [];
+        $result = !empty($writerOptions) ? $writer->write($qr, options: $writerOptions) : $writer->write($qr);
+        return $result->getString();
+    };
+
+    // 9a. Direct unstyled PNG byte-for-byte parity & RGB parity with applyRasterStyling()
+    $fgRgb = ['r' => 0x1a, 'g' => 0x2b, 'b' => 0x3c];
+    $bgRgb = ['r' => 0xf0, 'g' => 0xf4, 'b' => 0xf8];
+    $unstyledPngBytes = $makePngBytes(300, new Color($fgRgb['r'], $fgRgb['g'], $fgRgb['b']), new Color($bgRgb['r'], $bgRgb['g'], $bgRgb['b']), null);
+    $directPngPath = $tmpDir . '/direct_unstyled.png';
+    $saveRaster->invoke($qrcode, $unstyledPngBytes, $directPngPath, 'png', true, defaultOptions(), null);
+
+    assertTrue(file_exists($directPngPath), 'Direct unstyled PNG file should be written');
+    $savedBytes = file_get_contents($directPngPath);
+    assertTrue($savedBytes === $unstyledPngBytes, 'Direct unstyled PNG bytes should match PngWriter::getString() byte-for-byte');
+    assertTrue(str_starts_with($savedBytes, "\x89PNG\r\n\x1a\n"), 'Direct unstyled PNG should have valid PNG signature');
+
+    $directIm = imagecreatefrompng($directPngPath);
+    assertTrue($directIm !== false, 'Direct unstyled PNG should decode cleanly via imagecreatefrompng');
+    $baseForParity = renderBaseQr(300, RoundBlockSizeMode::Margin, new Color(0, 0, 0), new Color(255, 255, 255), 'https://example.com/qr-direct-png-test');
+    $styledParity = $apply->invoke($qrcode, $baseForParity, defaultOptions(), null);
+    assertTrue(imagesx($directIm) === imagesx($styledParity) && imagesy($directIm) === imagesy($styledParity), 'Direct unstyled PNG dimensions should match applyRasterStyling() output');
+    $rgbMismatches = 0;
+    for ($y = 0; $y < imagesy($directIm); $y++) {
+        for ($x = 0; $x < imagesx($directIm); $x++) {
+            if (colorDist(rgbAt($directIm, $x, $y), rgbAt($styledParity, $x, $y)) !== 0) {
+                $rgbMismatches++;
+            }
+        }
+    }
+    assertTrue($rgbMismatches === 0, "Direct unstyled PNG should match applyRasterStyling() pixel-for-pixel (mismatches={$rgbMismatches})");
+    imagedestroy($directIm);
+    imagedestroy($styledParity);
+
+    // 9b. Styled PNG output (palette-based input converted in-place to TrueColor + level-6 PNG)
+    $bwPalettePngBytes = $makePngBytes(300, new Color(0, 0, 0), new Color(255, 255, 255), 16);
+    $styledPngPath = $tmpDir . '/styled_output.png';
+    $styledOpts = defaultOptions([
+        'foreground' => '003366',
+        'background' => 'ffffff',
+        'roundBlock' => 'dots',
+        'gradientType' => 'linear',
+        'gradientColor' => 'ff6600',
+        'eyeOuter' => 'cc0000',
+        'eyeInner' => '008800',
+    ]);
+    $saveRaster->invoke($qrcode, $bwPalettePngBytes, $styledPngPath, 'png', false, $styledOpts, null);
+    assertTrue(file_exists($styledPngPath) && filesize($styledPngPath) > 0, 'Styled PNG file should be written');
+    $styledSavedBytes = file_get_contents($styledPngPath);
+    assertTrue(str_starts_with($styledSavedBytes, "\x89PNG\r\n\x1a\n"), 'Styled PNG should have valid PNG signature');
+    $styledIm = imagecreatefrompng($styledPngPath);
+    assertTrue($styledIm !== false, 'Styled PNG should decode cleanly');
+    assertTrue(colorDist(rgbAt($styledIm, 2, 2), ['r' => 0xff, 'g' => 0xff, 'b' => 0xff]) === 0, 'Styled PNG margin should match background');
+    imagedestroy($styledIm);
+
+    // 9c. JPEG and WebP formats (both unstyled TrueColor fast path and styled path)
+    $jpgPath = $tmpDir . '/unstyled_output.jpg';
+    $saveRaster->invoke($qrcode, $unstyledPngBytes, $jpgPath, 'jpg', true, defaultOptions(), null);
+    assertTrue(file_exists($jpgPath) && filesize($jpgPath) > 0, 'JPG output file should be written');
+    $jpgBytes = file_get_contents($jpgPath);
+    assertTrue(str_starts_with($jpgBytes, "\xFF\xD8\xFF"), 'JPG output should have valid JPEG SOI signature');
+    $jpgIm = imagecreatefromjpeg($jpgPath);
+    assertTrue($jpgIm !== false && imagesx($jpgIm) > 0, 'JPG output should decode cleanly');
+    assertTrue(colorDist(rgbAt($jpgIm, 2, 2), $bgRgb) <= 3, 'JPG margin should match background color within JPEG tolerance');
+    imagedestroy($jpgIm);
+
+    $webpPath = $tmpDir . '/unstyled_output.webp';
+    $saveRaster->invoke($qrcode, $unstyledPngBytes, $webpPath, 'webp', true, defaultOptions(), null);
+    assertTrue(file_exists($webpPath) && filesize($webpPath) > 0, 'WebP output file should be written');
+    $webpBytes = file_get_contents($webpPath);
+    if (function_exists('imagewebp')) {
+        assertTrue(str_starts_with($webpBytes, 'RIFF') && substr($webpBytes, 8, 4) === 'WEBP', 'WebP output should have valid RIFF/WEBP header');
+        $webpIm = imagecreatefromwebp($webpPath);
+        assertTrue($webpIm !== false && imagesx($webpIm) > 0, 'WebP output should decode cleanly');
+        assertTrue(colorDist(rgbAt($webpIm, 2, 2), $bgRgb) <= 3, 'WebP margin should match background color within WebP tolerance');
+        imagedestroy($webpIm);
+    } else {
+        assertTrue(str_starts_with($webpBytes, "\x89PNG\r\n\x1a\n"), 'WebP fallback without imagewebp() should produce valid PNG');
+    }
+
+    // 9d. Error handling: empty PNG bytes, unwritable destination, and corrupt GD bytes
+    $emptyThrew = false;
+    try {
+        $saveRaster->invoke($qrcode, '', $tmpDir . '/empty.png', 'png', true, defaultOptions(), null);
+    } catch (RuntimeException $e) {
+        $emptyThrew = str_contains($e->getMessage(), 'Failed to save final QR image to ');
+    }
+    assertTrue($emptyThrew, 'Direct unstyled PNG with empty bytes should throw RuntimeException');
+
+    $unwritableDirectPath = $tmpDir . '/nonexistent_subdir/direct.png';
+    $unwritableDirectThrew = false;
+    try {
+        $saveRaster->invoke($qrcode, $unstyledPngBytes, $unwritableDirectPath, 'png', true, defaultOptions(), null);
+    } catch (RuntimeException $e) {
+        $unwritableDirectThrew = $e->getMessage() === 'Failed to save final QR image to ' . $unwritableDirectPath;
+    }
+    assertTrue($unwritableDirectThrew, 'Direct unstyled PNG write failure should throw expected RuntimeException');
+
+    $unwritableGdPath = $tmpDir . '/nonexistent_subdir/styled.png';
+    $unwritableGdThrew = false;
+    try {
+        $saveRaster->invoke($qrcode, $bwPalettePngBytes, $unwritableGdPath, 'png', false, $styledOpts, null);
+    } catch (RuntimeException $e) {
+        $unwritableGdThrew = $e->getMessage() === 'Failed to save final QR image to ' . $unwritableGdPath;
+    }
+    assertTrue($unwritableGdThrew, 'GD fallback write failure should throw expected RuntimeException');
+
+    $corruptGdThrew = false;
+    try {
+        $saveRaster->invoke($qrcode, 'not-a-valid-png', $tmpDir . '/corrupt.jpg', 'jpg', true, defaultOptions(), null);
+    } catch (RuntimeException $e) {
+        $corruptGdThrew = $e->getMessage() === 'Failed to initialize GD image from generated QR data.';
+    }
+    assertTrue($corruptGdThrew, 'Corrupt image bytes on GD path should throw RuntimeException');
+}
+
 // Cleanup temporary files
 foreach (glob($tmpDir . '/*') ?: [] as $f) {
     @unlink($f);

@@ -24,6 +24,8 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
         $user_instance->failure('Invalid or missing CSRF token', 'Location: users.php');
     }
 
+    releaseSessionLock();
+
     if(isset($_POST["del_id"])) {
         $user_instance->deleteUser($_POST["del_id"]);
     } else if(isset($_POST["edit"])) {
@@ -42,6 +44,9 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
             $user_instance->addUser($_POST);
     }
 }
+getCsrfToken();
+$flashMessages = consumeFlashMessages();
+releaseSessionLock();
 $pageTitle = $edit ? 'Update User' : 'Add User';
 ?>
 
