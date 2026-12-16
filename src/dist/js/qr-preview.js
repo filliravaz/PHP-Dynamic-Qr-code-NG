@@ -1064,9 +1064,26 @@
             }
         }
 
+        function syncRangeAriaValueText($input, unit) {
+            if (!$input || !$input.length) return;
+            var val = $input.val();
+            $input.attr('aria-valuetext', val + ' ' + unit);
+        }
+
         // Ensure initial aria-pressed matches .active on toggle buttons
         $('.btn-quick-angle, .btn-preset-logo').each(function () {
             $(this).attr('aria-pressed', $(this).hasClass('active') ? 'true' : 'false');
+        });
+
+        // Ensure initial aria-valuetext matches current slider values
+        $('.input-logo-scale').each(function () {
+            syncRangeAriaValueText($(this), 'percent');
+        });
+        $('.input-gradient-angle').each(function () {
+            syncRangeAriaValueText($(this), 'degrees');
+        });
+        $('.input-gradient-balance').each(function () {
+            syncRangeAriaValueText($(this), 'percent');
         });
 
         // Custom File Input
@@ -1124,6 +1141,7 @@
         // Logo Scale Slider
         $(document).on('input change', '.input-logo-scale', function () {
             var val = $(this).val();
+            syncRangeAriaValueText($(this), 'percent');
             $(this).closest('form').find('.logo-scale-value').text(val + '%');
             scheduleRender();
         });
@@ -1131,6 +1149,7 @@
         // Gradient Rotation Angle Slider
         $(document).on('input change', '.input-gradient-angle', function () {
             var val = $(this).val();
+            syncRangeAriaValueText($(this), 'degrees');
             var $card = $(this).closest('.card-body');
             $card.find('.gradient-angle-val').text(val + '°');
             syncTogglePressedState(
@@ -1151,6 +1170,7 @@
         // Gradient Balance Slider
         $(document).on('input change', '.input-gradient-balance', function () {
             var val = $(this).val();
+            syncRangeAriaValueText($(this), 'percent');
             var $card = $(this).closest('.card-body');
             $card.find('.gradient-balance-val').text(val + '%');
             scheduleRender();

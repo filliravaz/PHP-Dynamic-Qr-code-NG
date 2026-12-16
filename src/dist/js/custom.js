@@ -308,7 +308,12 @@
     }
     if ($.fn.Treeview) {
       $(window).off('load.lte.treeview');
-      $treeview.Treeview('init');
+      $treeview.each(function () {
+        var $el = $(this);
+        if (!$el.data('lte.treeview')) {
+          $el.Treeview('init');
+        }
+      });
     }
     syncTreeviewAriaExpanded();
     $treeview.on('expanded.lte.treeview collapsed.lte.treeview', syncTreeviewAriaExpanded);
@@ -381,8 +386,8 @@
       }
     });
 
-    // Enable Space-key activation on role="button" sidebar anchor triggers
-    $(document).on('keydown', '[data-widget="pushmenu"], [data-widget="control-sidebar"]', function (e) {
+    // Enable Space-key activation on role="button" anchor triggers (pushmenu, control-sidebar, dropdowns, treeviews)
+    $(document).on('keydown', 'a[role="button"], [data-widget="pushmenu"], [data-widget="control-sidebar"]', function (e) {
       if (e.key === ' ' || e.key === 'Spacebar' || e.keyCode === 32) {
         e.preventDefault();
         $(this).trigger('click');
