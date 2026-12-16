@@ -291,6 +291,8 @@ class StaticQrcode {
             try {
                 $tmpStart = new DateTime($start, new DateTimeZone($timezoneFrom));
                 $tmpEnd = new DateTime($end, new DateTimeZone($timezoneFrom));
+                $displayStart = $tmpStart->format('Y-m-d H:i');
+                $displayEnd = $tmpEnd->format('Y-m-d H:i');
                 $tmpStart->setTimezone(new DateTimeZone("UTC"));
                 $tmpEnd->setTimezone(new DateTimeZone("UTC"));
             } catch (\Throwable $e) {
@@ -309,8 +311,8 @@ class StaticQrcode {
             $this->sData = $ics->to_string();
             $this->sContent = '<div class="row"><div class="col-sm-4">';
             $this->sContent .= '<strong>Title:</strong> ' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . '<br>' .
-                               '<strong>Start event:</strong> ' . htmlspecialchars($start, ENT_QUOTES, 'UTF-8') . '<br>' .
-                               '<strong>End event:</strong> ' . htmlspecialchars($end, ENT_QUOTES, 'UTF-8') . '<br>' .
+                               '<strong>Start event:</strong> ' . htmlspecialchars($displayStart, ENT_QUOTES, 'UTF-8') . '<br>' .
+                               '<strong>End event:</strong> ' . htmlspecialchars($displayEnd, ENT_QUOTES, 'UTF-8') . '<br>' .
                                '<strong>Time zone:</strong> ' . htmlspecialchars($timezone, ENT_QUOTES, 'UTF-8') . '<br></div>';
             $this->sContent .= '<div class="col-sm-4">';
             $this->sContent .= '<strong>Location:</strong> ' . htmlspecialchars($location, ENT_QUOTES, 'UTF-8') . '<br>' .

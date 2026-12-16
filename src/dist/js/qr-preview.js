@@ -581,6 +581,18 @@
         }, 350);
     }
 
+    function normalizeHexColor(raw) {
+        if (!raw || typeof raw !== 'string') return null;
+        var hex = raw.trim().replace(/^#/, '');
+        if (/^[0-9a-fA-F]{3}$/.test(hex)) {
+            hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+        }
+        if (/^[0-9a-fA-F]{6}$/.test(hex)) {
+            return '#' + hex.toLowerCase();
+        }
+        return null;
+    }
+
     function toValidColor(color, fallback) {
         if (!color || typeof color !== 'string') return fallback;
         color = color.trim();
@@ -1098,8 +1110,6 @@
                 $card.find('.gradient-balance-group').hide();
                 $card.find('.gradient-direction-group').hide();
             }
-
-            initColorpickers($card.find('.gradient-color-group .my-colorpicker2'));
         });
 
         $('.toggle-custom-eyes').each(function () {
@@ -1107,7 +1117,6 @@
             var $card = $chk.closest('.card-body');
             if ($chk.is(':checked')) {
                 $card.find('.custom-eyes-group').css('display', 'flex');
-                initColorpickers($card.find('.custom-eyes-group .my-colorpicker2'));
             } else {
                 $card.find('.custom-eyes-group').hide();
             }
@@ -1244,14 +1253,6 @@
             scheduleRender();
         });
 
-        // Clicking on any colorpicker text input also triggers the popup
-        $(document).on('click focus', '.my-colorpicker2 input', function () {
-            var $cp = $(this).closest('.my-colorpicker2');
-            if ($cp.data('colorpicker')) {
-                $cp.colorpicker('show');
-            }
-        });
-
         // Gradient & Custom Eyes switches
         $(document).on('change input', '.select-gradient-type, .toggle-custom-eyes', function () {
             window.updateQrGradientVisibility();
@@ -1262,14 +1263,14 @@
             setTimeout(window.updateQrGradientVisibility, 20);
         });
 
-        // Text input color changes: updates swatch
-        $(document).on('input change', '.my-colorpicker2 input[type="text"]', function () {
-            var col = ($(this).val() || '').trim();
-            if (col && !col.startsWith('#') && /^[0-9a-fA-F]{3,8}$/.test(col)) {
-                col = '#' + col;
-            }
-            if (col) {
-                $(this).closest('.my-colorpicker2').find('.fa-square').css('color', col);
+        // Hex text input changes: validate/normalize and sync paired native color input
+        $(document).on('input change', '.my-colorpicker2 input[type="text"]', function (event) {
+            var normalized = normalizeHexColor($(this).val());
+            if (normalized) {
+                $(this).closest('.my-colorpicker2').find('input[type="color"]').val(normalized);
+                if (event.type === 'change' && $(this).val() !== normalized) {
+                    $(this).val(normalized);
+                }
             }
             scheduleRender();
         });
@@ -1283,11 +1284,12 @@
             scheduleRender();
         });
 
-        // Color picker changes - scoped to the changed container
-        $(document).on('colorpickerChange', '.my-colorpicker2', function (event) {
-            var colorVal = (event && event.color) ? event.color.toString() : $(this).find('input[type="text"]').val();
-            $(this).find('input[type="text"]').val(colorVal);
-            $(this).find('.fa-square').css('color', colorVal);
+        // Native color swatch changes: sync paired hex text input
+        $(document).on('input change', '.my-colorpicker2 input[type="color"]', function () {
+            var colorVal = normalizeHexColor($(this).val());
+            if (colorVal) {
+                $(this).closest('.my-colorpicker2').find('input[type="text"]').val(colorVal);
+            }
             scheduleRender();
         });
 

@@ -269,12 +269,12 @@ $staticSource = (string)file_get_contents($srcDir . '/static_qrcode.php');
 $configSource = (string)file_get_contents($srcDir . '/config/config.php');
 
 $assert(
-    preg_match('/\$pageAssets\s*=\s*\[\s*\'validation\'\s*,\s*\'colorpicker\'\s*\]\s*;.*?includes\/head\.php/s', $dynamicSource) === 1,
-    'src/dynamic_qrcode.php must declare $pageAssets = [\'validation\', \'colorpicker\']; before including head.php'
+    preg_match('/\$pageAssets\s*=\s*\[\s*\'validation\'\s*\]\s*;.*?includes\/head\.php/s', $dynamicSource) === 1,
+    'src/dynamic_qrcode.php must declare $pageAssets = [\'validation\']; before including head.php'
 );
 $assert(
-    preg_match('/\$pageAssets\s*=\s*\[\s*\'validation\'\s*,\s*\'colorpicker\'\s*,\s*\'daterangepicker\'\s*\]\s*;.*?includes\/head\.php/s', $staticSource) === 1,
-    'src/static_qrcode.php must declare $pageAssets = [\'validation\', \'colorpicker\', \'daterangepicker\']; before including head.php'
+    preg_match('/\$pageAssets\s*=\s*\[\s*\'validation\'\s*\]\s*;.*?includes\/head\.php/s', $staticSource) === 1,
+    'src/static_qrcode.php must declare $pageAssets = [\'validation\']; before including head.php'
 );
 
 $coreOnlyPages = [

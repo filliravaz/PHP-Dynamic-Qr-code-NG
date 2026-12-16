@@ -75,7 +75,7 @@ getCsrfToken();
 $flashMessages = consumeFlashMessages();
 releaseSessionLock();
 $pageTitle = $edit ? 'Edit Dynamic QR Code' : 'Add Dynamic QR Code';
-$pageAssets = ['validation', 'colorpicker'];
+$pageAssets = ['validation'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -166,15 +166,6 @@ $(document).ready(function(){
     });
    }
 });
-</script>
-
-<script nonce="<?php echo cspNonce(); ?>">
-    $(function () {
-
-        //Colorpicker
-        $('.my-colorpicker1').colorpicker()
-
-    })
 </script>
 </body>
 </html>

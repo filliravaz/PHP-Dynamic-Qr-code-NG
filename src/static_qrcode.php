@@ -184,7 +184,7 @@ if (isset($_SESSION['type']) && $_SESSION['type'] === 'super') {
     $allUsers = (new Users())->getAllUsers();
 }
 $pageTitle = $edit ? 'Edit Static QR Code' : 'Add Static QR Code';
-$pageAssets = ['validation', 'colorpicker', 'daterangepicker'];
+$pageAssets = ['validation'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -279,9 +279,6 @@ $(document).ready(function(){
     <script nonce="<?php echo cspNonce(); ?>">
         $(function () {
 
-            //Colorpicker
-            $('.my-colorpicker1').colorpicker()
-
             function populateCountryCodeSelects($container) {
                 var template = document.getElementById('country-code-options');
                 if (!template || !template.content) {
@@ -325,34 +322,6 @@ $(document).ready(function(){
                 }
                 currencySelect.addEventListener('change', updatePaypalPrecision);
                 updatePaypalPrecision();
-            }
-
-            if ($('#start').length && typeof moment === 'function') {
-                $('#start').daterangepicker({
-                timePicker: true,
-                timePicker24Hour: true,
-                singleDatePicker: true,
-                showDropdowns: true,
-                minYear: parseInt(moment().subtract(2, 'years').format('YYYY'), 10),
-                maxYear: parseInt(moment().add(8, 'years').format('YYYY'), 10),
-                locale: {
-                    format: 'YYYY-MM-DD HH:mm'
-                }
-            });
-            }
-
-            if ($('#end').length && typeof moment === 'function') {
-                $('#end').daterangepicker({
-                timePicker: true,
-                timePicker24Hour: true,
-                singleDatePicker: true,
-                showDropdowns: true,
-                minYear: parseInt(moment().subtract(2, 'years').format('YYYY'), 10),
-                maxYear: parseInt(moment().add(8, 'years').format('YYYY'), 10),
-                locale: {
-                    format: 'YYYY-MM-DD HH:mm'
-                }
-            });
             }
 
         })
