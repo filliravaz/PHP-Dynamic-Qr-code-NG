@@ -10,14 +10,14 @@ $isDynamic = !empty($isDynamicQr) || (isset($_SERVER['PHP_SELF']) && basename($_
     </div>
     <div class="card-body text-center p-3">
         <div class="qr-preview-container d-flex justify-content-center align-items-center mb-3" style="min-height: 250px; background: repeating-conic-gradient(#f1f3f5 0% 25%, #e9ecef 0% 50%) 50% / 20px 20px; border-radius: 8px; padding: 16px; border: 1px dashed #ced4da;">
-            <canvas id="qr-preview-canvas" width="220" height="220" role="img" aria-label="Live QR code preview" aria-describedby="qr-preview-status" style="max-width: 100%; height: auto; box-shadow: 0 4px 14px rgba(0,0,0,0.12); border-radius: 6px; background: #ffffff;"></canvas>
+            <canvas id="qr-preview-canvas" width="220" height="220" role="img" aria-label="Live QR code preview" style="max-width: 100%; height: auto; box-shadow: 0 4px 14px rgba(0,0,0,0.12); border-radius: 6px; background: #ffffff;"></canvas>
         </div>
         <div id="qr-preview-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
         <div id="qr-preview-error" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
         <?php if ($isDynamic): ?>
-        <div class="alert alert-warning py-2 px-3 text-left small mb-3 border-0" style="font-size: 11.5px; border-left: 4px solid #ffc107 !important; background-color: rgba(255, 193, 7, 0.15);">
-            <i class="fas fa-exclamation-triangle mr-1 text-warning"></i>
+        <div class="alert alert-warning qr-preview-disclaimer py-2 px-3 text-left small mb-3 border-0">
+            <i class="fas fa-exclamation-triangle mr-1" aria-hidden="true"></i>
             <strong>Disclaimer:</strong> This preview may differ from the final QR code (the final code encodes an auto-generated slug for the integrated shortener).
         </div>
         <?php endif; ?>

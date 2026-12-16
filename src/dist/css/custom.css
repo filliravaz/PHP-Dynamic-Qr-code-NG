@@ -1,3 +1,8 @@
+html {
+    scroll-padding-top: 4.5rem;
+    scroll-padding-bottom: 4.5rem;
+}
+
 /* Skip to main content link */
 .skip-link:focus,
 .skip-link:active {
@@ -32,6 +37,9 @@
     --color-primary-text: #0062cc;
     --color-on-primary: #ffffff;
 
+    --color-link-text: #0062cc;
+    --color-link-text-hover: #004ea2;
+
     --color-success-bg: #1e7e34;
     --color-success-bg-hover: #176128;
     --color-on-success: #ffffff;
@@ -41,6 +49,22 @@
     --color-info-gradient-start: #117a8b;
     --color-info-gradient-end: #0d5f6d;
     --color-on-info: #ffffff;
+
+    --color-danger-bg: #c82333;
+    --color-danger-bg-hover: #a71d2a;
+    --color-on-danger: #ffffff;
+
+    --color-outline-secondary: #596068;
+    --color-on-outline-secondary: #ffffff;
+
+    --color-footer-text: #596068;
+
+    --color-warning-alert-bg: #fff8e1;
+    --color-warning-alert-text: #533f03;
+    --color-warning-alert-border: #ffc107;
+
+    --color-close-alert-danger: #ffffff;
+    --color-close-modal: #1f2d3d;
 
     --color-error-text: #c82333;
     --color-muted-text: #596068;
@@ -53,6 +77,12 @@
     --chart-scan-line: #ffffff;
     --chart-scan-ticks: #ffffff;
     --chart-scan-grid: rgba(255, 255, 255, 0.35);
+
+    --focus-ring-color: #005fcc;
+    --focus-ring-halo: #ffffff;
+    --focus-ring-width: 3px;
+    --focus-ring-offset: 2px;
+    --focus-ring-halo-width: 2px;
 }
 
 body.dark-mode {
@@ -60,6 +90,9 @@ body.dark-mode {
     --color-primary-bg-hover: #335476;
     --color-primary-text: #66b2ff;
     --color-on-primary: #ffffff;
+
+    --color-link-text: #66b2ff;
+    --color-link-text-hover: #8cc6ff;
 
     --color-success-bg: #147a57;
     --color-success-bg-hover: #0f5e43;
@@ -70,6 +103,33 @@ body.dark-mode {
     --color-info-gradient-start: #1b6ca8;
     --color-info-gradient-end: #145280;
     --color-on-info: #ffffff;
+
+    --color-danger-bg: #c82333;
+    --color-danger-bg-hover: #a71d2a;
+    --color-on-danger: #ffffff;
+
+    --color-outline-secondary: #c2c9d1;
+    --color-on-outline-secondary: #1f2d3d;
+
+    --color-footer-text: #c2c9d1;
+
+    --color-warning-alert-bg: #4d4222;
+    --color-warning-alert-text: #ffe69c;
+    --color-warning-alert-border: #ffc107;
+
+    --color-close-alert-danger: #ffffff;
+    --color-close-modal: #e9ecef;
+
+    --color-accent-primary: #66b2ff;
+    --color-accent-primary-hover: #8cc6ff;
+    --color-accent-warning: #ffd166;
+    --color-accent-warning-hover: #ffe08a;
+    --color-accent-teal: #4fd1a5;
+    --color-accent-teal-hover: #7be0bd;
+    --color-accent-purple: #c5a3ff;
+    --color-accent-purple-hover: #d9c2ff;
+    --color-accent-lightblue: #7cc4eb;
+    --color-accent-lightblue-hover: #a1d5f2;
 
     --color-error-text: #ffb3ba;
     --color-muted-text: #c2c9d1;
@@ -82,6 +142,9 @@ body.dark-mode {
     --chart-scan-line: #ffffff;
     --chart-scan-ticks: #ffffff;
     --chart-scan-grid: rgba(255, 255, 255, 0.35);
+
+    --focus-ring-color: #99ccff;
+    --focus-ring-halo: #111827;
 }
 
 /* Shared WCAG 2.2 AA AdminLTE token overrides */
@@ -239,11 +302,202 @@ a.badge-info:focus,
     color: var(--color-on-info);
 }
 
+/* Links, navigation tabs, pagination, outline buttons, danger surfaces, and footer */
+a,
+.btn-link,
+.dark-mode .btn-link {
+    color: var(--color-link-text);
+}
+
+a:hover,
+.btn-link:hover,
+.dark-mode .btn-link:hover,
+.dark-mode a:not(.btn):not(.nav-link):not(.dropdown-item):not(.brand-link):not(.badge):not(.page-link):hover {
+    color: var(--color-link-text-hover);
+}
+
+.nav-tabs .nav-link:not(.active):not(.disabled),
+.dark-mode .nav-tabs .nav-link:not(.active):not(.disabled) {
+    color: var(--color-link-text);
+}
+
+.nav-tabs .nav-link:not(.active):not(.disabled):hover,
+.nav-tabs .nav-link:not(.active):not(.disabled):focus,
+.dark-mode .nav-tabs .nav-link:not(.active):not(.disabled):hover,
+.dark-mode .nav-tabs .nav-link:not(.active):not(.disabled):focus {
+    color: var(--color-link-text-hover);
+}
+
+.page-item .page-link,
+.dark-mode .page-item .page-link {
+    color: var(--color-link-text);
+}
+
+.page-item:not(.active):not(.disabled) .page-link:hover,
+.page-item:not(.active):not(.disabled) .page-link:focus,
+.dark-mode .page-item:not(.active):not(.disabled) .page-link:hover,
+.dark-mode .page-item:not(.active):not(.disabled) .page-link:focus {
+    color: var(--color-link-text-hover);
+}
+
+.page-item.active .page-link,
+.dark-mode .page-item.active .page-link {
+    background-color: var(--color-primary-bg);
+    border-color: var(--color-primary-bg);
+    color: var(--color-on-primary);
+}
+
+.btn-outline-primary,
+.btn-outline-primary.disabled,
+.btn-outline-primary:disabled,
+.dark-mode .btn-outline-primary,
+.dark-mode .btn-outline-primary.disabled,
+.dark-mode .btn-outline-primary:disabled {
+    color: var(--color-link-text);
+    border-color: var(--color-link-text);
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus,
+.btn-outline-primary.focus,
+.btn-outline-primary:not(:disabled):not(.disabled):active,
+.btn-outline-primary:not(:disabled):not(.disabled).active,
+.show > .btn-outline-primary.dropdown-toggle,
+.dark-mode .btn-outline-primary:hover,
+.dark-mode .btn-outline-primary:focus,
+.dark-mode .btn-outline-primary.focus,
+.dark-mode .btn-outline-primary:not(:disabled):not(.disabled):active,
+.dark-mode .btn-outline-primary:not(:disabled):not(.disabled).active,
+.dark-mode .show > .btn-outline-primary.dropdown-toggle {
+    background-color: var(--color-primary-bg);
+    border-color: var(--color-primary-bg);
+    color: var(--color-on-primary);
+}
+
+.btn-outline-secondary,
+.btn-outline-secondary.disabled,
+.btn-outline-secondary:disabled,
+.dark-mode .btn-outline-secondary,
+.dark-mode .btn-outline-secondary.disabled,
+.dark-mode .btn-outline-secondary:disabled {
+    color: var(--color-outline-secondary);
+    border-color: var(--color-outline-secondary);
+}
+
+.btn-outline-secondary:hover,
+.btn-outline-secondary:focus,
+.btn-outline-secondary.focus,
+.btn-outline-secondary:not(:disabled):not(.disabled):active,
+.btn-outline-secondary:not(:disabled):not(.disabled).active,
+.show > .btn-outline-secondary.dropdown-toggle,
+.dark-mode .btn-outline-secondary:hover,
+.dark-mode .btn-outline-secondary:focus,
+.dark-mode .btn-outline-secondary.focus,
+.dark-mode .btn-outline-secondary:not(:disabled):not(.disabled):active,
+.dark-mode .btn-outline-secondary:not(:disabled):not(.disabled).active,
+.dark-mode .show > .btn-outline-secondary.dropdown-toggle {
+    background-color: var(--color-outline-secondary);
+    border-color: var(--color-outline-secondary);
+    color: var(--color-on-outline-secondary);
+}
+
+.btn-danger,
+.btn-danger.disabled,
+.btn-danger:disabled,
+.dark-mode .btn-danger,
+.dark-mode .btn-danger.disabled,
+.dark-mode .btn-danger:disabled {
+    background-color: var(--color-danger-bg);
+    border-color: var(--color-danger-bg);
+    color: var(--color-on-danger);
+}
+
+.btn-danger:hover,
+.btn-danger:focus,
+.btn-danger.focus,
+.btn-danger:not(:disabled):not(.disabled):active,
+.btn-danger:not(:disabled):not(.disabled).active,
+.show > .btn-danger.dropdown-toggle,
+.dark-mode .btn-danger:hover,
+.dark-mode .btn-danger:focus,
+.dark-mode .btn-danger.focus,
+.dark-mode .btn-danger:not(:disabled):not(.disabled):active,
+.dark-mode .btn-danger:not(:disabled):not(.disabled).active,
+.dark-mode .show > .btn-danger.dropdown-toggle {
+    background-color: var(--color-danger-bg-hover);
+    border-color: var(--color-danger-bg-hover);
+    color: var(--color-on-danger);
+}
+
+.alert-danger,
+.dark-mode .alert-danger {
+    background-color: var(--color-danger-bg);
+    border-color: var(--color-danger-bg-hover);
+    color: var(--color-on-danger);
+}
+
+.alert-danger .close,
+.dark-mode .alert-danger .close {
+    color: var(--color-close-alert-danger);
+    opacity: 0.9;
+    text-shadow: none;
+}
+
+.alert-danger .close:hover,
+.alert-danger .close:focus,
+.dark-mode .alert-danger .close:hover,
+.dark-mode .alert-danger .close:focus {
+    color: var(--color-close-alert-danger);
+    opacity: 1;
+}
+
+.modal-header .close {
+    color: var(--color-close-modal);
+    opacity: 0.75;
+    text-shadow: none;
+}
+
+.modal-header .close:hover,
+.modal-header .close:focus {
+    color: var(--color-close-modal);
+    opacity: 1;
+}
+
+.dark-mode .modal-header .close {
+    color: var(--color-close-modal);
+    opacity: 0.85;
+    text-shadow: none;
+}
+
+.dark-mode .modal-header .close:hover,
+.dark-mode .modal-header .close:focus {
+    color: #ffffff;
+    opacity: 1;
+}
+
+.main-footer,
+.dark-mode .main-footer {
+    color: var(--color-footer-text);
+}
+
+.qr-preview-disclaimer,
+.dark-mode .qr-preview-disclaimer {
+    font-size: 11.5px;
+    background-color: var(--color-warning-alert-bg);
+    border-left: 4px solid var(--color-warning-alert-border) !important;
+    color: var(--color-warning-alert-text);
+}
+
 .text-muted,
 .dark-mode .text-muted,
 .text-gray,
 .dark-mode .text-gray {
     color: var(--color-muted-text) !important;
+}
+
+.control-sidebar-dark .text-muted,
+.control-sidebar-dark .text-gray {
+    color: #c2c9d1 !important;
 }
 
 a.text-muted:hover,
@@ -286,8 +540,14 @@ a.text-muted:focus,
 }
 
 /* Dark Mode Enhancements */
-.dark-mode .text-dark {
+.dark-mode .text-dark:not(.badge-warning):not(.bg-warning):not(.alert-warning) {
     color: #e9ecef !important;
+}
+
+.dark-mode .badge-warning,
+.dark-mode .badge-warning.text-dark {
+    background-color: #ffc107;
+    color: #1f2d3d !important;
 }
 
 .dark-mode .login-page {
@@ -297,7 +557,174 @@ a.text-muted:focus,
 .dark-mode .login-page .main-footer {
     background-color: #3f474e !important;
     border-color: #4b545c !important;
-    color: #c2c7d0 !important;
+    color: var(--color-footer-text) !important;
+}
+
+/* Accessible navbar contrast for white, orange, teal, and purple skins */
+.navbar-light.navbar-white .navbar-nav .nav-link {
+    color: #495057;
+}
+
+.navbar-light.navbar-white .navbar-nav .nav-link:hover,
+.navbar-light.navbar-white .navbar-nav .nav-link:focus {
+    color: #212529;
+}
+
+.navbar-light.navbar-orange .navbar-nav .nav-link,
+.navbar-light.navbar-teal .navbar-nav .nav-link {
+    color: #1f2d3d;
+}
+
+.navbar-light.navbar-orange .navbar-nav .nav-link:hover,
+.navbar-light.navbar-orange .navbar-nav .nav-link:focus,
+.navbar-light.navbar-teal .navbar-nav .nav-link:hover,
+.navbar-light.navbar-teal .navbar-nav .nav-link:focus {
+    color: #121a24;
+}
+
+.navbar-dark.navbar-purple .navbar-nav .nav-link {
+    color: rgba(255, 255, 255, 0.92);
+}
+
+.navbar-dark.navbar-purple .navbar-nav .nav-link:hover,
+.navbar-dark.navbar-purple .navbar-nav .nav-link:focus {
+    color: #ffffff;
+}
+
+/* Dark-mode preset accent contrast overrides */
+.dark-mode.accent-warning .btn-link,
+.dark-mode.accent-warning .nav-tabs .nav-link:not(.active):not(.disabled),
+.dark-mode.accent-warning .page-item:not(.active):not(.disabled) .page-link,
+.dark-mode.accent-warning a:not(.dropdown-item):not(.btn-app):not(.nav-link):not(.brand-link):not(.page-link):not(.badge):not(.btn) {
+    color: var(--color-accent-warning);
+}
+
+.dark-mode.accent-warning .btn-link:hover,
+.dark-mode.accent-warning .nav-tabs .nav-link:not(.active):not(.disabled):hover,
+.dark-mode.accent-warning .page-item:not(.active):not(.disabled) .page-link:hover,
+.dark-mode.accent-warning .page-item:not(.active):not(.disabled) .page-link:focus,
+.dark-mode.accent-warning a:not(.dropdown-item):not(.btn-app):not(.nav-link):not(.brand-link):not(.page-link):not(.badge):not(.btn):hover {
+    color: var(--color-accent-warning-hover);
+}
+
+.dark-mode.accent-warning .page-item.active .page-link,
+.dark-mode.accent-warning .page-item.active a {
+    background-color: #ffc107;
+    border-color: #ffc107;
+    color: #1f2d3d;
+}
+
+.dark-mode.accent-warning .page-item.active .page-link:hover,
+.dark-mode.accent-warning .page-item.active .page-link:focus {
+    color: #1f2d3d !important;
+}
+
+.dark-mode.accent-teal .btn-link,
+.dark-mode.accent-teal .nav-tabs .nav-link:not(.active):not(.disabled),
+.dark-mode.accent-teal .page-item:not(.active):not(.disabled) .page-link,
+.dark-mode.accent-teal a:not(.dropdown-item):not(.btn-app):not(.nav-link):not(.brand-link):not(.page-link):not(.badge):not(.btn) {
+    color: var(--color-accent-teal);
+}
+
+.dark-mode.accent-teal .btn-link:hover,
+.dark-mode.accent-teal .nav-tabs .nav-link:not(.active):not(.disabled):hover,
+.dark-mode.accent-teal .page-item:not(.active):not(.disabled) .page-link:hover,
+.dark-mode.accent-teal .page-item:not(.active):not(.disabled) .page-link:focus,
+.dark-mode.accent-teal a:not(.dropdown-item):not(.btn-app):not(.nav-link):not(.brand-link):not(.page-link):not(.badge):not(.btn):hover {
+    color: var(--color-accent-teal-hover);
+}
+
+.dark-mode.accent-teal .page-item.active .page-link,
+.dark-mode.accent-teal .page-item.active a {
+    background-color: #20c997;
+    border-color: #20c997;
+    color: #1f2d3d;
+}
+
+.dark-mode.accent-teal .page-item.active .page-link:hover,
+.dark-mode.accent-teal .page-item.active .page-link:focus {
+    color: #1f2d3d !important;
+}
+
+.dark-mode.accent-purple .btn-link,
+.dark-mode.accent-purple .nav-tabs .nav-link:not(.active):not(.disabled),
+.dark-mode.accent-purple .page-item:not(.active):not(.disabled) .page-link,
+.dark-mode.accent-purple a:not(.dropdown-item):not(.btn-app):not(.nav-link):not(.brand-link):not(.page-link):not(.badge):not(.btn) {
+    color: var(--color-accent-purple);
+}
+
+.dark-mode.accent-purple .btn-link:hover,
+.dark-mode.accent-purple .nav-tabs .nav-link:not(.active):not(.disabled):hover,
+.dark-mode.accent-purple .page-item:not(.active):not(.disabled) .page-link:hover,
+.dark-mode.accent-purple .page-item:not(.active):not(.disabled) .page-link:focus,
+.dark-mode.accent-purple a:not(.dropdown-item):not(.btn-app):not(.nav-link):not(.brand-link):not(.page-link):not(.badge):not(.btn):hover {
+    color: var(--color-accent-purple-hover);
+}
+
+.dark-mode.accent-purple .page-item.active .page-link,
+.dark-mode.accent-purple .page-item.active a {
+    background-color: #6f42c1;
+    border-color: #6f42c1;
+    color: #ffffff;
+}
+
+.dark-mode.accent-purple .page-item.active .page-link:hover,
+.dark-mode.accent-purple .page-item.active .page-link:focus {
+    color: #ffffff !important;
+}
+
+.dark-mode.accent-primary .btn-link,
+.dark-mode.accent-primary .nav-tabs .nav-link:not(.active):not(.disabled),
+.dark-mode.accent-primary .page-item:not(.active):not(.disabled) .page-link,
+.dark-mode.accent-primary a:not(.dropdown-item):not(.btn-app):not(.nav-link):not(.brand-link):not(.page-link):not(.badge):not(.btn) {
+    color: var(--color-accent-primary);
+}
+
+.dark-mode.accent-primary .btn-link:hover,
+.dark-mode.accent-primary .nav-tabs .nav-link:not(.active):not(.disabled):hover,
+.dark-mode.accent-primary .page-item:not(.active):not(.disabled) .page-link:hover,
+.dark-mode.accent-primary .page-item:not(.active):not(.disabled) .page-link:focus,
+.dark-mode.accent-primary a:not(.dropdown-item):not(.btn-app):not(.nav-link):not(.brand-link):not(.page-link):not(.badge):not(.btn):hover {
+    color: var(--color-accent-primary-hover);
+}
+
+.dark-mode.accent-primary .page-item.active .page-link,
+.dark-mode.accent-primary .page-item.active a {
+    background-color: var(--color-primary-bg);
+    border-color: var(--color-primary-bg);
+    color: var(--color-on-primary);
+}
+
+.dark-mode.accent-primary .page-item.active .page-link:hover,
+.dark-mode.accent-primary .page-item.active .page-link:focus {
+    color: var(--color-on-primary) !important;
+}
+
+.dark-mode.accent-lightblue .btn-link,
+.dark-mode.accent-lightblue .nav-tabs .nav-link:not(.active):not(.disabled),
+.dark-mode.accent-lightblue .page-item:not(.active):not(.disabled) .page-link,
+.dark-mode.accent-lightblue a:not(.dropdown-item):not(.btn-app):not(.nav-link):not(.brand-link):not(.page-link):not(.badge):not(.btn) {
+    color: var(--color-accent-lightblue);
+}
+
+.dark-mode.accent-lightblue .btn-link:hover,
+.dark-mode.accent-lightblue .nav-tabs .nav-link:not(.active):not(.disabled):hover,
+.dark-mode.accent-lightblue .page-item:not(.active):not(.disabled) .page-link:hover,
+.dark-mode.accent-lightblue .page-item:not(.active):not(.disabled) .page-link:focus,
+.dark-mode.accent-lightblue a:not(.dropdown-item):not(.btn-app):not(.nav-link):not(.brand-link):not(.page-link):not(.badge):not(.btn):hover {
+    color: var(--color-accent-lightblue-hover);
+}
+
+.dark-mode.accent-lightblue .page-item.active .page-link,
+.dark-mode.accent-lightblue .page-item.active a {
+    background-color: #296282;
+    border-color: #296282;
+    color: #ffffff;
+}
+
+.dark-mode.accent-lightblue .page-item.active .page-link:hover,
+.dark-mode.accent-lightblue .page-item.active .page-link:focus {
+    color: #ffffff !important;
 }
 
 .card.card-primary:not(.card-outline) > .card-header,
@@ -395,9 +822,6 @@ a.text-muted:focus,
 .theme-swatch-btn:focus-visible,
 .theme-preset-btn:focus-visible,
 .sidebar-link-btn:focus-visible {
-    outline: 2px solid #ffffff;
-    outline-offset: 1px;
-    box-shadow: 0 0 0 4px #111827;
     opacity: 1;
 }
 
@@ -478,29 +902,93 @@ a.text-muted:focus,
     color: #e9ecef !important;
 }
 
-/* Accessible keyboard focus indicators (WCAG 2.2 SC 2.4.7) */
-.table .btn:focus-visible,
-.table .delete_btn:focus-visible,
-.table input[type="checkbox"]:focus-visible,
-#bulk-action select:focus-visible,
-#bulk-action button:focus-visible,
-#delete-modal .btn:focus-visible,
-#delete-modal .close:focus-visible,
-#delete-modal:focus-visible {
+/* Accessible global keyboard focus indicators (WCAG 2.2 SC 2.4.7, 1.4.11, Technique C40/G195) */
+a:not(.skip-link):focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[role="button"]:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible,
+.btn:focus-visible,
+.btn-tool:focus-visible,
+.close:focus-visible,
+.custom-range:focus-visible,
+.form-control:focus-visible,
+.custom-select:focus-visible,
+.nav-link:focus-visible,
+.dropdown-item:focus-visible,
+.page-link:focus-visible,
+#delete-modal:focus-visible,
+.custom-control-input:focus-visible ~ .custom-control-label::before,
+.custom-file-input:focus-visible ~ .custom-file-label {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color) !important;
+    outline-offset: var(--focus-ring-offset) !important;
+    box-shadow: 0 0 0 var(--focus-ring-halo-width) var(--focus-ring-halo) !important;
+}
+
+[role="tablist"] [role="tab"]:focus-visible {
+    position: relative;
+    z-index: 2;
+}
+
+.custom-range:focus-visible {
+    border-radius: 0.25rem;
+}
+
+@media (forced-colors: active) {
+    :root,
+    body.dark-mode {
+        --focus-ring-color: Highlight;
+    }
+
+    a:not(.skip-link):focus-visible,
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    summary:focus-visible,
+    [role="button"]:focus-visible,
+    [tabindex]:not([tabindex="-1"]):focus-visible,
+    .btn:focus-visible,
+    .btn-tool:focus-visible,
+    .close:focus-visible,
+    .custom-range:focus-visible,
+    .form-control:focus-visible,
+    .custom-select:focus-visible,
+    .nav-link:focus-visible,
+    .dropdown-item:focus-visible,
+    .page-link:focus-visible,
+    #delete-modal:focus-visible,
+    .custom-control-input:focus-visible ~ .custom-control-label::before,
+    .custom-file-input:focus-visible ~ .custom-file-label {
+        outline: var(--focus-ring-width) solid Highlight !important;
+        outline-offset: var(--focus-ring-offset) !important;
+        box-shadow: none !important;
+    }
+}
+
+/* Native HTML5 color picker swatch inside input groups */
+.qr-color-swatch {
+    width: 28px;
+    height: 28px;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    vertical-align: middle;
+}
+
+.qr-color-swatch:focus-visible {
     outline: 3px solid #005fcc;
     outline-offset: 2px;
     box-shadow: 0 0 0 2px #ffffff;
 }
 
-.dark-mode .table .btn:focus-visible,
-.dark-mode .table .delete_btn:focus-visible,
-.dark-mode .table input[type="checkbox"]:focus-visible,
-.dark-mode #bulk-action select:focus-visible,
-.dark-mode #bulk-action button:focus-visible,
-.dark-mode #delete-modal .btn:focus-visible,
-.dark-mode #delete-modal .close:focus-visible,
-.dark-mode #delete-modal:focus-visible {
-    outline: 3px solid #80bdff;
-    outline-offset: 2px;
+.dark-mode .qr-color-swatch:focus-visible {
+    outline-color: #80bdff;
     box-shadow: 0 0 0 2px #212529;
 }

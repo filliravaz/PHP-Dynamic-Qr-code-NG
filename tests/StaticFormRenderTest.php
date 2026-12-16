@@ -219,21 +219,8 @@ $assert(
     'Tab data-qr-type values do not match $typeFields keys. Expected: ' . implode(',', $sortedExpectedTypes) . '; Actual: ' . implode(',', $actualTypes)
 );
 
-// 10. Verify partial handler response headers are configured in src/static_qrcode.php
-$assert(
-    strpos($staticQrcodeSource, "header('Content-Type: text/html; charset=UTF-8');") !== false,
-    'Expected partial handler to send Content-Type: text/html; charset=UTF-8'
-);
-$assert(
-    strpos($staticQrcodeSource, "header('X-Static-Tab-Partial: 1');") !== false,
-    'Expected partial handler to send X-Static-Tab-Partial: 1'
-);
-$assert(
-    strpos($staticQrcodeSource, "header('Cache-Control: private, max-age=300');") !== false,
-    'Expected partial handler to send Cache-Control: private, max-age=300'
-);
-
 // 11. Verify all 22 partials render cleanly with expected markup and 0 <script> tags
+$allPartialsHtml = '';
 foreach ($partialMap as $type => $filename) {
     $partialPath = BASE_PATH . '/forms/static/' . $filename;
     $assert(is_file($partialPath), "Missing partial file for type '{$type}': {$partialPath}");
@@ -253,6 +240,7 @@ foreach ($partialMap as $type => $filename) {
 
     $assert(count($partialErrors) === 0, "Expected 0 PHP warnings/notices for partial '{$type}', got: " . implode('; ', $partialErrors));
     $assert(is_string($partialHtml) && trim($partialHtml) !== '', "Rendered partial '{$type}' must be non-empty");
+    $allPartialsHtml .= "\n" . $partialHtml;
 
     $pDom = new DOMDocument();
     $pDom->loadHTML('<?xml encoding="utf-8" ?>' . $partialHtml, LIBXML_NOERROR | LIBXML_NOWARNING);
@@ -290,7 +278,153 @@ foreach ($partialMap as $type => $filename) {
     }
 }
 
-// 12. Execute the actual partial handler block from src/static_qrcode.php in isolated PHP subprocesses
+$allPartialsDom = new DOMDocument();
+$allPartialsDom->loadHTML('<?xml encoding="utf-8" ?>' . $allPartialsHtml, LIBXML_NOERROR | LIBXML_NOWARNING);
+$allPartialsXpath = new DOMXPath($allPartialsDom);
+
+// 12. Verify partial handler response headers are configured in src/static_qrcode.php
+$assert(
+    strpos($staticQrcodeSource, "header('Content-Type: text/html; charset=UTF-8');") !== false,
+    'Expected partial handler to send Content-Type: text/html; charset=UTF-8'
+);
+$assert(
+    strpos($staticQrcodeSource, "header('X-Static-Tab-Partial: 1');") !== false,
+    'Expected partial handler to send X-Static-Tab-Partial: 1'
+);
+$assert(
+    strpos($staticQrcodeSource, "header('Cache-Control: private, max-age=300');") !== false,
+    'Expected partial handler to send Cache-Control: private, max-age=300'
+);
+
+// 13. Verify ARIA tablist semantics, decorative icon hiding, and roving tabindex
+$tablists = $xpath->query('//ul[@role="tablist"]');
+$assert($tablists->length === 1, 'Expected 1 <ul role="tablist">, found ' . $tablists->length);
+if ($tablists->length === 1) {
+    $tablistLabel = $tablists->item(0)->getAttribute('aria-label');
+    $assert(
+        $tablistLabel === 'Static QR code types',
+        'Expected <ul role="tablist"> to have aria-label="Static QR code types", got "' . $tablistLabel . '"'
+    );
+}
+
+$tabItems = $xpath->query('//ul[@role="tablist"]/li[contains(concat(" ", normalize-space(@class), " "), " nav-item ")]');
+$assert($tabItems->length === 22, 'Expected 22 <li class="nav-item"> elements in tablist, found ' . $tabItems->length);
+foreach ($tabItems as $idx => $li) {
+    $assert(
+        $li->getAttribute('role') === 'presentation',
+        'Expected tablist <li class="nav-item"> #' . ($idx + 1) . ' to have role="presentation"'
+    );
+}
+
+$tabIcons = $xpath->query('//ul[@role="tablist"]//a[@role="tab"]//i');
+$assert($tabIcons->length === 22, 'Expected 22 <i> icons inside tab links, found ' . $tabIcons->length);
+foreach ($tabIcons as $idx => $icon) {
+    $assert(
+        $icon->getAttribute('aria-hidden') === 'true',
+        'Expected tab icon #' . ($idx + 1) . ' to have aria-hidden="true"'
+    );
+}
+
+foreach ($tabLinks as $link) {
+    $id = $link->getAttribute('id');
+    $tabindex = $link->getAttribute('tabindex');
+    $selected = $link->getAttribute('aria-selected');
+    if ($id === 'tab-text') {
+        $assert($tabindex === '0', 'Expected #tab-text to have tabindex="0", got "' . $tabindex . '"');
+        $assert($selected === 'true', 'Expected #tab-text to have aria-selected="true", got "' . $selected . '"');
+    } else {
+        $assert($tabindex === '-1', "Expected #{$id} to have tabindex=\"-1\", got \"{$tabindex}\"");
+        $assert($selected === 'false', "Expected #{$id} to have aria-selected=\"false\", got \"{$selected}\"");
+    }
+}
+
+// 11. Verify .tab-content precedes shared qrcode_options.php controls, which precede Submit button inside #static_form
+$tabContentNodes = $xpath->query('//form[@id="static_form"]//div[contains(concat(" ", normalize-space(@class), " "), " tab-content ")]');
+$fgInputs = $xpath->query('//form[@id="static_form"]//input[@name="foreground"]');
+$filenameInputs = $xpath->query('//form[@id="static_form"]//input[@name="filename"]');
+$submitButtons = $xpath->query('//form[@id="static_form"]//button[@type="submit"]');
+$assert($tabContentNodes->length === 1, 'Expected 1 .tab-content inside #static_form');
+$assert($fgInputs->length === 1, 'Expected 1 foreground input inside #static_form');
+$assert($filenameInputs->length === 1, 'Expected 1 filename input inside #static_form');
+$assert($submitButtons->length === 1, 'Expected 1 submit button inside #static_form');
+
+$tabContentPos = strpos($html, '<div class="tab-content">');
+$fgPos = strpos($html, 'name="foreground"');
+$filenamePos = strpos($html, 'name="filename"');
+$submitPos = strpos($html, 'type="submit"');
+$assert(
+    $tabContentPos !== false && $fgPos !== false && $filenamePos !== false && $submitPos !== false
+    && $tabContentPos < $fgPos && $fgPos < $filenamePos && $filenamePos < $submitPos,
+    'Expected DOM order inside #static_form: .tab-content -> shared QR options (foreground, filename) -> submit button'
+);
+
+// 12. Verify WCAG 2.2 autocomplete tokens on all 13 personal-data static QR templates
+$expectedAutocompleteById = [
+    // Phone, SMS, WhatsApp (renderPhoneFieldPair)
+    'phone_country_code' => 'tel-country-code',
+    'phone_phone_number' => 'tel-national',
+    'sms_country_code' => 'tel-country-code',
+    'sms_phone_number' => 'tel-national',
+    'whatsapp_country_code' => 'tel-country-code',
+    'whatsapp_phone_number' => 'tel-national',
+    // vCard
+    'vcard_full_name' => 'name',
+    'vcard_nickname' => 'nickname',
+    'vcard_email' => 'email',
+    'vcard_website' => 'url',
+    'vcard_phone' => 'tel',
+    'vcard_home_phone' => 'home tel',
+    'vcard_work_phone' => 'work tel',
+    'vcard_company' => 'organization',
+    'vcard_role' => 'organization-title',
+    'vcard_photo' => 'photo',
+    'vcard_address' => 'street-address',
+    'vcard_city' => 'address-level2',
+    'vcard_post_code' => 'postal-code',
+    'vcard_state' => 'address-level1',
+    // MeCard
+    'mecard_name' => 'name',
+    'mecard_tel' => 'tel',
+    'mecard_email' => 'email',
+    'mecard_url' => 'url',
+    'mecard_address' => 'street-address',
+    // Email, Medical, PayPal, SEPA, Pix, Skype, Telegram, Social
+    'email_email' => 'email',
+    'medical_name' => 'name',
+    'paypal_email' => 'email',
+    'sepa_name' => 'name',
+    'pix_merchant_name' => 'name',
+    'pix_merchant_city' => 'address-level2',
+    'skype_username' => 'section-skype username',
+    'telegram_username' => 'section-telegram username',
+    'social_username' => 'section-social username',
+    'social_custom_url' => 'url',
+];
+
+foreach ($expectedAutocompleteById as $controlId => $expectedToken) {
+    $nodes = $allPartialsXpath->query('//*[@id="' . $controlId . '"]');
+    $assert($nodes->length === 1, "Expected 1 control with id #{$controlId}, found " . $nodes->length);
+    if ($nodes->length === 1) {
+        /** @var DOMElement $el */
+        $el = $nodes->item(0);
+        $actualToken = $el->getAttribute('autocomplete');
+        $assert(
+            $actualToken === $expectedToken,
+            "Control #{$controlId} expected autocomplete=\"{$expectedToken}\", got \"{$actualToken}\""
+        );
+        try {
+            $normalized = validateWcagAutocomplete($actualToken);
+            $assert(
+                $normalized === $expectedToken,
+                "Control #{$controlId} autocomplete token \"{$actualToken}\" failed WCAG normalization check"
+            );
+        } catch (InvalidArgumentException $e) {
+            $assert(false, "Control #{$controlId} autocomplete token \"{$actualToken}\" rejected by WCAG allowlist: " . $e->getMessage());
+        }
+    }
+}
+
+// 14. Execute the actual partial handler block from src/static_qrcode.php in isolated PHP subprocesses
 //     to verify HTTP 200 for valid types and HTTP 400 for invalid / non-string partial values.
 $handlerMatched = preg_match(
     '/(\$staticPartialMap\s*=\s*\[.*?\];\s*if\s*\(\(\$_SERVER\[\'REQUEST_METHOD\'\].*?include BASE_PATH[^\n]*\n\s*exit\(\);\s*\})/s',
@@ -342,6 +476,76 @@ if ($handlerMatched === 1) {
     }
 }
 
+// 15. Verify every telephone input uses type="tel"
+$expectedTelInputIds = [
+    'phone_phone_number',
+    'sms_phone_number',
+    'whatsapp_phone_number',
+    'vcard_phone',
+    'vcard_home_phone',
+    'vcard_work_phone',
+    'mecard_tel',
+];
+
+foreach ($expectedTelInputIds as $telId) {
+    $nodes = $allPartialsXpath->query('//input[@id="' . $telId . '"]');
+    $assert($nodes->length === 1, "Expected 1 <input> with id #{$telId}, found " . $nodes->length);
+    if ($nodes->length === 1) {
+        /** @var DOMElement $el */
+        $el = $nodes->item(0);
+        $typeAttr = $el->getAttribute('type');
+        $assert($typeAttr === 'tel', "Phone input #{$telId} expected type=\"tel\", got \"{$typeAttr}\"");
+    }
+}
+
+// 12. Verify non-personal fields omit autocomplete attributes (WCAG 2.2 Failure F107)
+$nonPersonalFieldIds = [
+    'bitcoin_address',
+    'crypto_address',
+    'bookmark_url',
+    'event_url',
+    'meeting_url',
+    'medical_emergency_contact',
+    'vcard_categories',
+    'vcard_note',
+    'mecard_reading',
+    'mecard_memo',
+];
+
+foreach ($nonPersonalFieldIds as $fieldId) {
+    $nodes = $allPartialsXpath->query('//*[@id="' . $fieldId . '"]');
+    $assert($nodes->length === 1, "Expected 1 non-personal control with id #{$fieldId}, found " . $nodes->length);
+    if ($nodes->length === 1) {
+        /** @var DOMElement $el */
+        $el = $nodes->item(0);
+        $assert(
+            !$el->hasAttribute('autocomplete'),
+            "Non-personal control #{$fieldId} must not have an autocomplete attribute, got \"" . $el->getAttribute('autocomplete') . "\""
+        );
+    }
+}
+
+// 16. Verify preserved names, validation attributes, and input-group prepend addons
+$skypeNodes = $allPartialsXpath->query('//input[@id="skype_username"]');
+if ($skypeNodes->length === 1) {
+    $assert($skypeNodes->item(0)->getAttribute('name') === 'skype_username', 'Expected #skype_username to preserve name="skype_username"');
+}
+
+foreach (['telegram_username', 'social_username'] as $handleId) {
+    $prependSpans = $allPartialsXpath->query('//div[contains(concat(" ", normalize-space(@class), " "), " input-group ")][.//input[@id="' . $handleId . '"]]//div[contains(concat(" ", normalize-space(@class), " "), " input-group-prepend ")]/span[contains(concat(" ", normalize-space(@class), " "), " input-group-text ")]');
+    $assert($prependSpans->length === 1 && trim($prependSpans->item(0)->textContent) === '@', "Expected #{$handleId} to render Bootstrap input-group-prepend '@' addon");
+}
+
+// 17. Verify renderFormInput rejects invalid autocomplete tokens via WCAG 2.2 allowlist
+foreach (['not-a-wcag-token', 'home name', 'section-bad! username', 'shipping billing name'] as $invalidToken) {
+    $threw = false;
+    try {
+        renderFormInput('test', 'field', 'Label', ['autocomplete' => $invalidToken]);
+    } catch (InvalidArgumentException $e) {
+        $threw = true;
+    }
+    $assert($threw, "Expected renderFormInput to reject invalid autocomplete token \"{$invalidToken}\"");
+}
 if (count($failures) > 0) {
     fwrite(STDERR, "FAILED (" . count($failures) . " assertion failures):\n");
     foreach ($failures as $failure) {

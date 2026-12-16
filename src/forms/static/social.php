@@ -15,21 +15,23 @@
             </div>
             <div class="col-12 col-md-4">
                 <div class="form-group">
-                    <?php $fieldId = formScopedId('social', 'username'); ?>
-                    <?php echo renderFormLabel($fieldId, 'Handle / Username *'); ?>
-                    <div class="input-group">
-                        <div class="input-group-prepend">
-                            <span class="input-group-text">@</span>
-                        </div>
-                        <input type="text" id="<?php echo $fieldId; ?>" name="username" class="form-control" placeholder="username" pattern="^@?[A-Za-z0-9_.\-]+$" title="Letters, numbers, underscores, dashes, and periods only">
-                    </div>
+                    <?php echo renderFormInput('social', 'username', 'Handle / Username *', [
+                        'type' => 'text',
+                        'placeholder' => 'username',
+                        'pattern' => '^@?[A-Za-z0-9_.\-]+$',
+                        'title' => 'Letters, numbers, underscores, dashes, and periods only',
+                        'prepend' => '@',
+                        'autocomplete' => 'section-social username',
+                    ]); ?>
                 </div>
             </div>
             <div class="col-12 col-md-5">
                 <div class="form-group">
-                    <?php $fieldId = formScopedId('social', 'custom_url'); ?>
-                    <?php echo renderFormLabel($fieldId, 'Or Full Profile URL (Optional)'); ?>
-                    <input type="url" id="<?php echo $fieldId; ?>" name="custom_url" class="form-control" placeholder="https://instagram.com/myprofile">
+                    <?php echo renderFormInput('social', 'custom_url', 'Or Full Profile URL (Optional)', [
+                        'type' => 'url',
+                        'placeholder' => 'https://instagram.com/myprofile',
+                        'autocomplete' => 'url',
+                    ]); ?>
                 </div>
             </div>
         </div>

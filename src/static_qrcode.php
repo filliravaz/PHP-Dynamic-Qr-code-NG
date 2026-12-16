@@ -52,10 +52,17 @@ $static_qrcode_instance = new StaticQrcode();
 
 $edit = false;
 if($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["edit"]) && $_GET["edit"] == "true" && isset($_GET["id"])) {
+    if (!is_scalar($_GET["id"]) || filter_var($_GET["id"], FILTER_VALIDATE_INT) === false || (int)$_GET["id"] <= 0) {
+        $_SESSION['failure'] = "Qrcode not found";
+        header('Location: static_qrcodes.php');
+        exit();
+    }
     $edit = true;
-    $static_qrcode = $static_qrcode_instance->getQrcode($_GET["id"]);
+    $static_qrcode = $static_qrcode_instance->getQrcode((int)$_GET["id"]);
     if ($_SESSION['type'] !== 'super' && (empty($static_qrcode['id_owner']) || (int)$static_qrcode['id_owner'] !== (int)$_SESSION['user_id'])) {
-        $_SESSION['failure'] = "You cannot edit this qrcode because it belongs to another user";
+        withSessionWrite(function () {
+            $_SESSION['failure'] = "You cannot edit this qrcode because it belongs to another user";
+        });
         header('Location: static_qrcodes.php');
         exit();
     }
@@ -63,26 +70,44 @@ if($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["edit"]) && $_GET["edit"]
 
 if($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!validateCsrfToken()) {
-        $_SESSION['failure'] = "Invalid or missing CSRF token";
+        withSessionWrite(function () {
+            $_SESSION['failure'] = "Invalid or missing CSRF token";
+        });
         header('Location: static_qrcodes.php');
         exit();
     }
 
+    // Release session lock before external QR HTTP fetch, file writes, and DB mutations
+    releaseSessionLock();
+
     if(isset($_POST["del_id"])) {
+        if (!is_scalar($_POST["del_id"])) {
+            $_SESSION['failure'] = "Qrcode not found";
+            header('Location: static_qrcodes.php');
+            exit();
+        }
         $static_qrcode_instance->deleteQrcode($_POST["del_id"]);
     } else if(isset($_POST["edit"])) {
         if(
             isset($_POST["filename"]) &&
             isset($_POST["id_owner"]) &&
             isset($_POST["id"])
-        )
+        ) {
+            if (!is_scalar($_POST["id"])) {
+                $_SESSION['failure'] = "Qrcode not found";
+                header('Location: static_qrcodes.php');
+                exit();
+            }
             $static_qrcode_instance->editQrcode($_POST);
+        }
     } else {
         // CSRF token is validated above for all static QR type submissions
         // The shared static QR form provides a hidden csrf_token field
         $type = $_GET['type'] ?? '';
         if (!is_string($type)) {
-            $_SESSION['failure'] = 'Invalid input provided.';
+            withSessionWrite(function () {
+                $_SESSION['failure'] = 'Invalid input provided.';
+            });
             header('Location: static_qrcodes.php');
             exit();
         }
@@ -114,7 +139,9 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
         if (isset($typeFields[$type])) {
             foreach ($typeFields[$type] as $field) {
                 if (isset($_POST[$field]) && !is_scalar($_POST[$field])) {
-                    $_SESSION['failure'] = 'Invalid input provided.';
+                    withSessionWrite(function () {
+                        $_SESSION['failure'] = 'Invalid input provided.';
+                    });
                     header('Location: static_qrcodes.php');
                     exit();
                 }
@@ -191,12 +218,17 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 }
 
+getCsrfToken();
+$flashMessages = consumeFlashMessages();
+releaseSessionLock();
+
 // PERF-02: Pre-fetch users list once for all static QR sub-form tabs
 if (isset($_SESSION['type']) && $_SESSION['type'] === 'super') {
     require_once BASE_PATH . '/lib/Users/Users.php';
     $allUsers = (new Users())->getAllUsers();
 }
 $pageTitle = $edit ? 'Edit Static QR Code' : 'Add Static QR Code';
+$pageAssets = ['validation'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -291,15 +323,6 @@ $(document).ready(function(){
     <script nonce="<?php echo cspNonce(); ?>">
         $(function () {
 
-            //Colorpicker
-            $('.my-colorpicker1').colorpicker()
-            //color picker with addon
-            $('.my-colorpicker2').colorpicker()
-
-            $('.my-colorpicker2').on('colorpickerChange', function(event) {
-                $(this).find('.fa-square').css('color', event.color.toString());
-            });
-
             function populateCountryCodeSelects($container) {
                 var template = document.getElementById('country-code-options');
                 if (!template || !template.content) {
@@ -333,33 +356,9 @@ $(document).ready(function(){
                 updatePaypalPrecision();
             }
 
-            function initEventDatePickers($container) {
-                if (typeof moment !== 'function' || !$.fn.daterangepicker) {
-                    return;
-                }
-                ['#start', '#end'].forEach(function (selector) {
-                    var $input = $container.find(selector);
-                    if ($input.length && !$input.data('daterangepicker')) {
-                        $input.daterangepicker({
-                            timePicker: true,
-                            timePicker24Hour: true,
-                            singleDatePicker: true,
-                            showDropdowns: true,
-                            minYear: parseInt(moment().subtract(2, 'years').format('YYYY'), 10),
-                            maxYear: parseInt(moment().add(8, 'years').format('YYYY'), 10),
-                            locale: {
-                                format: 'YYYY-MM-DD HH:mm'
-                            }
-                        });
-                    }
-                });
-            }
-
             function initStaticPaneWidgets(qrType, $pane) {
                 if (qrType === 'paypal') {
                     initPaypalPrecision($pane);
-                } else if (qrType === 'event') {
-                    initEventDatePickers($pane);
                 }
             }
 

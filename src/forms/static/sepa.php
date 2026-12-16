@@ -6,9 +6,13 @@
         <div class="row">
             <div class="col-12 col-md-6">
                 <div class="form-group">
-                    <?php $fieldId = formScopedId('sepa', 'name'); ?>
-                    <?php echo renderFormLabel($fieldId, 'Beneficiary Name *'); ?>
-                    <input type="text" id="<?php echo $fieldId; ?>" name="name" class="form-control" placeholder="John Doe or Acme Inc." maxlength="70" required="required">
+                    <?php echo renderFormInput('sepa', 'name', 'Beneficiary Name *', [
+                        'type' => 'text',
+                        'placeholder' => 'John Doe or Acme Inc.',
+                        'maxlength' => 70,
+                        'required' => true,
+                        'autocomplete' => 'name',
+                    ]); ?>
                 </div>
             </div>
             <div class="col-12 col-md-6">
