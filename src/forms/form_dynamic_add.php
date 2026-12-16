@@ -1,14 +1,23 @@
+<?php
+if (!function_exists('renderRequiredFieldsLegend')) {
+    require_once BASE_PATH . '/helpers/helpers.php';
+}
+?>
 <fieldset>
+    <div class="col-sm-12">
+        <?php echo renderRequiredFieldsLegend(); ?>
+        <?php echo renderLiveAlertContainer('dynamic-form-error-summary', 'alert', 'form-validation-summary mb-3'); ?>
+    </div>
     <div class="col-sm-12 mb-3">
         <div class="row">
             <div class="col-12 col-md-8">
                 <div class="form-group">
-                    <label for="link">Destination Target URL *</label>
+                    <?php echo renderFormLabel('link', 'Destination Target URL', '', false, true); ?>
                     <div class="input-group">
                         <div class="input-group-prepend">
-                            <span class="input-group-text"><i class="fas fa-link"></i></span>
+                            <span class="input-group-text"><i class="fas fa-link" aria-hidden="true"></i></span>
                         </div>
-                        <input type="url" pattern="https?://.*" name="link" value="" placeholder="https://example.com" class="form-control" required="required" id="link">
+                        <input type="url" pattern="https?://.*" name="link" value="" placeholder="https://example.com" class="form-control" required="required" aria-required="true" id="link">
                     </div>
                     <small class="form-text text-muted">The dynamic QR code will redirect visitors to this URL (can be changed anytime later without re-printing).</small>
                 </div>
@@ -34,15 +43,15 @@
         <div class="row">
             <div class="col-sm-6">
                 <div class="form-group">
-                    <label for="filename">Filename *</label>
-                    <input type="text" name="filename" value="" placeholder="My Dynamic QR Code" class="form-control error input-filename" required="required" id="filename">
+                    <?php echo renderFormLabel('filename', 'Filename', '', false, true); ?>
+                    <input type="text" name="filename" value="" placeholder="My Dynamic QR Code" class="form-control input-filename" required="required" aria-required="true" id="filename">
                 </div>
             </div>
 
             <div class="col-sm-3 col-6">
                 <div class="form-group">
-                    <label for="format">Format *</label>
-                    <select name="format" id="format" class="form-control select-format" required="required">
+                    <?php echo renderFormLabel('format', 'Format', '', false, true); ?>
+                    <select name="format" id="format" class="form-control select-format" required="required" aria-required="true">
                         <option value="png" selected>PNG</option>
                         <option value="svg">SVG</option>
                         <option value="webp">WebP</option>

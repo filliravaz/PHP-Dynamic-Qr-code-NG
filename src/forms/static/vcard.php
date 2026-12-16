@@ -6,8 +6,8 @@
     <div class="col-6 col-md-3">
         <div class="form-group">
             <?php $fieldId = formScopedId('vcard', 'full_name'); ?>
-            <?php echo renderFormLabel($fieldId, 'Full name *'); ?>
-            <input type="text" id="<?php echo $fieldId; ?>" name="full_name" value="" placeholder="" class="form-control">
+            <?php echo renderFormLabel($fieldId, 'Full name', '', false, true); ?>
+            <input type="text" id="<?php echo $fieldId; ?>" name="full_name" value="" placeholder="" class="form-control" required aria-required="true">
         </div>
     </div>
     
@@ -45,8 +45,8 @@
     <div class="col-6 col-md-3">
         <div class="form-group">
             <?php $fieldId = formScopedId('vcard', 'phone'); ?>
-            <?php echo renderFormLabel($fieldId, 'Phone *'); ?>
-            <input type="text" id="<?php echo $fieldId; ?>" name="phone" value="" placeholder="" class="form-control">
+            <?php echo renderFormLabel($fieldId, 'Phone', '', false, true); ?>
+            <input type="text" id="<?php echo $fieldId; ?>" name="phone" value="" placeholder="" class="form-control" required aria-required="true">
         </div>
     </div>
     

@@ -125,18 +125,19 @@ $pageTitle = $edit ? 'Edit Dynamic QR Code' : 'Add Dynamic QR Code';
 <!-- Page script -->
 <script type="text/javascript" nonce="<?php echo cspNonce(); ?>">
 $(document).ready(function(){
-   if ($('#dynamic_form').length && $.fn.validate) {
-   $('#dynamic_form').validate({
-       rules: {
-            filename: {
-                required: true,
-            },
-            link: {
-                required: true,
-                minlength: 3
-            },   
-        }
-    });
+   if ($('#dynamic_form').length && typeof window.initAccessibleValidation === 'function') {
+       window.initAccessibleValidation('#dynamic_form', {
+           summarySelector: '#dynamic-form-error-summary',
+           rules: {
+               filename: {
+                   required: true,
+               },
+               link: {
+                   required: true,
+                   minlength: 3
+               }
+           }
+       });
    }
 });
 </script>

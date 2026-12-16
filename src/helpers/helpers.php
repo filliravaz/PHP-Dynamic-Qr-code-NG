@@ -801,18 +801,39 @@ function renderStaticQrFormOpen(string $type): string {
 }
 
 /**
+ * Render a concise required-fields legend explaining the '*' marker convention
+ * per WCAG 2.2 SC 3.3.2 (Labels or Instructions) and Technique G131.
+ *
+ * @param string $class Optional additional CSS classes.
+ * @return string HTML markup for the required-fields legend.
+ */
+function renderRequiredFieldsLegend(string $class = ''): string {
+    $classes = ['form-text', 'text-muted', 'small', 'mb-3'];
+    $trimmed = trim($class);
+    if ($trimmed !== '') {
+        $classes[] = htmlspecialchars($trimmed, ENT_QUOTES, 'UTF-8');
+    }
+
+    return '<p class="' . implode(' ', $classes) . '">Fields marked with <span aria-hidden="true">*</span><span class="sr-only">an asterisk</span> are required.</p>';
+}
+
+/**
  * Render an explicit <label for="..."> element per WCAG 2.2 Technique H44.
  *
  * @param string $forId The target control's HTML id attribute.
  * @param string $labelText Visible (or .sr-only) label text.
  * @param string $class Optional CSS class attribute.
  * @param bool $allowHtml Whether $labelText already contains safe HTML markup.
+ * @param bool $required Whether to append an aria-hidden visual '*' marker.
  * @return string HTML markup for the <label> element.
  */
-function renderFormLabel(string $forId, string $labelText, string $class = '', bool $allowHtml = false): string {
+function renderFormLabel(string $forId, string $labelText, string $class = '', bool $allowHtml = false, bool $required = false): string {
     $forAttr = htmlspecialchars($forId, ENT_QUOTES, 'UTF-8');
     $classAttr = $class !== '' ? ' class="' . htmlspecialchars($class, ENT_QUOTES, 'UTF-8') . '"' : '';
     $content = $allowHtml ? $labelText : htmlspecialchars($labelText, ENT_QUOTES, 'UTF-8');
+    if ($required) {
+        $content .= ' <span aria-hidden="true">*</span>';
+    }
 
     return '<label' . $classAttr . ' for="' . $forAttr . '">' . $content . '</label>';
 }
@@ -833,9 +854,13 @@ function renderRadioGroup(string $legendText, string $name, array $options, ?str
     $required = !empty($config['required']);
     $groupClass = isset($config['group_class']) ? (string)$config['group_class'] : 'form-group';
 
+    $legendContent = htmlspecialchars($legendText, ENT_QUOTES, 'UTF-8');
+    if ($required && substr(rtrim($legendText), -1) !== '*') {
+        $legendContent .= ' <span aria-hidden="true">*</span>';
+    }
     $html = '<fieldset class="border-0 p-0 m-0">' . "\n";
     $html .= '    <legend class="col-form-label font-weight-bold p-0 mb-2" style="font-size: 1rem;">'
-        . htmlspecialchars($legendText, ENT_QUOTES, 'UTF-8')
+        . $legendContent
         . '</legend>' . "\n";
     $html .= '    <div class="' . htmlspecialchars($groupClass, ENT_QUOTES, 'UTF-8') . '">' . "\n";
 
@@ -850,7 +875,7 @@ function renderRadioGroup(string $legendText, string $name, array $options, ?str
             : formScopedId($name, $val);
 
         $checkedAttr = ($selectedValue !== null && (string)$selectedValue === $val) ? ' checked' : '';
-        $requiredAttr = $required ? ' required="required"' : '';
+        $requiredAttr = $required ? ' required="required" aria-required="true"' : '';
 
         $html .= '        <div class="' . $wrapperClass . '">' . "\n";
         $html .= '            <input class="form-check-input" type="radio" name="' . $escapedName . '" value="'
@@ -878,6 +903,7 @@ function renderRadioGroup(string $legendText, string $name, array $options, ?str
  *     users?: array<int, array<string, mixed>>|null,
  *     col_class?: string,
  *     label?: string,
+ *     required?: bool,
  *     is_super?: bool,
  *     fallback_user_id?: int,
  *     preserve_unavailable?: bool
@@ -905,7 +931,8 @@ function renderOwnerSelect(array $options = []): string {
     }
     $emptyLabel = isset($options['empty_label']) ? (string)$options['empty_label'] : 'Unassigned (superuser only)';
     $colClass = isset($options['col_class']) ? (string)$options['col_class'] : 'col-sm-4';
-    $label = isset($options['label']) ? (string)$options['label'] : 'Owner *';
+    $required = !empty($options['required']);
+    $label = isset($options['label']) ? (string)$options['label'] : 'Owner';
     $preserveUnavailable = array_key_exists('preserve_unavailable', $options) ? (bool)$options['preserve_unavailable'] : true;
 
     $users = $options['users'] ?? null;
@@ -918,10 +945,11 @@ function renderOwnerSelect(array $options = []): string {
     }
 
     $escapedId = htmlspecialchars($id, ENT_QUOTES, 'UTF-8');
+    $requiredAttr = $required ? ' required="required" aria-required="true"' : '';
     $html = '<div class="' . htmlspecialchars($colClass, ENT_QUOTES, 'UTF-8') . '">' . "\n";
     $html .= '    <div class="form-group">' . "\n";
-    $html .= '        ' . renderFormLabel($id, $label) . "\n";
-    $html .= '        <select name="id_owner" id="' . $escapedId . '" class="form-control">' . "\n";
+    $html .= '        ' . renderFormLabel($id, $label, '', false, $required) . "\n";
+    $html .= '        <select name="id_owner" id="' . $escapedId . '" class="form-control"' . $requiredAttr . '>' . "\n";
     $html .= '            <option value=""' . ($selectedId === null ? ' selected' : '') . '>'
         . htmlspecialchars($emptyLabel, ENT_QUOTES, 'UTF-8') . '</option>' . "\n";
 
@@ -1099,4 +1127,139 @@ function renderLiveAlertContainer(string $id = 'err-msg', string $role = 'alert'
         : '';
 
     return '<div id="' . $safeId . '"' . $classAttr . ' role="' . $safeRole . '" aria-atomic="true"></div>';
+}
+
+/**
+ * Render ARIA validation attributes (aria-invalid and aria-describedby) for a form control
+ * when server-side field validation fails (WCAG 2.2 SC 3.3.1, ARIA21).
+ *
+ * @param string               $fieldId          HTML id of the form control.
+ * @param array<string,string> $fieldErrors      Map of field key => error message.
+ * @param string|null          $fieldKey         Key in $fieldErrors (defaults to $fieldId).
+ * @param array<int,string>    $extraDescribedBy Additional element IDs to include in aria-describedby.
+ * @return string Space-prefixed HTML attribute string, or empty string if none apply.
+ */
+function renderFieldValidationAttrs(string $fieldId, array $fieldErrors, ?string $fieldKey = null, array $extraDescribedBy = []): string {
+    $key = ($fieldKey !== null && $fieldKey !== '') ? $fieldKey : $fieldId;
+    $hasError = isset($fieldErrors[$key]) && trim((string)$fieldErrors[$key]) !== '';
+
+    $describedBy = [];
+    foreach ($extraDescribedBy as $idToken) {
+        $trimmed = trim((string)$idToken);
+        if ($trimmed !== '') {
+            $describedBy[] = $trimmed;
+        }
+    }
+
+    $attrs = '';
+    if ($hasError) {
+        $attrs .= ' aria-invalid="true"';
+        $describedBy[] = $fieldId . '-error';
+    }
+
+    if (!empty($describedBy)) {
+        $uniqueIds = array_values(array_unique($describedBy));
+        $attrs .= ' aria-describedby="' . htmlspecialchars(implode(' ', $uniqueIds), ENT_QUOTES, 'UTF-8') . '"';
+    }
+
+    return $attrs;
+}
+
+/**
+ * Render an inline Bootstrap 4 .invalid-feedback error message linked to a form control
+ * via its deterministic "{$fieldId}-error" ID (WCAG 2.2 SC 3.3.1, ARIA21).
+ *
+ * @param string               $fieldId     HTML id of the form control.
+ * @param array<string,string> $fieldErrors Map of field key => error message.
+ * @param string|null          $fieldKey    Key in $fieldErrors (defaults to $fieldId).
+ * @param bool                 $forceBlock  Add 'd-block' so feedback displays outside .input-group.
+ * @return string HTML markup for the inline error message, or empty string when no error exists.
+ */
+function renderFieldErrorFeedback(string $fieldId, array $fieldErrors, ?string $fieldKey = null, bool $forceBlock = true): string {
+    $key = ($fieldKey !== null && $fieldKey !== '') ? $fieldKey : $fieldId;
+    if (!isset($fieldErrors[$key]) || trim((string)$fieldErrors[$key]) === '') {
+        return '';
+    }
+
+    $errorId = htmlspecialchars($fieldId . '-error', ENT_QUOTES, 'UTF-8');
+    $classes = $forceBlock ? 'invalid-feedback d-block' : 'invalid-feedback';
+
+    return '<div id="' . $errorId . '" class="' . $classes . '">'
+        . htmlspecialchars((string)$fieldErrors[$key], ENT_QUOTES, 'UTF-8')
+        . '</div>';
+}
+
+/**
+ * Render a top role="alert" validation error summary with jump links to failing fields
+ * (WCAG 2.2 SC 3.3.1, SC 4.1.3, ARIA19, G83, G139).
+ *
+ * @param array<int,string>    $generalErrors Non-field error messages.
+ * @param array<string,string> $fieldErrors   Map of field HTML id => error message.
+ * @param array<string,string> $fieldLabels   Optional map of field HTML id => human-readable label.
+ * @param array<string,mixed>  $options       Optional settings ('dismissible' => bool, 'class' => string).
+ * @return string HTML markup for the error summary alert, or empty string if no errors exist.
+ */
+function renderErrorSummaryAlert(array $generalErrors, array $fieldErrors = [], array $fieldLabels = [], array $options = []): string {
+    $cleanGeneral = [];
+    foreach ($generalErrors as $msg) {
+        $trimmed = trim((string)$msg);
+        if ($trimmed !== '') {
+            $cleanGeneral[] = $trimmed;
+        }
+    }
+
+    $cleanFields = [];
+    foreach ($fieldErrors as $fieldId => $msg) {
+        $trimmed = trim((string)$msg);
+        if ($trimmed !== '') {
+            $cleanFields[(string)$fieldId] = $trimmed;
+        }
+    }
+
+    $totalCount = count($cleanGeneral) + count($cleanFields);
+    if ($totalCount === 0) {
+        return '';
+    }
+
+    $dismissible = array_key_exists('dismissible', $options) ? (bool)$options['dismissible'] : false;
+    $classes = ['alert', 'alert-danger'];
+    if ($dismissible) {
+        $classes[] = 'alert-dismissible';
+    }
+    if (!empty($options['class']) && is_string($options['class'])) {
+        $extraClass = trim($options['class']);
+        if ($extraClass !== '') {
+            $classes[] = htmlspecialchars($extraClass, ENT_QUOTES, 'UTF-8');
+        }
+    }
+
+    $heading = $totalCount === 1
+        ? 'Please fix the following error:'
+        : sprintf('Please fix the following %d errors:', $totalCount);
+
+    $html = '<div class="' . implode(' ', $classes) . '" role="alert">';
+    if ($dismissible) {
+        $html .= '<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>';
+    }
+    $html .= '<p class="mb-1 font-weight-bold"><i class="fas fa-exclamation-circle mr-1" aria-hidden="true"></i>'
+        . htmlspecialchars($heading, ENT_QUOTES, 'UTF-8') . '</p>';
+    $html .= '<ul class="mb-0 pl-3">';
+
+    foreach ($cleanGeneral as $msg) {
+        $html .= '<li>' . htmlspecialchars($msg, ENT_QUOTES, 'UTF-8') . '</li>';
+    }
+
+    foreach ($cleanFields as $fieldId => $msg) {
+        $safeHref = '#' . htmlspecialchars($fieldId, ENT_QUOTES, 'UTF-8');
+        $label = isset($fieldLabels[$fieldId]) && trim((string)$fieldLabels[$fieldId]) !== ''
+            ? trim((string)$fieldLabels[$fieldId]) . ': '
+            : '';
+        $html .= '<li><a href="' . $safeHref . '" class="alert-link text-white" style="text-decoration: underline;">'
+            . htmlspecialchars($label . $msg, ENT_QUOTES, 'UTF-8')
+            . '</a></li>';
+    }
+
+    $html .= '</ul></div>';
+
+    return $html;
 }

@@ -1069,23 +1069,79 @@
             $(this).attr('aria-pressed', $(this).hasClass('active') ? 'true' : 'false');
         });
 
+        function getLogoErrorElement($input) {
+            var targetId = $input.attr('data-error-target');
+            if (targetId) {
+                var el = document.getElementById(targetId);
+                if (el) return $(el);
+            }
+            return $input.closest('.col-12, .form-group').find('.logo-file-error').first();
+        }
+
+        function setLogoFileError($input, message) {
+            var $errorEl = getLogoErrorElement($input);
+            var errorId = $errorEl.attr('id');
+            if ($errorEl.length) {
+                $errorEl.text(message);
+            }
+            $input.addClass('is-invalid').attr('aria-invalid', 'true');
+            if (errorId) {
+                var existing = ($input.attr('aria-describedby') || '').trim();
+                var tokens = existing ? existing.split(/\s+/) : [];
+                if (tokens.indexOf(errorId) === -1) {
+                    tokens.push(errorId);
+                    $input.attr('aria-describedby', tokens.join(' '));
+                }
+            }
+            if ($input.length && typeof $input[0].focus === 'function') {
+                $input[0].focus();
+            }
+        }
+
+        function clearLogoFileError($input) {
+            $input.each(function () {
+                var $el = $(this);
+                var $errorEl = getLogoErrorElement($el);
+                var errorId = $errorEl.attr('id');
+                if ($errorEl.length) {
+                    $errorEl.text('');
+                }
+                $el.removeClass('is-invalid').removeAttr('aria-invalid');
+                if (errorId) {
+                    var existing = ($el.attr('aria-describedby') || '').trim();
+                    if (existing) {
+                        var tokens = existing.split(/\s+/).filter(function (t) {
+                            return t && t !== errorId;
+                        });
+                        if (tokens.length) {
+                            $el.attr('aria-describedby', tokens.join(' '));
+                        } else {
+                            $el.removeAttr('aria-describedby');
+                        }
+                    }
+                }
+            });
+        }
+
         // Custom File Input
         $(document).on('change', '.input-logo-file', function (e) {
+            var $input = $(this);
             var file = e.target.files && e.target.files[0];
             if (file) {
                 if (file.size > 5 * 1024 * 1024) {
-                    alert('The selected logo file exceeds the maximum allowed size of 5MB.');
-                    $(this).val('');
-                    $(this).next('.custom-file-label').text('Choose image...');
+                    $input.val('');
+                    $input.next('.custom-file-label').text('Choose image...');
+                    setLogoFileError($input, 'The selected logo file exceeds the maximum allowed size of 5MB.');
                     return;
                 }
                 var allowedMimes = ['image/png', 'image/jpeg', 'image/webp'];
                 if (file.type && allowedMimes.indexOf(file.type.toLowerCase()) === -1) {
-                    alert('The selected logo must be a PNG, JPG, or WebP image.');
-                    $(this).val('');
-                    $(this).next('.custom-file-label').text('Choose image...');
+                    $input.val('');
+                    $input.next('.custom-file-label').text('Choose image...');
+                    setLogoFileError($input, 'The selected logo must be a PNG, JPG, or WebP image.');
                     return;
                 }
+                clearLogoFileError($input);
                 var reader = new FileReader();
                 reader.onload = function (ev) {
                     customLogoDataUrl = ev.target.result;
@@ -1096,7 +1152,9 @@
                     scheduleRender();
                 };
                 reader.readAsDataURL(file);
-                $(this).next('.custom-file-label').text(file.name);
+                $input.next('.custom-file-label').text(file.name);
+            } else {
+                clearLogoFileError($input);
             }
         });
 
@@ -1112,7 +1170,9 @@
             $form.find('.input-preset-logo').val(preset);
             presetLogoName = preset;
             customLogoDataUrl = null;
-            $form.find('.input-logo-file').val('');
+            var $logoInputs = $form.find('.input-logo-file');
+            $logoInputs.val('');
+            clearLogoFileError($logoInputs);
             $form.find('.custom-file-label').text('Choose image...');
 
             if (preset) {

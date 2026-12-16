@@ -5,17 +5,17 @@
     <div class="col-6 col-md-3">
         <div class="form-group">
             <?php $fieldId = formScopedId('bitcoin', 'address'); ?>
-            <?php echo renderFormLabel($fieldId, 'BTC address *'); ?>
-            <input type="text" id="<?php echo $fieldId; ?>" name="address" value="" placeholder="" class="form-control">
+            <?php echo renderFormLabel($fieldId, 'BTC address', '', false, true); ?>
+            <input type="text" id="<?php echo $fieldId; ?>" name="address" value="" placeholder="" class="form-control" required aria-required="true">
         </div>
     </div>
     
     <div class="col-6 col-md-3">
             <div class="form-group">
                 <?php $fieldId = formScopedId('bitcoin', 'amount'); ?>
-                <?php echo renderFormLabel($fieldId, 'Amount *'); ?>
+                <?php echo renderFormLabel($fieldId, 'Amount', '', false, true); ?>
                 <div class="input-group">
-                    <input type="number" id="<?php echo $fieldId; ?>" name="amount" value="" placeholder="" class="form-control" step="0.00000001" min="0.00000001">
+                    <input type="number" id="<?php echo $fieldId; ?>" name="amount" value="" placeholder="" class="form-control" step="0.00000001" min="0.00000001" required aria-required="true">
                     <div class="input-group-append">
                         <span class="input-group-text"><i class="fab fa-bitcoin"></i></span>
                     </div>

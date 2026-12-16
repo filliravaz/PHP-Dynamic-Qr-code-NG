@@ -70,9 +70,18 @@
                   </li>
                 </ul>
             </div>
+<?php
+if (!function_exists('renderRequiredFieldsLegend')) {
+    require_once BASE_PATH . '/helpers/helpers.php';
+}
+?>
               <div class="card-body">
                 <form class="form" action="static_qrcode.php?type=text" method="post" id="static_form" enctype="multipart/form-data">
                     <input type="hidden" name="csrf_token" value="<?php echo getCsrfToken(); ?>"/>
+                    <div class="col-sm-12">
+                        <?php echo renderRequiredFieldsLegend(); ?>
+                        <?php echo renderLiveAlertContainer('static-form-error-summary', 'alert', 'form-validation-summary mb-3'); ?>
+                    </div>
                     <?php include BASE_PATH . '/forms/qrcode_options.php'; ?>
                     <div class="tab-content">
                         <div class="tab-pane fade show active" id="text" role="tabpanel" aria-labelledby="tab-text">

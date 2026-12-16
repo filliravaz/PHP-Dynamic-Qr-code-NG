@@ -5,26 +5,25 @@ if (!function_exists('formUniqueUid')) {
 $optUid = formUniqueUid('opt');
 $showOptionsFooter = $qrOptionsShowFooter ?? true;
 $requireColorInputs = $qrOptionsRequireColors ?? false;
-$colorRequiredAttr = $requireColorInputs ? ' required="required"' : '';
-$colorRequiredStar = $requireColorInputs ? ' *' : '';
+$colorRequiredAttr = $requireColorInputs ? ' required="required" aria-required="true"' : '';
 ?>
 <div class="col-sm-12 mb-3">
     <div class="row">
         <div class="col-6 col-md-3">
-            <label for="fg_<?php echo $optUid; ?>">Foreground Color<?php echo $colorRequiredStar; ?></label>
+            <?php echo renderFormLabel('fg_' . $optUid, 'Foreground Color', '', false, $requireColorInputs); ?>
             <div class="input-group my-colorpicker2">
                 <div class="input-group-prepend">
-                    <span class="input-group-text"><i class="fas fa-square" style="color: #000000;"></i></span>
+                    <span class="input-group-text"><i class="fas fa-square" style="color: #000000;" aria-hidden="true"></i></span>
                 </div>
                 <input type="text" id="fg_<?php echo $optUid; ?>" class="form-control input-foreground" name="foreground" value="#000000"<?php echo $colorRequiredAttr; ?>>
             </div>
         </div>
 
         <div class="col-6 col-md-3">
-            <label for="bg_<?php echo $optUid; ?>">Background Color<?php echo $colorRequiredStar; ?></label>
+            <?php echo renderFormLabel('bg_' . $optUid, 'Background Color', '', false, $requireColorInputs); ?>
             <div class="input-group my-colorpicker2">
                 <div class="input-group-prepend">
-                    <span class="input-group-text"><i class="fas fa-square" style="color: #ffffff;"></i></span>
+                    <span class="input-group-text"><i class="fas fa-square" style="color: #ffffff;" aria-hidden="true"></i></span>
                 </div>
                 <input type="text" id="bg_<?php echo $optUid; ?>" class="form-control input-background" name="background" value="#ffffff"<?php echo $colorRequiredAttr; ?>>
             </div>
@@ -175,10 +174,11 @@ $colorRequiredStar = $requireColorInputs ? ' *' : '';
                     <label class="text-sm" for="logo_file_<?php echo $optUid; ?>">Custom Logo Upload</label>
                     <div class="custom-file">
                         <input type="hidden" name="MAX_FILE_SIZE" value="5242880">
-                        <input type="file" id="logo_file_<?php echo $optUid; ?>" class="custom-file-input input-logo-file" name="logo_file" accept="image/png,image/jpeg,image/webp">
+                        <input type="file" id="logo_file_<?php echo $optUid; ?>" class="custom-file-input input-logo-file" name="logo_file" accept="image/png,image/jpeg,image/webp" aria-describedby="logo_file_help_<?php echo $optUid; ?>" data-error-target="logo_file_error_<?php echo $optUid; ?>">
                         <label class="custom-file-label text-truncate" for="logo_file_<?php echo $optUid; ?>">Choose image...</label>
                     </div>
-                    <small class="text-muted">PNG, JPG or WebP (max 5MB)</small>
+                    <div id="logo_file_error_<?php echo $optUid; ?>" class="invalid-feedback d-block logo-file-error" role="alert" aria-atomic="true"></div>
+                    <small id="logo_file_help_<?php echo $optUid; ?>" class="text-muted">PNG, JPG or WebP (max 5MB)</small>
                 </div>
                 <div class="col-12 col-md-3 mb-2">
                     <label class="text-sm" for="logo_scale_<?php echo $optUid; ?>">Logo Scale: <strong class="logo-scale-value">20%</strong></label>
@@ -197,15 +197,15 @@ $colorRequiredStar = $requireColorInputs ? ' *' : '';
     <div class="row">
         <div class="col-sm-6">
             <div class="form-group">
-                <label for="filename_<?php echo $optUid; ?>">Filename *</label>
-                <input type="text" id="filename_<?php echo $optUid; ?>" name="filename" value="" placeholder="My QR Code" class="form-control input-filename" required="required">
+                <?php echo renderFormLabel('filename_' . $optUid, 'Filename', '', false, true); ?>
+                <input type="text" id="filename_<?php echo $optUid; ?>" name="filename" value="" placeholder="My QR Code" class="form-control input-filename" required="required" aria-required="true">
             </div>
         </div>
 
         <div class="col-sm-3 col-6">
             <div class="form-group">
-                <label for="format_<?php echo $optUid; ?>">Format *</label>
-                <select name="format" id="format_<?php echo $optUid; ?>" class="form-control select-format" required="required">
+                <?php echo renderFormLabel('format_' . $optUid, 'Format', '', false, true); ?>
+                <select name="format" id="format_<?php echo $optUid; ?>" class="form-control select-format" required="required" aria-required="true">
                     <option value="png" selected>PNG</option>
                     <option value="svg">SVG</option>
                     <option value="webp">WebP</option>

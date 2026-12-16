@@ -7,8 +7,8 @@
             <div class="col-12 col-md-4">
                 <div class="form-group">
                     <?php $fieldId = formScopedId('mecard', 'name'); ?>
-                    <?php echo renderFormLabel($fieldId, 'Full Name *'); ?>
-                    <input type="text" id="<?php echo $fieldId; ?>" name="name" class="form-control" placeholder="Doe, John" required="required">
+                    <?php echo renderFormLabel($fieldId, 'Full Name', '', false, true); ?>
+                    <input type="text" id="<?php echo $fieldId; ?>" name="name" class="form-control" placeholder="Doe, John" required="required" aria-required="true">
                 </div>
             </div>
             <div class="col-12 col-md-4">

@@ -3,8 +3,8 @@
         <div class="row">
             <div class="col-12 col-md-3">
                 <div class="form-group">
-                    <?php echo renderFormLabel('social-platform-select', 'Platform *'); ?>
-                    <select name="platform" class="form-control" id="social-platform-select">
+                    <?php echo renderFormLabel('social-platform-select', 'Platform', '', false, true); ?>
+                    <select name="platform" class="form-control" id="social-platform-select" required aria-required="true">
                         <option value="youtube">YouTube</option>
                         <option value="instagram">Instagram</option>
                         <option value="twitter">X / Twitter</option>
@@ -16,12 +16,12 @@
             <div class="col-12 col-md-4">
                 <div class="form-group">
                     <?php $fieldId = formScopedId('social', 'username'); ?>
-                    <?php echo renderFormLabel($fieldId, 'Handle / Username *'); ?>
+                    <?php echo renderFormLabel($fieldId, 'Handle / Username', '', false, true); ?>
                     <div class="input-group">
                         <div class="input-group-prepend">
                             <span class="input-group-text">@</span>
                         </div>
-                        <input type="text" id="<?php echo $fieldId; ?>" name="username" class="form-control" placeholder="username" pattern="^@?[A-Za-z0-9_.\-]+$" title="Letters, numbers, underscores, dashes, and periods only">
+                        <input type="text" id="<?php echo $fieldId; ?>" name="username" class="form-control" placeholder="username" pattern="^@?[A-Za-z0-9_.\-]+$" title="Letters, numbers, underscores, dashes, and periods only" required aria-required="true">
                     </div>
                 </div>
             </div>

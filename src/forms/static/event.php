@@ -2,8 +2,8 @@
 <div class="col-sm-4">
 	<div class="form-group">
 		<?php $fieldId = formScopedId('event', 'title'); ?>
-		<?php echo renderFormLabel($fieldId, 'Title: *'); ?>
-		<input type="text" id="<?php echo $fieldId; ?>" name="title" value="" placeholder="" class="form-control">
+		<?php echo renderFormLabel($fieldId, 'Title:', '', false, true); ?>
+		<input type="text" id="<?php echo $fieldId; ?>" name="title" value="" placeholder="" class="form-control" required aria-required="true">
 	</div>
 </div>
 
@@ -12,24 +12,24 @@
    
         <div class="col-6 col-md-4">
             <div class="form-group">
-                <?php echo renderFormLabel('start', 'Date start: *'); ?>
+                <?php echo renderFormLabel('start', 'Date start:', '', false, true); ?>
                 <div class="input-group">
                     <div class="input-group-prepend">
                       <span class="input-group-text"><i class="far fa-clock"></i></span>
                     </div>
-                    <input type="text" name="start" value="" class="form-control float-right" id="start">
+                    <input type="text" name="start" value="" class="form-control float-right" id="start" required aria-required="true">
                 </div><!-- /.input group -->
             </div>
         </div>
         
         <div class="col-6 col-md-4">
             <div class="form-group">
-                <?php echo renderFormLabel('end', 'Date end: *'); ?>
+                <?php echo renderFormLabel('end', 'Date end:', '', false, true); ?>
                 <div class="input-group">
                     <div class="input-group-prepend">
                       <span class="input-group-text"><i class="far fa-clock"></i></span>
                     </div>
-                    <input type="text" name="end" value="" class="form-control float-right" id="end">
+                    <input type="text" name="end" value="" class="form-control float-right" id="end" required aria-required="true">
                 </div><!-- /.input group -->
             </div>
         </div>
@@ -37,8 +37,8 @@
 		<div class="col-6 col-md-3">
 			<div class="form-group">
 				<?php $fieldId = formScopedId('event', 'timezone'); ?>
-				<?php echo renderFormLabel($fieldId, 'Time zone *'); ?>
-				<select id="<?php echo $fieldId; ?>" name="timezone" class="form-control">
+				<?php echo renderFormLabel($fieldId, 'Time zone', '', false, true); ?>
+				<select id="<?php echo $fieldId; ?>" name="timezone" class="form-control" required aria-required="true">
 				<?php include BASE_PATH . '/forms/static/timezones.html'; ?> 
 				</select>
 			</div>

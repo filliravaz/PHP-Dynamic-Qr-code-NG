@@ -5,8 +5,8 @@
     <div class="col-6 col-md-4">
         <div class="form-group">
             <?php $fieldId = formScopedId('paypal', 'payment_type'); ?>
-            <?php echo renderFormLabel($fieldId, 'Payment type *'); ?>
-            <select id="<?php echo $fieldId; ?>" name="payment_type" class="form-control">
+            <?php echo renderFormLabel($fieldId, 'Payment type', '', false, true); ?>
+            <select id="<?php echo $fieldId; ?>" name="payment_type" class="form-control" required aria-required="true">
                   <option value="_click" selected>Buy now</option>
                   <option value="_cart">Add to cart</option>
                   <option value="_donations">Donations</option>
@@ -17,8 +17,8 @@
     <div class="col-6 col-md-4">
         <div class="form-group">
             <?php $fieldId = formScopedId('paypal', 'email'); ?>
-            <?php echo renderFormLabel($fieldId, 'Email *'); ?>
-            <input type="email" id="<?php echo $fieldId; ?>" name="email" value="" placeholder="" class="form-control">
+            <?php echo renderFormLabel($fieldId, 'Email', '', false, true); ?>
+            <input type="email" id="<?php echo $fieldId; ?>" name="email" value="" placeholder="" class="form-control" required aria-required="true">
         </div>
     </div>
     </div>
@@ -30,8 +30,8 @@
         <div class="col-6 col-md-4">
             <div class="form-group">
                 <?php $fieldId = formScopedId('paypal', 'item_name'); ?>
-                <?php echo renderFormLabel($fieldId, 'Item name *'); ?>
-                <input type="text" id="<?php echo $fieldId; ?>" name="item_name" value="" placeholder="" class="form-control">
+                <?php echo renderFormLabel($fieldId, 'Item name', '', false, true); ?>
+                <input type="text" id="<?php echo $fieldId; ?>" name="item_name" value="" placeholder="" class="form-control" required aria-required="true">
             </div>
         </div>
         
@@ -51,15 +51,15 @@
         
         <div class="col-6 col-md-2">
             <div class="form-group">
-                <?php echo renderFormLabel('paypal_amount', 'Amount *'); ?>
-                <input type="number" step="0.01" min="0" name="amount" id="paypal_amount" value="" placeholder="" class="form-control">
+                <?php echo renderFormLabel('paypal_amount', 'Amount', '', false, true); ?>
+                <input type="number" step="0.01" min="0" name="amount" id="paypal_amount" value="" placeholder="" class="form-control" required aria-required="true">
             </div>
         </div>
         
         <div class="col-6 col-md-2">
         <div class="form-group">
-            <?php echo renderFormLabel('paypal_currency', 'Currency *'); ?>
-            <select name="currency" id="paypal_currency" class="form-control">
+            <?php echo renderFormLabel('paypal_currency', 'Currency', '', false, true); ?>
+            <select name="currency" id="paypal_currency" class="form-control" required aria-required="true">
                   <option value="USD" selected>USD</option>
                   <option value="EUR">EUR</option>
                   <option value="AUD">AUD</option>

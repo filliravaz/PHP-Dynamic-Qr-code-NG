@@ -1,10 +1,19 @@
+<?php
+if (!function_exists('renderRequiredFieldsLegend')) {
+    require_once BASE_PATH . '/helpers/helpers.php';
+}
+?>
 <fieldset>
+    <div class="col-sm-12">
+        <?php echo renderRequiredFieldsLegend(); ?>
+        <?php echo renderLiveAlertContainer('static-form-error-summary', 'alert', 'form-validation-summary mb-3'); ?>
+    </div>
 
     <div class="col-sm-4">
         <div class="form-group">
-            <label for="filename">Filename *</label>
+            <?php echo renderFormLabel('filename', 'Filename', '', false, true); ?>
             <p>N.B. You can change the name of the file visible in the table, however a new qr code will NOT be generated</p>
-            <input type="text" name="filename" value="<?php echo htmlspecialchars($edit ? $static_qrcode['filename'] : '', ENT_QUOTES, 'UTF-8'); ?>" placeholder="Filename" class="form-control" required="required" id = "filename">
+            <input type="text" name="filename" value="<?php echo htmlspecialchars($edit ? $static_qrcode['filename'] : '', ENT_QUOTES, 'UTF-8'); ?>" placeholder="Filename" class="form-control" required="required" aria-required="true" id="filename">
         </div> 
     </div>
 

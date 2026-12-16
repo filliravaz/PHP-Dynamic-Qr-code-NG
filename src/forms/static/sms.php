@@ -5,16 +5,16 @@
     <div class="col-6 col-md-3">
         <div class="form-group">
             <?php $fieldId = formScopedId('sms', 'country_code'); ?>
-            <?php echo renderFormLabel($fieldId, 'Country Code *'); ?>
-            <select id="<?php echo $fieldId; ?>" name="country_code" class="form-control" data-country-code-select="1"></select>
+            <?php echo renderFormLabel($fieldId, 'Country Code', '', false, true); ?>
+            <select id="<?php echo $fieldId; ?>" name="country_code" class="form-control" data-country-code-select="1" required aria-required="true"></select>
         </div>
     </div>
     
     <div class="col-6 col-md-3">
         <div class="form-group">
             <?php $fieldId = formScopedId('sms', 'phone_number'); ?>
-            <?php echo renderFormLabel($fieldId, 'Phone number *'); ?>
-            <input type="text" id="<?php echo $fieldId; ?>" name="phone_number" value="" placeholder="" class="form-control">
+            <?php echo renderFormLabel($fieldId, 'Phone number', '', false, true); ?>
+            <input type="text" id="<?php echo $fieldId; ?>" name="phone_number" value="" placeholder="" class="form-control" required aria-required="true">
         </div>
     </div>
     </div>
@@ -23,7 +23,7 @@
 <div class="col-sm-6">
         <div class="form-group">
             <?php $fieldId = formScopedId('sms', 'message'); ?>
-            <?php echo renderFormLabel($fieldId, 'Message *'); ?>
-            <textarea id="<?php echo $fieldId; ?>" class="form-control" name="message" rows="5" placeholder=""></textarea>
+            <?php echo renderFormLabel($fieldId, 'Message', '', false, true); ?>
+            <textarea id="<?php echo $fieldId; ?>" class="form-control" name="message" rows="5" placeholder="" required aria-required="true"></textarea>
         </div>
     </div>
