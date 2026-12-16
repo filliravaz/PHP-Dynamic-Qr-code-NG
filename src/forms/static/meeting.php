@@ -3,8 +3,8 @@
         <div class="row">
             <div class="col-12 col-md-3">
                 <div class="form-group">
-                    <?php echo renderFormLabel('meeting-platform-select', 'Platform *'); ?>
-                    <select name="platform" class="form-control" id="meeting-platform-select">
+                    <?php echo renderFormLabel('meeting-platform-select', 'Platform', '', false, true); ?>
+                    <select name="platform" class="form-control" id="meeting-platform-select" required aria-required="true">
                         <option value="zoom">Zoom</option>
                         <option value="teams">Microsoft Teams</option>
                         <option value="facetime">FaceTime</option>

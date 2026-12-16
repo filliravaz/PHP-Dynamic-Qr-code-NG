@@ -1,4 +1,13 @@
+<?php
+if (!function_exists('renderRequiredFieldsLegend')) {
+    require_once BASE_PATH . '/helpers/helpers.php';
+}
+?>
 <fieldset>
+    <div class="col-sm-12">
+        <?php echo renderRequiredFieldsLegend(); ?>
+        <?php echo renderLiveAlertContainer('dynamic-form-error-summary', 'alert', 'form-validation-summary mb-3'); ?>
+    </div>
     <div class="col-sm-4">
         <div class="form-group">
             <label for="identifier">Redirect identifier</label>
@@ -9,16 +18,16 @@
 
     <div class="col-sm-4">
         <div class="form-group">
-            <label for="filename">Filename *</label>
+            <?php echo renderFormLabel('filename', 'Filename', '', false, true); ?>
             <p>N.B. You can change the name of the file visible in the table, however a new qr code will NOT be generated</p>
-            <input type="text" name="filename" value="<?php echo htmlspecialchars($edit ? $dynamic_qrcode['filename'] : '', ENT_QUOTES, 'UTF-8'); ?>" placeholder="Filename" class="form-control" required="required" id = "filename">
+            <input type="text" name="filename" value="<?php echo htmlspecialchars($edit ? $dynamic_qrcode['filename'] : '', ENT_QUOTES, 'UTF-8'); ?>" placeholder="Filename" class="form-control" required="required" aria-required="true" id="filename">
         </div> 
     </div>
     
     <div class="col-sm-4">
         <div class="form-group">
-            <label for="link">URL *</label>
-            <input type="url" pattern="https?://.*" name="link" value="<?php echo htmlspecialchars($edit ? $dynamic_qrcode['link'] : '', ENT_QUOTES, 'UTF-8'); ?>" placeholder="Link" class="form-control" required="required" id="link">
+            <?php echo renderFormLabel('link', 'URL', '', false, true); ?>
+            <input type="url" pattern="https?://.*" name="link" value="<?php echo htmlspecialchars($edit ? $dynamic_qrcode['link'] : '', ENT_QUOTES, 'UTF-8'); ?>" placeholder="Link" class="form-control" required="required" aria-required="true" id="link">
         </div>
     </div>
     
@@ -26,7 +35,7 @@
     <div class="col-sm-4">
         <?php
         echo renderRadioGroup(
-            'Redirect to url *',
+            'Redirect to url',
             'state',
             [
                 ['value' => 'enable', 'label' => 'Enable', 'id' => 'enable'],

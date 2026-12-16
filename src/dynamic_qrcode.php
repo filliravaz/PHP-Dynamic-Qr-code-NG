@@ -8,10 +8,19 @@ $dynamic_qrcode_instance = new DynamicQrcode();
 
 $edit = false;
 if($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["edit"]) && $_GET["edit"] == "true" && isset($_GET["id"])) {
+    if (!is_scalar($_GET["id"]) || filter_var($_GET["id"], FILTER_VALIDATE_INT) === false || (int)$_GET["id"] <= 0) {
+        withSessionWrite(function () {
+            $_SESSION['failure'] = "Qrcode not found";
+        });
+        header('Location: dynamic_qrcodes.php');
+        exit();
+    }
     $edit = true;
-    $dynamic_qrcode = $dynamic_qrcode_instance->getQrcode($_GET["id"]);
+    $dynamic_qrcode = $dynamic_qrcode_instance->getQrcode((int)$_GET["id"]);
     if ($_SESSION['type'] !== 'super' && (empty($dynamic_qrcode['id_owner']) || (int)$dynamic_qrcode['id_owner'] !== (int)$_SESSION['user_id'])) {
-        $_SESSION['failure'] = "You cannot edit this qrcode because it belongs to another user";
+        withSessionWrite(function () {
+            $_SESSION['failure'] = "You cannot edit this qrcode because it belongs to another user";
+        });
         header('Location: dynamic_qrcodes.php');
         exit();
     }
@@ -19,12 +28,24 @@ if($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["edit"]) && $_GET["edit"]
 
 if($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!validateCsrfToken()) {
-        $_SESSION['failure'] = "Invalid or missing CSRF token";
+        withSessionWrite(function () {
+            $_SESSION['failure'] = "Invalid or missing CSRF token";
+        });
         header('Location: dynamic_qrcodes.php');
         exit();
     }
 
+    // Release session lock before external QR HTTP fetch, file writes, and DB mutations
+    releaseSessionLock();
+
     if(isset($_POST["del_id"])) {
+        if (!is_scalar($_POST["del_id"])) {
+            withSessionWrite(function () {
+                $_SESSION['failure'] = "Qrcode not found";
+            });
+            header('Location: dynamic_qrcodes.php');
+            exit();
+        }
         $dynamic_qrcode_instance->deleteQrcode($_POST["del_id"]);
     } else if(isset($_POST["edit"])) {
         if(
@@ -34,8 +55,16 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
             isset($_POST["state"]) &&
             isset($_POST["id_owner"]) &&
             isset($_POST["id"])
-        )
+        ) {
+            if (!is_scalar($_POST["id"])) {
+                withSessionWrite(function () {
+                    $_SESSION['failure'] = "Qrcode not found";
+                });
+                header('Location: dynamic_qrcodes.php');
+                exit();
+            }
             $dynamic_qrcode_instance->editQrcode($_POST);
+        }
     } else {
         if(
             isset($_POST["foreground"]) &&
@@ -48,7 +77,11 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
             $dynamic_qrcode_instance->addQrcode($_POST);
     }
 }
+getCsrfToken();
+$flashMessages = consumeFlashMessages();
+releaseSessionLock();
 $pageTitle = $edit ? 'Edit Dynamic QR Code' : 'Add Dynamic QR Code';
+$pageAssets = ['validation'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -125,35 +158,21 @@ $pageTitle = $edit ? 'Edit Dynamic QR Code' : 'Add Dynamic QR Code';
 <!-- Page script -->
 <script type="text/javascript" nonce="<?php echo cspNonce(); ?>">
 $(document).ready(function(){
-   if ($('#dynamic_form').length && $.fn.validate) {
-   $('#dynamic_form').validate({
-       rules: {
-            filename: {
-                required: true,
-            },
-            link: {
-                required: true,
-                minlength: 3
-            },   
-        }
-    });
+   if ($('#dynamic_form').length && typeof window.initAccessibleValidation === 'function') {
+       window.initAccessibleValidation('#dynamic_form', {
+           summarySelector: '#dynamic-form-error-summary',
+           rules: {
+               filename: {
+                   required: true,
+               },
+               link: {
+                   required: true,
+                   minlength: 3
+               }
+           }
+       });
    }
 });
-</script>
-
-<script nonce="<?php echo cspNonce(); ?>">
-    $(function () {
-
-        //Colorpicker
-        $('.my-colorpicker1').colorpicker()
-        //color picker with addon
-        $('.my-colorpicker2').colorpicker()
-
-        $('.my-colorpicker2').on('colorpickerChange', function(event) {
-            $(this).find('.fa-square').css('color', event.color.toString());
-        });
-
-    })
 </script>
 </body>
 </html>

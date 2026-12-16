@@ -7,20 +7,23 @@
         <div class="card">
             <div class="card-body table-responsive p-0">
       <table class="table table-striped table-bordered">
-        <thead>
-            <tr>
-                <th><input type="checkbox" id="bulk-select-all" name="bulk-select" value="1"><label for="bulk-select-all" class="sr-only">Select all dynamic QR codes</label></th>
-                <th>ID</th>
-                <th>Owner</th>
-                <th>Filename</th>
-                <th>Unique redirect identifier</th>
-                <th>URL</th>
-                <th>Qr code</th>
-                <th>Scan</th>
-                <th>Status</th>
-                <th>Operations</th>
-            </tr>
-        </thead>
+        <?php
+        echo renderAccessibleTableHeader('Dynamic QR codes list', [
+            [
+                'label' => '<input type="checkbox" id="bulk-select-all" name="bulk-select" value="1"><label for="bulk-select-all" class="sr-only">Select all dynamic QR codes</label>',
+                'allow_html' => true,
+            ],
+            'ID',
+            'Owner',
+            'Filename',
+            'Unique redirect identifier',
+            'URL',
+            'Qr code',
+            'Scan',
+            'Status',
+            'Operations',
+        ]);
+        ?>
         <tbody>
             <?php foreach ($rows as $row): ?>
             <?php

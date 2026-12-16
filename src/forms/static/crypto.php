@@ -3,8 +3,8 @@
         <div class="row">
             <div class="col-12 col-md-3">
                 <div class="form-group">
-                    <?php echo renderFormLabel('crypto-currency-select', 'Cryptocurrency *'); ?>
-                    <select name="currency" class="form-control" id="crypto-currency-select">
+                    <?php echo renderFormLabel('crypto-currency-select', 'Cryptocurrency', '', false, true); ?>
+                    <select name="currency" class="form-control" id="crypto-currency-select" required aria-required="true">
                         <option value="ethereum">Ethereum (ETH)</option>
                         <option value="solana">Solana (SOL)</option>
                         <option value="monero">Monero (XMR)</option>
@@ -14,8 +14,8 @@
             <div class="col-12 col-md-6">
                 <div class="form-group">
                     <?php $fieldId = formScopedId('crypto', 'address'); ?>
-                    <?php echo renderFormLabel($fieldId, 'Wallet Address *'); ?>
-                    <input type="text" id="<?php echo $fieldId; ?>" name="address" class="form-control" placeholder="0x... or Solana/Monero public key" required="required">
+                    <?php echo renderFormLabel($fieldId, 'Wallet Address', '', false, true); ?>
+                    <input type="text" id="<?php echo $fieldId; ?>" name="address" class="form-control" placeholder="0x... or Solana/Monero public key" required="required" aria-required="true">
                 </div>
             </div>
             <div class="col-12 col-md-3">

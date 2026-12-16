@@ -15,10 +15,11 @@
                 <?php echo renderFormLabel('start', 'Date start: *'); ?>
                 <div class="input-group">
                     <div class="input-group-prepend">
-                      <span class="input-group-text"><i class="far fa-clock"></i></span>
+                      <span class="input-group-text"><i class="far fa-clock" aria-hidden="true"></i></span>
                     </div>
-                    <input type="text" name="start" value="" class="form-control float-right" id="start">
+                    <input type="datetime-local" name="start" value="" class="form-control" id="start" aria-describedby="start_hint">
                 </div><!-- /.input group -->
+                <small id="start_hint" class="form-text text-muted">Select or enter start date and time (YYYY-MM-DD HH:mm).</small>
             </div>
         </div>
         
@@ -27,10 +28,11 @@
                 <?php echo renderFormLabel('end', 'Date end: *'); ?>
                 <div class="input-group">
                     <div class="input-group-prepend">
-                      <span class="input-group-text"><i class="far fa-clock"></i></span>
+                      <span class="input-group-text"><i class="far fa-clock" aria-hidden="true"></i></span>
                     </div>
-                    <input type="text" name="end" value="" class="form-control float-right" id="end">
+                    <input type="datetime-local" name="end" value="" class="form-control" id="end" aria-describedby="end_hint">
                 </div><!-- /.input group -->
+                <small id="end_hint" class="form-text text-muted">Select or enter end date and time (YYYY-MM-DD HH:mm).</small>
             </div>
         </div>
 

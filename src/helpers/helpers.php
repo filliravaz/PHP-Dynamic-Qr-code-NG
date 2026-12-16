@@ -57,37 +57,122 @@ function isSafeRedirectUrl($url): bool {
 }
 
 /**
- * Regenerate CSRF token in session
+ * Release the active PHP session lock early so concurrent requests from the same user are not blocked.
+ *
+ * Session data remains readable in $_SESSION in memory after closing the lock.
  */
-function regenerateCsrfToken() {
-	if (session_status() === PHP_SESSION_NONE) {
-		session_start();
+if (!function_exists('releaseSessionLock')) {
+function releaseSessionLock(): void {
+	if (session_status() === PHP_SESSION_ACTIVE) {
+		session_write_close();
 	}
-	$_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-	return $_SESSION['csrf_token'];
+}
 }
 
 /**
- * Generate CSRF token and store it in session
+ * Execute a short-lived session mutation atomically and immediately release the session lock.
+ *
+ * Reopens the session if it was previously closed (only when headers have not yet been sent),
+ * invokes $callback, and guarantees session_write_close() in a finally block at the outermost call.
+ *
+ * @template T
+ * @param callable(): T $callback
+ * @return T
+ */
+if (!function_exists('withSessionWrite')) {
+function withSessionWrite(callable $callback) {
+	static $depth = 0;
+
+	if ($depth === 0 && session_status() === PHP_SESSION_NONE && !headers_sent()) {
+		session_start();
+	}
+
+	$depth++;
+	try {
+		return $callback();
+	} finally {
+		$depth--;
+		if ($depth === 0 && session_status() === PHP_SESSION_ACTIVE) {
+			session_write_close();
+		}
+	}
+}
+}
+
+/**
+ * Extract and clear flash messages from the session before releasing the lock or rendering HTML.
+ *
+ * Avoids reopening the session when none of the requested flash keys are present in $_SESSION.
+ *
+ * @param list<string> $keys Flash message keys to extract and clear.
+ * @return array<string, mixed> Extracted flash messages keyed by type.
+ */
+if (!function_exists('consumeFlashMessages')) {
+function consumeFlashMessages(array $keys = ['success', 'failure', 'info']): array {
+	$hasAny = false;
+	foreach ($keys as $key) {
+		if (isset($_SESSION[$key])) {
+			$hasAny = true;
+			break;
+		}
+	}
+
+	if (!$hasAny) {
+		return [];
+	}
+
+	return withSessionWrite(function () use ($keys): array {
+		$messages = [];
+		foreach ($keys as $key) {
+			if (isset($_SESSION[$key])) {
+				$messages[$key] = $_SESSION[$key];
+				unset($_SESSION[$key]);
+			}
+		}
+		return $messages;
+	});
+}
+}
+
+/**
+ * Regenerate CSRF token in session and immediately release the session lock.
+ */
+function regenerateCsrfToken() {
+	return withSessionWrite(function () {
+		$_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+		return $_SESSION['csrf_token'];
+	});
+}
+
+/**
+ * Return the CSRF token from memory, initializing it atomically if missing.
  */
 if (!function_exists('getCsrfToken')) {
 function getCsrfToken() {
-	if (session_status() === PHP_SESSION_NONE) {
-		session_start();
+	if (!empty($_SESSION['csrf_token']) && is_string($_SESSION['csrf_token'])) {
+		return $_SESSION['csrf_token'];
 	}
-	if (empty($_SESSION['csrf_token'])) {
-		$_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-	}
-	return $_SESSION['csrf_token'];
+	return withSessionWrite(function () {
+		if (empty($_SESSION['csrf_token']) || !is_string($_SESSION['csrf_token'])) {
+			$_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+		}
+		return $_SESSION['csrf_token'];
+	});
 }
 }
 
 /**
- * Validate CSRF token from request and optionally rotate it (defaults to true)
+ * Validate CSRF token from request and optionally rotate it (defaults to true).
  */
 function validateCsrfToken($token = null, $rotate = true) {
-	if (session_status() === PHP_SESSION_NONE) {
+	$startedHere = false;
+	if (
+		session_status() === PHP_SESSION_NONE &&
+		(!isset($_SESSION) || !array_key_exists('csrf_token', $_SESSION)) &&
+		!headers_sent()
+	) {
 		session_start();
+		$startedHere = true;
 	}
 	if ($token === null) {
 		$token = $_POST['csrf_token'] ?? '';
@@ -99,10 +184,15 @@ function validateCsrfToken($token = null, $rotate = true) {
 		$token === '' ||
 		!hash_equals($_SESSION['csrf_token'], $token)
 	) {
+		if ($startedHere) {
+			releaseSessionLock();
+		}
 		return false;
 	}
 	if ($rotate) {
 		regenerateCsrfToken();
+	} elseif ($startedHere) {
+		releaseSessionLock();
 	}
 	return true;
 }
@@ -383,7 +473,8 @@ function checkLoginRateLimit($username, $ip, $maxAttempts = 5, $decayMinutes = 1
                 PRIMARY KEY (`id`),
                 KEY `idx_ip_time` (`ip_address`, `attempted_at`),
                 KEY `idx_user_time` (`username`, `attempted_at`),
-                KEY `idx_user_ip_time` (`username`, `ip_address`, `attempted_at`)
+                KEY `idx_user_ip_time` (`username`, `ip_address`, `attempted_at`),
+                KEY `idx_attempted_at` (`attempted_at`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         };
 
@@ -801,20 +892,349 @@ function renderStaticQrFormOpen(string $type): string {
 }
 
 /**
+ * Render a concise required-fields legend explaining the '*' marker convention
+ * per WCAG 2.2 SC 3.3.2 (Labels or Instructions) and Technique G131.
+ *
+ * @param string $class Optional additional CSS classes.
+ * @return string HTML markup for the required-fields legend.
+ */
+function renderRequiredFieldsLegend(string $class = ''): string {
+    $classes = ['form-text', 'text-muted', 'small', 'mb-3'];
+    $trimmed = trim($class);
+    if ($trimmed !== '') {
+        $classes[] = htmlspecialchars($trimmed, ENT_QUOTES, 'UTF-8');
+    }
+
+    return '<p class="' . implode(' ', $classes) . '">Fields marked with <span aria-hidden="true">*</span><span class="sr-only">an asterisk</span> are required.</p>';
+}
+
+/**
  * Render an explicit <label for="..."> element per WCAG 2.2 Technique H44.
  *
  * @param string $forId The target control's HTML id attribute.
  * @param string $labelText Visible (or .sr-only) label text.
  * @param string $class Optional CSS class attribute.
  * @param bool $allowHtml Whether $labelText already contains safe HTML markup.
+ * @param bool $required Whether to append an aria-hidden visual '*' marker.
  * @return string HTML markup for the <label> element.
  */
-function renderFormLabel(string $forId, string $labelText, string $class = '', bool $allowHtml = false): string {
+function renderFormLabel(string $forId, string $labelText, string $class = '', bool $allowHtml = false, bool $required = false): string {
     $forAttr = htmlspecialchars($forId, ENT_QUOTES, 'UTF-8');
     $classAttr = $class !== '' ? ' class="' . htmlspecialchars($class, ENT_QUOTES, 'UTF-8') . '"' : '';
     $content = $allowHtml ? $labelText : htmlspecialchars($labelText, ENT_QUOTES, 'UTF-8');
+    if ($required) {
+        $content .= ' <span aria-hidden="true">*</span>';
+    }
 
     return '<label' . $classAttr . ' for="' . $forAttr . '">' . $content . '</label>';
+}
+
+/**
+ * Return the allowlist of WCAG 2.2 Input Purposes autocomplete tokens.
+ *
+ * @see https://www.w3.org/TR/WCAG22/#input-purposes
+ * @return array<int, string>
+ */
+function getWcagAutocompleteTokens(): array {
+    return [
+        'name',
+        'honorific-prefix',
+        'given-name',
+        'additional-name',
+        'family-name',
+        'honorific-suffix',
+        'nickname',
+        'organization-title',
+        'username',
+        'new-password',
+        'current-password',
+        'organization',
+        'street-address',
+        'address-line1',
+        'address-line2',
+        'address-line3',
+        'address-level4',
+        'address-level3',
+        'address-level2',
+        'address-level1',
+        'country',
+        'country-name',
+        'postal-code',
+        'cc-name',
+        'cc-given-name',
+        'cc-additional-name',
+        'cc-family-name',
+        'cc-number',
+        'cc-exp',
+        'cc-exp-month',
+        'cc-exp-year',
+        'cc-csc',
+        'cc-type',
+        'transaction-currency',
+        'transaction-amount',
+        'language',
+        'bday',
+        'bday-day',
+        'bday-month',
+        'bday-year',
+        'sex',
+        'url',
+        'photo',
+        'tel',
+        'tel-country-code',
+        'tel-national',
+        'tel-area-code',
+        'tel-local',
+        'tel-local-prefix',
+        'tel-local-suffix',
+        'tel-extension',
+        'email',
+        'impp',
+    ];
+}
+
+/**
+ * Validate and normalize a WCAG 2.2 / HTML autofill autocomplete attribute value.
+ *
+ * Supports optional `section-*`, optional `shipping`/`billing`, optional contact
+ * type modifier (`home`, `work`, `mobile`, `fax`, `pager`) for contact fields,
+ * and a required final token from getWcagAutocompleteTokens().
+ *
+ * @param string $autocomplete Raw autocomplete token sequence.
+ * @return string Normalized autocomplete attribute value.
+ * @throws InvalidArgumentException If the token sequence is not valid per WCAG 2.2.
+ */
+function validateWcagAutocomplete(string $autocomplete): string {
+    $trimmed = trim($autocomplete);
+    if ($trimmed === '') {
+        throw new InvalidArgumentException('Autocomplete token must not be empty.');
+    }
+
+    $parts = preg_split('/\s+/', strtolower($trimmed));
+    if (!is_array($parts) || count($parts) === 0) {
+        throw new InvalidArgumentException('Invalid autocomplete token.');
+    }
+
+    $index = 0;
+    $count = count($parts);
+
+    if ($index < $count && strpos($parts[$index], 'section-') === 0) {
+        if (!preg_match('/^section-[a-z0-9_-]+$/', $parts[$index])) {
+            throw new InvalidArgumentException('Invalid autocomplete section token: ' . $parts[$index]);
+        }
+        $index++;
+    }
+
+    if ($index < $count && in_array($parts[$index], ['shipping', 'billing'], true)) {
+        $index++;
+    }
+
+    $contactModifiers = ['home', 'work', 'mobile', 'fax', 'pager'];
+    $hasContactModifier = false;
+    if ($index < $count && in_array($parts[$index], $contactModifiers, true)) {
+        $hasContactModifier = true;
+        $index++;
+    }
+
+    if ($index !== $count - 1) {
+        throw new InvalidArgumentException('Invalid autocomplete token sequence: ' . $autocomplete);
+    }
+
+    $fieldToken = $parts[$index];
+    $allowedTokens = getWcagAutocompleteTokens();
+    if (!in_array($fieldToken, $allowedTokens, true)) {
+        throw new InvalidArgumentException('Unsupported WCAG 2.2 autocomplete token: ' . $fieldToken);
+    }
+
+    if ($hasContactModifier) {
+        $contactTokens = [
+            'tel',
+            'tel-country-code',
+            'tel-national',
+            'tel-area-code',
+            'tel-local',
+            'tel-local-prefix',
+            'tel-local-suffix',
+            'tel-extension',
+            'email',
+            'impp',
+        ];
+        if (!in_array($fieldToken, $contactTokens, true)) {
+            throw new InvalidArgumentException('Contact modifier is only valid for contact autocomplete tokens: ' . $autocomplete);
+        }
+    }
+
+    return implode(' ', $parts);
+}
+
+/**
+ * Render an accessible labeled <input> with optional Bootstrap input-group addons
+ * and validated WCAG 2.2 autocomplete attribute per Techniques H44 and H98.
+ *
+ * @param string $scope Form or tab scope (e.g. 'vcard', 'mecard', 'telegram').
+ * @param string $field Field slug used for default id and name attributes.
+ * @param string $labelText Visible label text.
+ * @param array{
+ *     type?: string,
+ *     id?: string,
+ *     name?: string,
+ *     value?: string|null,
+ *     placeholder?: string|null,
+ *     class?: string,
+ *     autocomplete?: string|null,
+ *     required?: bool,
+ *     maxlength?: int|string|null,
+ *     pattern?: string|null,
+ *     title?: string|null,
+ *     prepend?: string|null,
+ *     prepend_html?: bool,
+ *     append?: string|null,
+ *     append_html?: bool,
+ *     label_class?: string,
+ *     label_allow_html?: bool
+ * } $options Rendering options.
+ * @return string HTML markup for the <label> and <input> (or .input-group).
+ */
+function renderFormInput(string $scope, string $field, string $labelText, array $options = []): string {
+    $id = isset($options['id']) && $options['id'] !== ''
+        ? (string)$options['id']
+        : formScopedId($scope, $field);
+    $name = isset($options['name']) && $options['name'] !== ''
+        ? (string)$options['name']
+        : $field;
+    $type = isset($options['type']) && $options['type'] !== ''
+        ? (string)$options['type']
+        : 'text';
+    $class = isset($options['class'])
+        ? (string)$options['class']
+        : 'form-control';
+    $labelClass = isset($options['label_class']) ? (string)$options['label_class'] : '';
+    $labelAllowHtml = !empty($options['label_allow_html']);
+
+    $attrs = [
+        'type="' . htmlspecialchars($type, ENT_QUOTES, 'UTF-8') . '"',
+        'id="' . htmlspecialchars($id, ENT_QUOTES, 'UTF-8') . '"',
+        'name="' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '"',
+    ];
+
+    if (array_key_exists('value', $options) && $options['value'] !== null) {
+        $attrs[] = 'value="' . htmlspecialchars((string)$options['value'], ENT_QUOTES, 'UTF-8') . '"';
+    }
+
+    if (array_key_exists('placeholder', $options) && $options['placeholder'] !== null) {
+        $attrs[] = 'placeholder="' . htmlspecialchars((string)$options['placeholder'], ENT_QUOTES, 'UTF-8') . '"';
+    }
+
+    if ($class !== '') {
+        $attrs[] = 'class="' . htmlspecialchars($class, ENT_QUOTES, 'UTF-8') . '"';
+    }
+
+    if (isset($options['autocomplete']) && $options['autocomplete'] !== '') {
+        $validatedAutocomplete = validateWcagAutocomplete((string)$options['autocomplete']);
+        $attrs[] = 'autocomplete="' . htmlspecialchars($validatedAutocomplete, ENT_QUOTES, 'UTF-8') . '"';
+    }
+
+    if (isset($options['maxlength']) && $options['maxlength'] !== '') {
+        $attrs[] = 'maxlength="' . htmlspecialchars((string)$options['maxlength'], ENT_QUOTES, 'UTF-8') . '"';
+    }
+
+    if (!empty($options['required'])) {
+        $attrs[] = 'required="required"';
+    }
+
+    if (isset($options['pattern']) && $options['pattern'] !== '') {
+        $attrs[] = 'pattern="' . htmlspecialchars((string)$options['pattern'], ENT_QUOTES, 'UTF-8') . '"';
+    }
+
+    if (isset($options['title']) && $options['title'] !== '') {
+        $attrs[] = 'title="' . htmlspecialchars((string)$options['title'], ENT_QUOTES, 'UTF-8') . '"';
+    }
+
+    $inputHtml = '<input ' . implode(' ', $attrs) . '>';
+
+    $hasPrepend = isset($options['prepend']) && $options['prepend'] !== '';
+    $hasAppend = isset($options['append']) && $options['append'] !== '';
+
+    if ($hasPrepend || $hasAppend) {
+        $groupHtml = '<div class="input-group">' . "\n";
+        if ($hasPrepend) {
+            $prependContent = !empty($options['prepend_html'])
+                ? (string)$options['prepend']
+                : htmlspecialchars((string)$options['prepend'], ENT_QUOTES, 'UTF-8');
+            $groupHtml .= '    <div class="input-group-prepend">' . "\n"
+                . '        <span class="input-group-text">' . $prependContent . '</span>' . "\n"
+                . '    </div>' . "\n";
+        }
+        $groupHtml .= '    ' . $inputHtml . "\n";
+        if ($hasAppend) {
+            $appendContent = !empty($options['append_html'])
+                ? (string)$options['append']
+                : htmlspecialchars((string)$options['append'], ENT_QUOTES, 'UTF-8');
+            $groupHtml .= '    <div class="input-group-append">' . "\n"
+                . '        <span class="input-group-text">' . $appendContent . '</span>' . "\n"
+                . '    </div>' . "\n";
+        }
+        $groupHtml .= '</div>';
+        $controlHtml = $groupHtml;
+    } else {
+        $controlHtml = $inputHtml;
+    }
+
+    return renderFormLabel($id, $labelText, $labelClass, $labelAllowHtml) . "\n" . $controlHtml;
+}
+
+/**
+ * Render the shared country code <select> and national phone number <input>
+ * field pair for Phone, SMS, and WhatsApp static QR forms.
+ *
+ * The country_code <select> intentionally renders empty with
+ * data-country-code-select="1" so it is lazily populated from
+ * <template id="country-code-options"> when the tab is activated.
+ *
+ * @param string $scope Form or tab scope ('phone', 'sms', 'whatsapp').
+ * @param array{
+ *     col_class?: string,
+ *     country_label?: string,
+ *     phone_label?: string
+ * } $options Optional rendering overrides.
+ * @return string HTML markup for the two-column phone field pair.
+ */
+function renderPhoneFieldPair(string $scope, array $options = []): string {
+    $colClass = isset($options['col_class']) && $options['col_class'] !== ''
+        ? (string)$options['col_class']
+        : 'col-6 col-md-3';
+    $countryLabel = isset($options['country_label']) && $options['country_label'] !== ''
+        ? (string)$options['country_label']
+        : 'Country Code *';
+    $phoneLabel = isset($options['phone_label']) && $options['phone_label'] !== ''
+        ? (string)$options['phone_label']
+        : 'Phone number *';
+
+    $escapedColClass = htmlspecialchars($colClass, ENT_QUOTES, 'UTF-8');
+    $countryCodeId = formScopedId($scope, 'country_code');
+    $countryAutocomplete = validateWcagAutocomplete('tel-country-code');
+
+    $countryColumn = '<div class="' . $escapedColClass . '">' . "\n"
+        . '    <div class="form-group">' . "\n"
+        . '        ' . renderFormLabel($countryCodeId, $countryLabel) . "\n"
+        . '        <select id="' . htmlspecialchars($countryCodeId, ENT_QUOTES, 'UTF-8') . '" name="country_code" class="form-control" data-country-code-select="1" autocomplete="' . htmlspecialchars($countryAutocomplete, ENT_QUOTES, 'UTF-8') . '"></select>' . "\n"
+        . '    </div>' . "\n"
+        . '</div>';
+
+    $phoneControl = renderFormInput($scope, 'phone_number', $phoneLabel, [
+        'type' => 'tel',
+        'value' => '',
+        'placeholder' => '',
+        'autocomplete' => 'tel-national',
+    ]);
+
+    $phoneColumn = '<div class="' . $escapedColClass . '">' . "\n"
+        . '    <div class="form-group">' . "\n"
+        . '        ' . str_replace("\n", "\n        ", $phoneControl) . "\n"
+        . '    </div>' . "\n"
+        . '</div>';
+
+    return $countryColumn . "\n" . $phoneColumn;
 }
 
 /**
@@ -833,9 +1253,13 @@ function renderRadioGroup(string $legendText, string $name, array $options, ?str
     $required = !empty($config['required']);
     $groupClass = isset($config['group_class']) ? (string)$config['group_class'] : 'form-group';
 
+    $legendContent = htmlspecialchars($legendText, ENT_QUOTES, 'UTF-8');
+    if ($required && substr(rtrim($legendText), -1) !== '*') {
+        $legendContent .= ' <span aria-hidden="true">*</span>';
+    }
     $html = '<fieldset class="border-0 p-0 m-0">' . "\n";
     $html .= '    <legend class="col-form-label font-weight-bold p-0 mb-2" style="font-size: 1rem;">'
-        . htmlspecialchars($legendText, ENT_QUOTES, 'UTF-8')
+        . $legendContent
         . '</legend>' . "\n";
     $html .= '    <div class="' . htmlspecialchars($groupClass, ENT_QUOTES, 'UTF-8') . '">' . "\n";
 
@@ -850,7 +1274,7 @@ function renderRadioGroup(string $legendText, string $name, array $options, ?str
             : formScopedId($name, $val);
 
         $checkedAttr = ($selectedValue !== null && (string)$selectedValue === $val) ? ' checked' : '';
-        $requiredAttr = $required ? ' required="required"' : '';
+        $requiredAttr = $required ? ' required="required" aria-required="true"' : '';
 
         $html .= '        <div class="' . $wrapperClass . '">' . "\n";
         $html .= '            <input class="form-check-input" type="radio" name="' . $escapedName . '" value="'
@@ -878,6 +1302,7 @@ function renderRadioGroup(string $legendText, string $name, array $options, ?str
  *     users?: array<int, array<string, mixed>>|null,
  *     col_class?: string,
  *     label?: string,
+ *     required?: bool,
  *     is_super?: bool,
  *     fallback_user_id?: int,
  *     preserve_unavailable?: bool
@@ -905,7 +1330,8 @@ function renderOwnerSelect(array $options = []): string {
     }
     $emptyLabel = isset($options['empty_label']) ? (string)$options['empty_label'] : 'Unassigned (superuser only)';
     $colClass = isset($options['col_class']) ? (string)$options['col_class'] : 'col-sm-4';
-    $label = isset($options['label']) ? (string)$options['label'] : 'Owner *';
+    $required = !empty($options['required']);
+    $label = isset($options['label']) ? (string)$options['label'] : 'Owner';
     $preserveUnavailable = array_key_exists('preserve_unavailable', $options) ? (bool)$options['preserve_unavailable'] : true;
 
     $users = $options['users'] ?? null;
@@ -918,10 +1344,11 @@ function renderOwnerSelect(array $options = []): string {
     }
 
     $escapedId = htmlspecialchars($id, ENT_QUOTES, 'UTF-8');
+    $requiredAttr = $required ? ' required="required" aria-required="true"' : '';
     $html = '<div class="' . htmlspecialchars($colClass, ENT_QUOTES, 'UTF-8') . '">' . "\n";
     $html .= '    <div class="form-group">' . "\n";
-    $html .= '        ' . renderFormLabel($id, $label) . "\n";
-    $html .= '        <select name="id_owner" id="' . $escapedId . '" class="form-control">' . "\n";
+    $html .= '        ' . renderFormLabel($id, $label, '', false, $required) . "\n";
+    $html .= '        <select name="id_owner" id="' . $escapedId . '" class="form-control"' . $requiredAttr . '>' . "\n";
     $html .= '            <option value=""' . ($selectedId === null ? ' selected' : '') . '>'
         . htmlspecialchars($emptyLabel, ENT_QUOTES, 'UTF-8') . '</option>' . "\n";
 
@@ -999,6 +1426,67 @@ function renderTableRowActions(array $config): string {
             . '<span class="sr-only">' . $downloadLabel . '</span>'
             . '</a>';
     }
+
+    return $html;
+}
+
+/**
+ * Render an accessible table <caption> and <thead> with mandatory scope="col" on all header cells
+ * per WCAG 2.2 SC 1.3.1 (Techniques H39, H63, G115).
+ *
+ * Each column entry in $columns may be either:
+ * - string: plain text header label (HTML-escaped)
+ * - array: [
+ *     'label' => string,        // Header text or HTML content
+ *     'allow_html' => bool,     // Optional: true when 'label' contains safe HTML (default: false)
+ *     'width' => string,        // Optional: HTML width attribute (e.g. '5%')
+ *     'class' => string,        // Optional: CSS class attribute
+ *   ]
+ *
+ * @param string $caption Descriptive table caption text (HTML-escaped).
+ * @param array<int, string|array{label: string, allow_html?: bool, width?: string, class?: string}> $columns Column definitions.
+ * @param array{caption_class?: string} $options Optional settings (default caption_class: 'sr-only').
+ * @return string HTML markup for <caption> and <thead>.
+ */
+function renderAccessibleTableHeader(string $caption, array $columns, array $options = []): string {
+    $captionClass = array_key_exists('caption_class', $options)
+        ? trim((string)$options['caption_class'])
+        : 'sr-only';
+    $captionClassAttr = $captionClass !== ''
+        ? ' class="' . htmlspecialchars($captionClass, ENT_QUOTES, 'UTF-8') . '"'
+        : '';
+
+    $html = '<caption' . $captionClassAttr . '>'
+        . htmlspecialchars($caption, ENT_QUOTES, 'UTF-8')
+        . '</caption>' . "\n";
+    $html .= '        <thead>' . "\n";
+    $html .= '            <tr>' . "\n";
+
+    foreach ($columns as $column) {
+        $label = '';
+        $allowHtml = false;
+        $widthAttr = '';
+        $classAttr = '';
+
+        if (is_array($column)) {
+            $label = (string)($column['label'] ?? '');
+            $allowHtml = !empty($column['allow_html']);
+            if (isset($column['width']) && trim((string)$column['width']) !== '') {
+                $widthAttr = ' width="' . htmlspecialchars(trim((string)$column['width']), ENT_QUOTES, 'UTF-8') . '"';
+            }
+            if (isset($column['class']) && trim((string)$column['class']) !== '') {
+                $classAttr = ' class="' . htmlspecialchars(trim((string)$column['class']), ENT_QUOTES, 'UTF-8') . '"';
+            }
+        } else {
+            $label = (string)$column;
+        }
+
+        $content = $allowHtml ? $label : htmlspecialchars($label, ENT_QUOTES, 'UTF-8');
+        $html .= '                <th scope="col"' . $widthAttr . $classAttr . '>' . $content . '</th>' . "\n";
+    }
+
+    $html .= '            </tr>' . "\n";
+    $html .= '        </thead>';
 
     return $html;
 }
@@ -1099,4 +1587,158 @@ function renderLiveAlertContainer(string $id = 'err-msg', string $role = 'alert'
         : '';
 
     return '<div id="' . $safeId . '"' . $classAttr . ' role="' . $safeRole . '" aria-atomic="true"></div>';
+}
+
+/**
+ * Render ARIA validation attributes (aria-invalid and aria-describedby) for a form control
+ * when server-side field validation fails (WCAG 2.2 SC 3.3.1, ARIA21).
+ *
+ * @param string               $fieldId          HTML id of the form control.
+ * @param array<string,string> $fieldErrors      Map of field key => error message.
+ * @param string|null          $fieldKey         Key in $fieldErrors (defaults to $fieldId).
+ * @param array<int,string>    $extraDescribedBy Additional element IDs to include in aria-describedby.
+ * @return string Space-prefixed HTML attribute string, or empty string if none apply.
+ */
+function renderFieldValidationAttrs(string $fieldId, array $fieldErrors, ?string $fieldKey = null, array $extraDescribedBy = []): string {
+    $key = ($fieldKey !== null && $fieldKey !== '') ? $fieldKey : $fieldId;
+    $hasError = isset($fieldErrors[$key]) && trim((string)$fieldErrors[$key]) !== '';
+
+    $describedBy = [];
+    foreach ($extraDescribedBy as $idToken) {
+        $trimmed = trim((string)$idToken);
+        if ($trimmed !== '') {
+            $describedBy[] = $trimmed;
+        }
+    }
+
+    $attrs = '';
+    if ($hasError) {
+        $attrs .= ' aria-invalid="true"';
+        $describedBy[] = $fieldId . '-error';
+    }
+
+    if (!empty($describedBy)) {
+        $uniqueIds = array_values(array_unique($describedBy));
+        $attrs .= ' aria-describedby="' . htmlspecialchars(implode(' ', $uniqueIds), ENT_QUOTES, 'UTF-8') . '"';
+    }
+
+    return $attrs;
+}
+
+/**
+ * Render an inline Bootstrap 4 .invalid-feedback error message linked to a form control
+ * via its deterministic "{$fieldId}-error" ID (WCAG 2.2 SC 3.3.1, ARIA21).
+ *
+ * @param string               $fieldId     HTML id of the form control.
+ * @param array<string,string> $fieldErrors Map of field key => error message.
+ * @param string|null          $fieldKey    Key in $fieldErrors (defaults to $fieldId).
+ * @param bool                 $forceBlock  Add 'd-block' so feedback displays outside .input-group.
+ * @return string HTML markup for the inline error message, or empty string when no error exists.
+ */
+function renderFieldErrorFeedback(string $fieldId, array $fieldErrors, ?string $fieldKey = null, bool $forceBlock = true): string {
+    $key = ($fieldKey !== null && $fieldKey !== '') ? $fieldKey : $fieldId;
+    if (!isset($fieldErrors[$key]) || trim((string)$fieldErrors[$key]) === '') {
+        return '';
+    }
+
+    $errorId = htmlspecialchars($fieldId . '-error', ENT_QUOTES, 'UTF-8');
+    $classes = $forceBlock ? 'invalid-feedback d-block' : 'invalid-feedback';
+
+    return '<div id="' . $errorId . '" class="' . $classes . '">'
+        . htmlspecialchars((string)$fieldErrors[$key], ENT_QUOTES, 'UTF-8')
+        . '</div>';
+}
+
+/**
+ * Render a top role="alert" validation error summary with jump links to failing fields
+ * (WCAG 2.2 SC 3.3.1, SC 4.1.3, ARIA19, G83, G139).
+ *
+ * @param array<int,string>    $generalErrors Non-field error messages.
+ * @param array<string,string> $fieldErrors   Map of field HTML id => error message.
+ * @param array<string,string> $fieldLabels   Optional map of field HTML id => human-readable label.
+ * @param array<string,mixed>  $options       Optional settings ('dismissible' => bool, 'class' => string).
+ * @return string HTML markup for the error summary alert, or empty string if no errors exist.
+ */
+function renderErrorSummaryAlert(array $generalErrors, array $fieldErrors = [], array $fieldLabels = [], array $options = []): string {
+    $cleanGeneral = [];
+    foreach ($generalErrors as $msg) {
+        $trimmed = trim((string)$msg);
+        if ($trimmed !== '') {
+            $cleanGeneral[] = $trimmed;
+        }
+    }
+
+    $cleanFields = [];
+    foreach ($fieldErrors as $fieldId => $msg) {
+        $trimmed = trim((string)$msg);
+        if ($trimmed !== '') {
+            $cleanFields[(string)$fieldId] = $trimmed;
+        }
+    }
+
+    $totalCount = count($cleanGeneral) + count($cleanFields);
+    if ($totalCount === 0) {
+        return '';
+    }
+
+    $dismissible = array_key_exists('dismissible', $options) ? (bool)$options['dismissible'] : false;
+    $classes = ['alert', 'alert-danger'];
+    if ($dismissible) {
+        $classes[] = 'alert-dismissible';
+    }
+    if (!empty($options['class']) && is_string($options['class'])) {
+        $extraClass = trim($options['class']);
+        if ($extraClass !== '') {
+            $classes[] = htmlspecialchars($extraClass, ENT_QUOTES, 'UTF-8');
+        }
+    }
+
+    $heading = $totalCount === 1
+        ? 'Please fix the following error:'
+        : sprintf('Please fix the following %d errors:', $totalCount);
+
+    $html = '<div class="' . implode(' ', $classes) . '" role="alert">';
+    if ($dismissible) {
+        $html .= '<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>';
+    }
+    $html .= '<p class="mb-1 font-weight-bold"><i class="fas fa-exclamation-circle mr-1" aria-hidden="true"></i>'
+        . htmlspecialchars($heading, ENT_QUOTES, 'UTF-8') . '</p>';
+    $html .= '<ul class="mb-0 pl-3">';
+
+    foreach ($cleanGeneral as $msg) {
+        $html .= '<li>' . htmlspecialchars($msg, ENT_QUOTES, 'UTF-8') . '</li>';
+    }
+
+    foreach ($cleanFields as $fieldId => $msg) {
+        $safeHref = '#' . htmlspecialchars($fieldId, ENT_QUOTES, 'UTF-8');
+        $label = isset($fieldLabels[$fieldId]) && trim((string)$fieldLabels[$fieldId]) !== ''
+            ? trim((string)$fieldLabels[$fieldId]) . ': '
+            : '';
+        $html .= '<li><a href="' . $safeHref . '" class="alert-link text-white" style="text-decoration: underline;">'
+            . htmlspecialchars($label . $msg, ENT_QUOTES, 'UTF-8')
+            . '</a></li>';
+    }
+
+    $html .= '</ul></div>';
+
+    return $html;
+}
+
+/**
+ * Determine the optimal ZipArchive compression method for a bulk-downloaded QR file.
+ *
+ * Already-compressed raster image formats (PNG, JPEG, WebP, GIF) use CM_STORE to avoid
+ * redundant CPU work during archive creation, while uncompressed vector formats (SVG, EPS)
+ * and unknown extensions keep CM_DEFLATE.
+ *
+ * @param string $extension File extension (with or without surrounding whitespace, any case).
+ * @return int ZipArchive::CM_STORE or ZipArchive::CM_DEFLATE.
+ */
+function getBulkZipCompressionMethod(string $extension): int {
+    $normalized = strtolower(trim($extension));
+    if (in_array($normalized, ['png', 'jpg', 'jpeg', 'webp', 'gif'], true)) {
+        return ZipArchive::CM_STORE;
+    }
+
+    return ZipArchive::CM_DEFLATE;
 }

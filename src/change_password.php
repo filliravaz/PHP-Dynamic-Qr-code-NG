@@ -3,7 +3,13 @@ require_once 'config/config.php';
 session_start();
 require_once BASE_PATH . '/includes/auth_validate.php';
 
-$errors = [];
+$generalErrors = [];
+$fieldErrors = [];
+$fieldLabels = [
+    'current_password' => 'Current Password',
+    'new_password'     => 'New Password',
+    'confirm_password' => 'Confirm New Password',
+];
 $isFirstLogin = !empty($_SESSION['must_change_password']);
 
 $pwAttempts = (int)($_SESSION['pwd_change_attempts'] ?? 0);
@@ -11,7 +17,11 @@ $pwStart = (int)($_SESSION['pwd_change_start'] ?? time());
 
 // If the 15-minute window has expired, clear session counters and reinitialize
 if ((time() - $pwStart) >= 900) {
-    unset($_SESSION['pwd_change_attempts'], $_SESSION['pwd_change_start']);
+    if (isset($_SESSION['pwd_change_attempts']) || isset($_SESSION['pwd_change_start'])) {
+        withSessionWrite(function () {
+            unset($_SESSION['pwd_change_attempts'], $_SESSION['pwd_change_start']);
+        });
+    }
     $pwAttempts = 0;
     $pwStart = time();
 }
@@ -20,11 +30,14 @@ $isRateLimited = ($pwAttempts >= 5);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($isRateLimited) {
+        releaseSessionLock();
         usleep(250000);
-        $errors[] = 'Too many failed password change attempts. Please wait 15 minutes before trying again.';
+        $generalErrors[] = 'Too many failed password change attempts. Please wait 15 minutes before trying again.';
     } elseif (!validateCsrfToken()) {
-        $errors[] = 'Invalid or expired CSRF token. Please try again.';
+        releaseSessionLock();
+        $generalErrors[] = 'Invalid or expired CSRF token. Please try again.';
     } else {
+        releaseSessionLock();
         $current_password = (string)($_POST['current_password'] ?? '');
         $new_password     = (string)($_POST['new_password'] ?? '');
         $confirm_password = (string)($_POST['confirm_password'] ?? '');
@@ -34,18 +47,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $user = $db->getOne('users');
 
         if (!$user || !password_verify($current_password, $user['password'])) {
-            $_SESSION['pwd_change_attempts'] = $pwAttempts + 1;
-            if (empty($_SESSION['pwd_change_start'])) {
-                $_SESSION['pwd_change_start'] = time();
-            }
+            withSessionWrite(function () use ($pwAttempts) {
+                $_SESSION['pwd_change_attempts'] = $pwAttempts + 1;
+                if (empty($_SESSION['pwd_change_start'])) {
+                    $_SESSION['pwd_change_start'] = time();
+                }
+            });
             usleep(250000);
-            $errors[] = 'Current password is incorrect.';
+            $fieldErrors['current_password'] = 'Current password is incorrect.';
         } elseif (strlen($new_password) < 8) {
-            $errors[] = 'New password must be at least 8 characters long.';
+            $fieldErrors['new_password'] = 'New password must be at least 8 characters long.';
         } elseif ($new_password !== $confirm_password) {
-            $errors[] = 'New password and confirmation do not match.';
+            $fieldErrors['confirm_password'] = 'New password and confirmation do not match.';
         } elseif (password_verify($new_password, $user['password'])) {
-            $errors[] = 'New password cannot be the same as your current or default password.';
+            $fieldErrors['new_password'] = 'New password cannot be the same as your current or default password.';
         } else {
             $newHash = password_hash($new_password, PASSWORD_DEFAULT);
             $newSessionVersion = (int)($user['session_version'] ?? 1) + 1;
@@ -61,18 +76,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($updated) {
                 clearAuthCookie();
-                session_regenerate_id(true);
-                $_SESSION['session_version'] = $newSessionVersion;
-                unset($_SESSION['must_change_password'], $_SESSION['pwd_change_attempts'], $_SESSION['pwd_change_start']);
-                $_SESSION['success'] = 'Password changed successfully! You may now access the application.';
+                withSessionWrite(function () use ($newSessionVersion) {
+                    session_regenerate_id(true);
+                    $_SESSION['session_version'] = $newSessionVersion;
+                    unset($_SESSION['must_change_password'], $_SESSION['pwd_change_attempts'], $_SESSION['pwd_change_start']);
+                    $_SESSION['success'] = 'Password changed successfully! You may now access the application.';
+                });
                 header('Location: index.php');
                 exit;
             } else {
-                $errors[] = 'Failed to update password. Please try again.';
+                $generalErrors[] = 'Failed to update password. Please try again.';
             }
         }
     }
 }
+getCsrfToken();
+releaseSessionLock();
 $pageTitle = 'Change Password';
 ?>
 <!DOCTYPE html>
@@ -107,41 +126,45 @@ $pageTitle = 'Change Password';
                 <p class="login-box-msg">Enter your current password and choose a strong new password.</p>
             <?php endif; ?>
 
-            <?php if (!empty($errors)): ?>
-                <?php echo renderAlert('danger', $errors, ['dismissible' => false]); ?>
+            <?php if (!empty($generalErrors) || !empty($fieldErrors)): ?>
+                <?php echo renderErrorSummaryAlert($generalErrors, $fieldErrors, $fieldLabels, ['dismissible' => false]); ?>
             <?php endif; ?>
 
             <form method="POST" action="change_password.php">
                 <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken(), ENT_QUOTES, 'UTF-8'); ?>">
+                <?php echo renderRequiredFieldsLegend(); ?>
 
                 <div class="form-group mb-3">
-                    <label for="current_password">Current Password *</label>
+                    <?php echo renderFormLabel('current_password', 'Current Password', '', false, true); ?>
                     <div class="input-group">
-                        <input type="password" name="current_password" id="current_password" class="form-control" placeholder="Current Password" required autocomplete="current-password">
+                        <input type="password" name="current_password" id="current_password" class="form-control<?php echo !empty($fieldErrors['current_password']) ? ' is-invalid' : ''; ?>" placeholder="Current Password" required aria-required="true" autocomplete="current-password"<?php echo renderFieldValidationAttrs('current_password', $fieldErrors); ?>>
                         <div class="input-group-append">
-                            <div class="input-group-text"><span class="fas fa-lock"></span></div>
+                            <div class="input-group-text"><span class="fas fa-lock" aria-hidden="true"></span></div>
                         </div>
                     </div>
+                    <?php echo renderFieldErrorFeedback('current_password', $fieldErrors); ?>
                 </div>
 
                 <div class="form-group mb-3">
-                    <label for="new_password">New Password (min 8 characters) *</label>
+                    <?php echo renderFormLabel('new_password', 'New Password (min 8 characters)', '', false, true); ?>
                     <div class="input-group">
-                        <input type="password" name="new_password" id="new_password" class="form-control" placeholder="New Password" required minlength="8" autocomplete="new-password">
+                        <input type="password" name="new_password" id="new_password" class="form-control<?php echo !empty($fieldErrors['new_password']) ? ' is-invalid' : ''; ?>" placeholder="New Password" required aria-required="true" minlength="8" autocomplete="new-password"<?php echo renderFieldValidationAttrs('new_password', $fieldErrors); ?>>
                         <div class="input-group-append">
-                            <div class="input-group-text"><span class="fas fa-key"></span></div>
+                            <div class="input-group-text"><span class="fas fa-key" aria-hidden="true"></span></div>
                         </div>
                     </div>
+                    <?php echo renderFieldErrorFeedback('new_password', $fieldErrors); ?>
                 </div>
 
                 <div class="form-group mb-3">
-                    <label for="confirm_password">Confirm New Password *</label>
+                    <?php echo renderFormLabel('confirm_password', 'Confirm New Password', '', false, true); ?>
                     <div class="input-group">
-                        <input type="password" name="confirm_password" id="confirm_password" class="form-control" placeholder="Confirm New Password" required minlength="8" autocomplete="new-password">
+                        <input type="password" name="confirm_password" id="confirm_password" class="form-control<?php echo !empty($fieldErrors['confirm_password']) ? ' is-invalid' : ''; ?>" placeholder="Confirm New Password" required aria-required="true" minlength="8" autocomplete="new-password"<?php echo renderFieldValidationAttrs('confirm_password', $fieldErrors); ?>>
                         <div class="input-group-append">
-                            <div class="input-group-text"><span class="fas fa-check"></span></div>
+                            <div class="input-group-text"><span class="fas fa-check" aria-hidden="true"></span></div>
                         </div>
                     </div>
+                    <?php echo renderFieldErrorFeedback('confirm_password', $fieldErrors); ?>
                 </div>
 
                 <div class="row">

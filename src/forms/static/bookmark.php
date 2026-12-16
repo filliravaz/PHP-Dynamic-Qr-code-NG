@@ -4,8 +4,8 @@
         <div class="col-6 col-md-3">
             <div class="form-group">
                 <?php $fieldId = formScopedId('bookmark', 'url'); ?>
-                <?php echo renderFormLabel($fieldId, 'URL *'); ?>
-                <input type="text" id="<?php echo $fieldId; ?>" name="url" value="" placeholder="" class="form-control">
+                <?php echo renderFormLabel($fieldId, 'URL', '', false, true); ?>
+                <input type="text" id="<?php echo $fieldId; ?>" name="url" value="" placeholder="" class="form-control" required aria-required="true">
             </div>
         </div>
 
