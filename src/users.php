@@ -10,6 +10,10 @@ $users = new Users();
 if ($_SESSION['type'] !== 'super')
     $users->failure('Only a "super admin" account can access the admin listing page', 'Location: index.php');
 
+getCsrfToken();
+$flashMessages = consumeFlashMessages();
+releaseSessionLock();
+
 $select = array('id', 'username', 'type');
 $search_fields = array('username');
 require_once BASE_PATH . '/includes/search_order.php';

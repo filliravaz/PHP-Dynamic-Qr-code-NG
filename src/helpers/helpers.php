@@ -57,37 +57,122 @@ function isSafeRedirectUrl($url): bool {
 }
 
 /**
- * Regenerate CSRF token in session
+ * Release the active PHP session lock early so concurrent requests from the same user are not blocked.
+ *
+ * Session data remains readable in $_SESSION in memory after closing the lock.
  */
-function regenerateCsrfToken() {
-	if (session_status() === PHP_SESSION_NONE) {
-		session_start();
+if (!function_exists('releaseSessionLock')) {
+function releaseSessionLock(): void {
+	if (session_status() === PHP_SESSION_ACTIVE) {
+		session_write_close();
 	}
-	$_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-	return $_SESSION['csrf_token'];
+}
 }
 
 /**
- * Generate CSRF token and store it in session
+ * Execute a short-lived session mutation atomically and immediately release the session lock.
+ *
+ * Reopens the session if it was previously closed (only when headers have not yet been sent),
+ * invokes $callback, and guarantees session_write_close() in a finally block at the outermost call.
+ *
+ * @template T
+ * @param callable(): T $callback
+ * @return T
+ */
+if (!function_exists('withSessionWrite')) {
+function withSessionWrite(callable $callback) {
+	static $depth = 0;
+
+	if ($depth === 0 && session_status() === PHP_SESSION_NONE && !headers_sent()) {
+		session_start();
+	}
+
+	$depth++;
+	try {
+		return $callback();
+	} finally {
+		$depth--;
+		if ($depth === 0 && session_status() === PHP_SESSION_ACTIVE) {
+			session_write_close();
+		}
+	}
+}
+}
+
+/**
+ * Extract and clear flash messages from the session before releasing the lock or rendering HTML.
+ *
+ * Avoids reopening the session when none of the requested flash keys are present in $_SESSION.
+ *
+ * @param list<string> $keys Flash message keys to extract and clear.
+ * @return array<string, mixed> Extracted flash messages keyed by type.
+ */
+if (!function_exists('consumeFlashMessages')) {
+function consumeFlashMessages(array $keys = ['success', 'failure', 'info']): array {
+	$hasAny = false;
+	foreach ($keys as $key) {
+		if (isset($_SESSION[$key])) {
+			$hasAny = true;
+			break;
+		}
+	}
+
+	if (!$hasAny) {
+		return [];
+	}
+
+	return withSessionWrite(function () use ($keys): array {
+		$messages = [];
+		foreach ($keys as $key) {
+			if (isset($_SESSION[$key])) {
+				$messages[$key] = $_SESSION[$key];
+				unset($_SESSION[$key]);
+			}
+		}
+		return $messages;
+	});
+}
+}
+
+/**
+ * Regenerate CSRF token in session and immediately release the session lock.
+ */
+function regenerateCsrfToken() {
+	return withSessionWrite(function () {
+		$_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+		return $_SESSION['csrf_token'];
+	});
+}
+
+/**
+ * Return the CSRF token from memory, initializing it atomically if missing.
  */
 if (!function_exists('getCsrfToken')) {
 function getCsrfToken() {
-	if (session_status() === PHP_SESSION_NONE) {
-		session_start();
+	if (!empty($_SESSION['csrf_token']) && is_string($_SESSION['csrf_token'])) {
+		return $_SESSION['csrf_token'];
 	}
-	if (empty($_SESSION['csrf_token'])) {
-		$_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-	}
-	return $_SESSION['csrf_token'];
+	return withSessionWrite(function () {
+		if (empty($_SESSION['csrf_token']) || !is_string($_SESSION['csrf_token'])) {
+			$_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+		}
+		return $_SESSION['csrf_token'];
+	});
 }
 }
 
 /**
- * Validate CSRF token from request and optionally rotate it (defaults to true)
+ * Validate CSRF token from request and optionally rotate it (defaults to true).
  */
 function validateCsrfToken($token = null, $rotate = true) {
-	if (session_status() === PHP_SESSION_NONE) {
+	$startedHere = false;
+	if (
+		session_status() === PHP_SESSION_NONE &&
+		(!isset($_SESSION) || !array_key_exists('csrf_token', $_SESSION)) &&
+		!headers_sent()
+	) {
 		session_start();
+		$startedHere = true;
 	}
 	if ($token === null) {
 		$token = $_POST['csrf_token'] ?? '';
@@ -99,10 +184,15 @@ function validateCsrfToken($token = null, $rotate = true) {
 		$token === '' ||
 		!hash_equals($_SESSION['csrf_token'], $token)
 	) {
+		if ($startedHere) {
+			releaseSessionLock();
+		}
 		return false;
 	}
 	if ($rotate) {
 		regenerateCsrfToken();
+	} elseif ($startedHere) {
+		releaseSessionLock();
 	}
 	return true;
 }

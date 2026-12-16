@@ -1322,7 +1322,9 @@ class Qrcode {
         if ($async) {
             throw new \RuntimeException($message, 500);
         }
-        $_SESSION['failure'] = $message;
+        withSessionWrite(function () use ($message) {
+            $_SESSION['failure'] = $message;
+        });
         header('Location: ' . $this->redirect_url);
         exit();
     }
@@ -1335,7 +1337,9 @@ class Qrcode {
      */
     private function success(string $message): void {
         $this->cleanupUploadedLogo();
-        $_SESSION['success'] = $message;
+        withSessionWrite(function () use ($message) {
+            $_SESSION['success'] = $message;
+        });
         header('Location: ' . $this->redirect_url);
         exit();
     }
@@ -1347,7 +1351,9 @@ class Qrcode {
      * @return void
      */
     private function info(string $message): void {
-        $_SESSION['info'] = $message;
+        withSessionWrite(function () use ($message) {
+            $_SESSION['info'] = $message;
+        });
         header('Location: ' . $this->redirect_url);
         exit();
     }
