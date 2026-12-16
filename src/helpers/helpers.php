@@ -1100,3 +1100,23 @@ function renderLiveAlertContainer(string $id = 'err-msg', string $role = 'alert'
 
     return '<div id="' . $safeId . '"' . $classAttr . ' role="' . $safeRole . '" aria-atomic="true"></div>';
 }
+
+/**
+ * Determine the optimal ZipArchive compression method for a bulk-downloaded QR file.
+ *
+ * Already-compressed raster image formats (PNG, JPEG, WebP, GIF) use CM_STORE to avoid
+ * redundant CPU work during archive creation, while uncompressed vector formats (SVG, EPS)
+ * and unknown extensions keep CM_DEFLATE.
+ *
+ * @param string $extension File extension (with or without surrounding whitespace, any case).
+ * @return int ZipArchive::CM_STORE or ZipArchive::CM_DEFLATE.
+ */
+function getBulkZipCompressionMethod(string $extension): int {
+    $normalized = strtolower(trim($extension));
+    if (in_array($normalized, ['png', 'jpg', 'jpeg', 'webp', 'gif'], true)) {
+        return ZipArchive::CM_STORE;
+    }
+
+    return ZipArchive::CM_DEFLATE;
+}
+
