@@ -14,20 +14,26 @@ $colorRequiredStar = $requireColorInputs ? ' *' : '';
             <label for="fg_<?php echo $optUid; ?>">Foreground Color<?php echo $colorRequiredStar; ?></label>
             <div class="input-group my-colorpicker2">
                 <div class="input-group-prepend">
-                    <span class="input-group-text"><i class="fas fa-square" style="color: #000000;"></i></span>
+                    <span class="input-group-text p-1">
+                        <input type="color" id="fg_picker_<?php echo $optUid; ?>" class="qr-color-swatch" value="#000000" aria-label="Foreground color picker">
+                    </span>
                 </div>
-                <input type="text" id="fg_<?php echo $optUid; ?>" class="form-control input-foreground" name="foreground" value="#000000"<?php echo $colorRequiredAttr; ?>>
+                <input type="text" id="fg_<?php echo $optUid; ?>" class="form-control input-foreground" name="foreground" value="#000000" aria-describedby="fg_hint_<?php echo $optUid; ?>"<?php echo $colorRequiredAttr; ?>>
             </div>
+            <small id="fg_hint_<?php echo $optUid; ?>" class="form-text text-muted">Hex format: #RRGGBB (e.g. #000000)</small>
         </div>
 
         <div class="col-6 col-md-3">
             <label for="bg_<?php echo $optUid; ?>">Background Color<?php echo $colorRequiredStar; ?></label>
             <div class="input-group my-colorpicker2">
                 <div class="input-group-prepend">
-                    <span class="input-group-text"><i class="fas fa-square" style="color: #ffffff;"></i></span>
+                    <span class="input-group-text p-1">
+                        <input type="color" id="bg_picker_<?php echo $optUid; ?>" class="qr-color-swatch" value="#ffffff" aria-label="Background color picker">
+                    </span>
                 </div>
-                <input type="text" id="bg_<?php echo $optUid; ?>" class="form-control input-background" name="background" value="#ffffff"<?php echo $colorRequiredAttr; ?>>
+                <input type="text" id="bg_<?php echo $optUid; ?>" class="form-control input-background" name="background" value="#ffffff" aria-describedby="bg_hint_<?php echo $optUid; ?>"<?php echo $colorRequiredAttr; ?>>
             </div>
+            <small id="bg_hint_<?php echo $optUid; ?>" class="form-text text-muted">Hex format: #RRGGBB (e.g. #ffffff)</small>
         </div>
 
         <div class="col-6 col-md-3">
@@ -79,10 +85,13 @@ $colorRequiredStar = $requireColorInputs ? ' *' : '';
                     <label class="text-sm" for="gradient_color_<?php echo $optUid; ?>">Gradient Secondary Color</label>
                     <div class="input-group my-colorpicker2">
                         <div class="input-group-prepend">
-                            <span class="input-group-text"><i class="fas fa-square" style="color: #007bff;"></i></span>
+                            <span class="input-group-text p-1">
+                                <input type="color" id="gradient_color_picker_<?php echo $optUid; ?>" class="qr-color-swatch" value="#007bff" aria-label="Gradient secondary color picker">
+                            </span>
                         </div>
-                        <input type="text" id="gradient_color_<?php echo $optUid; ?>" class="form-control input-gradient-color" name="gradient_color" value="#007bff">
+                        <input type="text" id="gradient_color_<?php echo $optUid; ?>" class="form-control input-gradient-color" name="gradient_color" value="#007bff" aria-describedby="gradient_color_hint_<?php echo $optUid; ?>">
                     </div>
+                    <small id="gradient_color_hint_<?php echo $optUid; ?>" class="form-text text-muted">Hex format: #RRGGBB (e.g. #007bff)</small>
                 </div>
                 <div class="col-12 col-md-3 mb-2 gradient-rotation-group" style="display: none;">
                     <div class="d-flex justify-content-between">
@@ -124,19 +133,25 @@ $colorRequiredStar = $requireColorInputs ? ' *' : '';
                         <label class="text-sm" for="eye_outer_<?php echo $optUid; ?>">Outer Eye / Corner Frame Color</label>
                         <div class="input-group my-colorpicker2">
                             <div class="input-group-prepend">
-                                <span class="input-group-text"><i class="fas fa-square" style="color: #000000;"></i></span>
+                                <span class="input-group-text p-1">
+                                    <input type="color" id="eye_outer_picker_<?php echo $optUid; ?>" class="qr-color-swatch" value="#000000" aria-label="Outer eye color picker">
+                                </span>
                             </div>
-                            <input type="text" id="eye_outer_<?php echo $optUid; ?>" class="form-control input-eye-outer" name="eye_outer" value="#000000">
+                            <input type="text" id="eye_outer_<?php echo $optUid; ?>" class="form-control input-eye-outer" name="eye_outer" value="#000000" aria-describedby="eye_outer_hint_<?php echo $optUid; ?>">
                         </div>
+                        <small id="eye_outer_hint_<?php echo $optUid; ?>" class="form-text text-muted">Hex format: #RRGGBB (e.g. #000000)</small>
                     </div>
                     <div class="col-12 col-md-6 mb-2">
                         <label class="text-sm" for="eye_inner_<?php echo $optUid; ?>">Inner Eye / Pupil Dot Color</label>
                         <div class="input-group my-colorpicker2">
                             <div class="input-group-prepend">
-                                <span class="input-group-text"><i class="fas fa-square" style="color: #000000;"></i></span>
+                                <span class="input-group-text p-1">
+                                    <input type="color" id="eye_inner_picker_<?php echo $optUid; ?>" class="qr-color-swatch" value="#000000" aria-label="Inner eye color picker">
+                                </span>
                             </div>
-                            <input type="text" id="eye_inner_<?php echo $optUid; ?>" class="form-control input-eye-inner" name="eye_inner" value="#000000">
+                            <input type="text" id="eye_inner_<?php echo $optUid; ?>" class="form-control input-eye-inner" name="eye_inner" value="#000000" aria-describedby="eye_inner_hint_<?php echo $optUid; ?>">
                         </div>
+                        <small id="eye_inner_hint_<?php echo $optUid; ?>" class="form-text text-muted">Hex format: #RRGGBB (e.g. #000000)</small>
                     </div>
                 </div>
             </div>

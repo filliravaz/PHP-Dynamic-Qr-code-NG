@@ -39,11 +39,7 @@ $appVersionInfo = function_exists('getAppVersionInfo') ? getAppVersionInfo() : [
 <script src="dist/js/adminlte.min.js"></script>
 <!-- AdminLTE Custom-->
 <script src="dist/js/custom.js?v=<?php echo urlencode($appVersionInfo['tag']); ?>"></script>
-<!-- Color picker -->
-<script src="plugins/bootstrap-colorpicker/js/bootstrap-colorpicker.min.js"></script>
 <!-- Moment -->
 <script src="plugins/moment/moment.min.js"></script>
-<!-- date-range-picker -->
-<script src="plugins/daterangepicker/daterangepicker.js"></script>
 <!-- Overlay scrollbar -->
 <script type="text/javascript" src="plugins/overlayScrollbars/js/OverlayScrollbars.js"></script>

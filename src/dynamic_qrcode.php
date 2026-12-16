@@ -140,20 +140,5 @@ $(document).ready(function(){
    }
 });
 </script>
-
-<script nonce="<?php echo cspNonce(); ?>">
-    $(function () {
-
-        //Colorpicker
-        $('.my-colorpicker1').colorpicker()
-        //color picker with addon
-        $('.my-colorpicker2').colorpicker()
-
-        $('.my-colorpicker2').on('colorpickerChange', function(event) {
-            $(this).find('.fa-square').css('color', event.color.toString());
-        });
-
-    })
-</script>
 </body>
 </html>
