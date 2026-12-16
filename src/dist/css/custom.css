@@ -486,10 +486,16 @@ a.text-muted:focus,
 #bulk-action button:focus-visible,
 #delete-modal .btn:focus-visible,
 #delete-modal .close:focus-visible,
-#delete-modal:focus-visible {
+#delete-modal:focus-visible,
+[role="tablist"] [role="tab"]:focus-visible {
     outline: 3px solid #005fcc;
     outline-offset: 2px;
     box-shadow: 0 0 0 2px #ffffff;
+}
+
+[role="tablist"] [role="tab"]:focus-visible {
+    position: relative;
+    z-index: 2;
 }
 
 .dark-mode .table .btn:focus-visible,
@@ -499,7 +505,8 @@ a.text-muted:focus,
 .dark-mode #bulk-action button:focus-visible,
 .dark-mode #delete-modal .btn:focus-visible,
 .dark-mode #delete-modal .close:focus-visible,
-.dark-mode #delete-modal:focus-visible {
+.dark-mode #delete-modal:focus-visible,
+.dark-mode [role="tablist"] [role="tab"]:focus-visible {
     outline: 3px solid #80bdff;
     outline-offset: 2px;
     box-shadow: 0 0 0 2px #212529;

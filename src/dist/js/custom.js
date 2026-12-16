@@ -389,6 +389,88 @@
       }
     });
 
+    // Shared Bootstrap 4 [role="tablist"] roving tabindex & manual-activation keyboard controller
+    function syncTablistRovingTabindex($tablist, $activeTab) {
+      if (!$tablist || !$tablist.length) return;
+      var $tabs = $tablist.find('[role="tab"]');
+      if (!$tabs.length) return;
+
+      var $selected = ($activeTab && $activeTab.length)
+        ? $activeTab.first()
+        : $tabs.filter('[aria-selected="true"]').first();
+
+      if (!$selected.length) {
+        $selected = $tabs.filter('.active').first();
+      }
+      if (!$selected.length) {
+        $selected = $tabs.not(':disabled, .disabled, [aria-disabled="true"]').first();
+      }
+
+      $tabs.attr('tabindex', '-1');
+      if ($selected.length) {
+        $selected.attr('tabindex', '0');
+      }
+    }
+
+    $('[role="tablist"]').each(function () {
+      syncTablistRovingTabindex($(this));
+    });
+
+    $(document).on('shown.bs.tab', '[role="tablist"] [role="tab"]', function () {
+      var $tab = $(this);
+      var $tablist = $tab.closest('[role="tablist"]');
+      syncTablistRovingTabindex($tablist, $tab);
+    });
+
+    $(document).on('keydown', '[role="tablist"] [role="tab"]', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+
+      var $tab = $(this);
+      var $tablist = $tab.closest('[role="tablist"]');
+      if (!$tablist.length) return;
+
+      var $tabs = $tablist.find('[role="tab"]').filter(function () {
+        var $el = $(this);
+        return !$el.is(':disabled') && !$el.hasClass('disabled') && $el.attr('aria-disabled') !== 'true';
+      });
+      if (!$tabs.length) return;
+
+      var key = e.key || '';
+      var keyCode = e.keyCode;
+      var isVertical = $tablist.attr('aria-orientation') === 'vertical';
+      var currentIndex = $tabs.index($tab);
+      if (currentIndex === -1) return;
+
+      var nextIndex = null;
+      if ((!isVertical && (key === 'ArrowRight' || key === 'Right' || keyCode === 39)) ||
+          (isVertical && (key === 'ArrowDown' || key === 'Down' || keyCode === 40))) {
+        nextIndex = (currentIndex + 1) % $tabs.length;
+      } else if ((!isVertical && (key === 'ArrowLeft' || key === 'Left' || keyCode === 37)) ||
+          (isVertical && (key === 'ArrowUp' || key === 'Up' || keyCode === 38))) {
+        nextIndex = (currentIndex - 1 + $tabs.length) % $tabs.length;
+      } else if (key === 'Home' || keyCode === 36) {
+        nextIndex = 0;
+      } else if (key === 'End' || keyCode === 35) {
+        nextIndex = $tabs.length - 1;
+      } else if (key === ' ' || key === 'Spacebar' || keyCode === 32 || key === 'Enter' || keyCode === 13) {
+        e.preventDefault();
+        if (typeof $tab.tab === 'function') {
+          $tab.tab('show');
+        } else {
+          $tab.trigger('click');
+        }
+        return;
+      }
+
+      if (nextIndex !== null) {
+        e.preventDefault();
+        var nextEl = $tabs.get(nextIndex);
+        if (nextEl && typeof nextEl.focus === 'function') {
+          nextEl.focus();
+        }
+      }
+    });
+
     var $sidebar = $('.control-sidebar');
     if (!$sidebar.length) return;
 

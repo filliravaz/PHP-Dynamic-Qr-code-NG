@@ -174,6 +174,68 @@ $assert(
     'Tab data-qr-type values do not match $typeFields keys. Expected: ' . implode(',', $expectedTypes) . '; Actual: ' . implode(',', $actualTypes)
 );
 
+// 10. Verify ARIA tablist semantics, decorative icon hiding, and roving tabindex
+$tablists = $xpath->query('//ul[@role="tablist"]');
+$assert($tablists->length === 1, 'Expected 1 <ul role="tablist">, found ' . $tablists->length);
+if ($tablists->length === 1) {
+    $tablistLabel = $tablists->item(0)->getAttribute('aria-label');
+    $assert(
+        $tablistLabel === 'Static QR code types',
+        'Expected <ul role="tablist"> to have aria-label="Static QR code types", got "' . $tablistLabel . '"'
+    );
+}
+
+$tabItems = $xpath->query('//ul[@role="tablist"]/li[contains(concat(" ", normalize-space(@class), " "), " nav-item ")]');
+$assert($tabItems->length === 22, 'Expected 22 <li class="nav-item"> elements in tablist, found ' . $tabItems->length);
+foreach ($tabItems as $idx => $li) {
+    $assert(
+        $li->getAttribute('role') === 'presentation',
+        'Expected tablist <li class="nav-item"> #' . ($idx + 1) . ' to have role="presentation"'
+    );
+}
+
+$tabIcons = $xpath->query('//ul[@role="tablist"]//a[@role="tab"]//i');
+$assert($tabIcons->length === 22, 'Expected 22 <i> icons inside tab links, found ' . $tabIcons->length);
+foreach ($tabIcons as $idx => $icon) {
+    $assert(
+        $icon->getAttribute('aria-hidden') === 'true',
+        'Expected tab icon #' . ($idx + 1) . ' to have aria-hidden="true"'
+    );
+}
+
+foreach ($tabLinks as $link) {
+    $id = $link->getAttribute('id');
+    $tabindex = $link->getAttribute('tabindex');
+    $selected = $link->getAttribute('aria-selected');
+    if ($id === 'tab-text') {
+        $assert($tabindex === '0', 'Expected #tab-text to have tabindex="0", got "' . $tabindex . '"');
+        $assert($selected === 'true', 'Expected #tab-text to have aria-selected="true", got "' . $selected . '"');
+    } else {
+        $assert($tabindex === '-1', "Expected #{$id} to have tabindex=\"-1\", got \"{$tabindex}\"");
+        $assert($selected === 'false', "Expected #{$id} to have aria-selected=\"false\", got \"{$selected}\"");
+    }
+}
+
+// 11. Verify .tab-content precedes shared qrcode_options.php controls, which precede Submit button inside #static_form
+$tabContentNodes = $xpath->query('//form[@id="static_form"]//div[contains(concat(" ", normalize-space(@class), " "), " tab-content ")]');
+$fgInputs = $xpath->query('//form[@id="static_form"]//input[@name="foreground"]');
+$filenameInputs = $xpath->query('//form[@id="static_form"]//input[@name="filename"]');
+$submitButtons = $xpath->query('//form[@id="static_form"]//button[@type="submit"]');
+$assert($tabContentNodes->length === 1, 'Expected 1 .tab-content inside #static_form');
+$assert($fgInputs->length === 1, 'Expected 1 foreground input inside #static_form');
+$assert($filenameInputs->length === 1, 'Expected 1 filename input inside #static_form');
+$assert($submitButtons->length === 1, 'Expected 1 submit button inside #static_form');
+
+$tabContentPos = strpos($html, '<div class="tab-content">');
+$fgPos = strpos($html, 'name="foreground"');
+$filenamePos = strpos($html, 'name="filename"');
+$submitPos = strpos($html, 'type="submit"');
+$assert(
+    $tabContentPos !== false && $fgPos !== false && $filenamePos !== false && $submitPos !== false
+    && $tabContentPos < $fgPos && $fgPos < $filenamePos && $filenamePos < $submitPos,
+    'Expected DOM order inside #static_form: .tab-content -> shared QR options (foreground, filename) -> submit button'
+);
+
 if (count($failures) > 0) {
     fwrite(STDERR, "FAILED (" . count($failures) . " assertion failures):\n");
     foreach ($failures as $failure) {
