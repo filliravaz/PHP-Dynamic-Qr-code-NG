@@ -5,6 +5,7 @@ session_start();
 // If User has already logged in, redirect to dashboard page.
 if (isset($_SESSION['user_logged_in']) && $_SESSION['user_logged_in'] === TRUE)
 {
+	releaseSessionLock();
 	header('Location: index.php');
 	exit;
 }
@@ -12,6 +13,7 @@ if (isset($_SESSION['user_logged_in']) && $_SESSION['user_logged_in'] === TRUE)
 // If user has previously selected "remember me option": 
 if (isset($_COOKIE['series_id']) && isset($_COOKIE['remember_token']))
 {
+	releaseSessionLock();
 	// Get user credentials from cookies.
 	$series_id = filter_var($_COOKIE['series_id']);
 	$remember_token = filter_var($_COOKIE['remember_token']);
@@ -59,14 +61,19 @@ if (isset($_COOKIE['series_id']) && isset($_COOKIE['remember_token']))
                 'expires' => $expiry_time
             ]);
 
-            session_regenerate_id(true);
-			$_SESSION['user_logged_in'] = TRUE;
-            $_SESSION['user_id'] = (int)$row['id'];
-			$_SESSION['type'] = $row['type'];
-			$_SESSION['session_version'] = (int)($row['session_version'] ?? 1);
+            $mustChangePassword = !empty($row['must_change_password']);
+            withSessionWrite(function () use ($row, $mustChangePassword) {
+                session_regenerate_id(true);
+                $_SESSION['user_logged_in'] = TRUE;
+                $_SESSION['user_id'] = (int)$row['id'];
+                $_SESSION['type'] = $row['type'];
+                $_SESSION['session_version'] = (int)($row['session_version'] ?? 1);
+                if ($mustChangePassword) {
+                    $_SESSION['must_change_password'] = true;
+                }
+            });
 
-			if (!empty($row['must_change_password'])) {
-				$_SESSION['must_change_password'] = true;
+			if ($mustChangePassword) {
 				header('Location: change_password.php');
 				exit;
 			}
@@ -88,6 +95,10 @@ if (isset($_COOKIE['series_id']) && isset($_COOKIE['remember_token']))
 		exit;
 	}
 }
+getCsrfToken();
+$loginFlash = consumeFlashMessages(['login_failure']);
+$loginFailureMessage = $loginFlash['login_failure'] ?? null;
+releaseSessionLock();
 $pageTitle = 'Login';
 ?>
 
@@ -152,13 +163,12 @@ $pageTitle = 'Login';
         
       </form>
       
-      <?php if (isset($_SESSION['login_failure'])): ?>
+      <?php if ($loginFailureMessage !== null): ?>
           <br>
           <div class="text-center mb-3">
               <div class="card-body p-0">
                 <?php
-                echo renderAlert('danger', $_SESSION['login_failure'], ['dismissible' => true]);
-                unset($_SESSION['login_failure']);
+                echo renderAlert('danger', $loginFailureMessage, ['dismissible' => true]);
                 ?>
               </div>
           </div>

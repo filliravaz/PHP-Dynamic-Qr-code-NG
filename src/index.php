@@ -3,6 +3,10 @@ require_once 'config/config.php';
 session_start();
 require_once 'includes/auth_validate.php';
 
+getCsrfToken();
+$flashMessages = consumeFlashMessages();
+releaseSessionLock();
+
 $db = getDbInstance();
 
 $isSuper = ($_SESSION['type'] === 'super');

@@ -135,7 +135,9 @@ try {
     MigrationManager::setMarkerDirectory($unitTempDir);
     $pathV1 = MigrationManager::getMarkerFilePath('qr_', '2.0.1');
     $pathV2 = MigrationManager::getMarkerFilePath('qr_', '2.0.2');
-    assertTrue($pathV1 !== $pathV2, 'Marker path changes when target schema version changes');
+    $pathV3 = MigrationManager::getMarkerFilePath('qr_', '2.0.3');
+    assertTrue($pathV1 !== $pathV2, 'Marker path changes when target schema version changes (2.0.1 vs 2.0.2)');
+    assertTrue($pathV2 !== $pathV3, 'Marker path changes when target schema version changes (2.0.2 vs 2.0.3)');
 
     // 2. Valid marker file causes ensureMigrated() to skip all DB queries
     $markerPath = MigrationManager::getMarkerFilePath('', MigrationManager::getLatestVersion());
@@ -444,14 +446,14 @@ if ($rootConn->connect_errno) {
             MigrationManager::setMarkerDirectory(getenv("TEST_MARKER_DIR"));
 
             class UpgradedMigrationManager extends MigrationManager {
-                public static bool $ran202 = false;
+                public static bool $ranFuture = false;
                 public static function getMigrations(): array {
                     $m = parent::getMigrations();
-                    $m["2.0.2"] = [self::class, "migration202"];
+                    $m["2.0.99"] = [self::class, "migrationFuture"];
                     return $m;
                 }
-                public static function migration202(\mysqli $conn, string $prefix, ?callable $logger, ?int $operatorId = null): void {
-                    self::$ran202 = true;
+                public static function migrationFuture(\mysqli $conn, string $prefix, ?callable $logger, ?int $operatorId = null): void {
+                    self::$ranFuture = true;
                 }
             }
 
@@ -459,12 +461,12 @@ if ($rootConn->connect_errno) {
             $newMarker = UpgradedMigrationManager::getMarkerFilePath(DATABASE_PREFIX);
             $conn = MigrationManager::createConnection();
             UpgradedMigrationManager::ensureMigrated($conn);
-            $recorded = MigrationManager::hasVersionRecord($conn, DATABASE_PREFIX, "2.0.2");
+            $recorded = MigrationManager::hasVersionRecord($conn, DATABASE_PREFIX, "2.0.99");
             $conn->close();
 
             echo json_encode([
                 "diffPath" => ($oldMarker !== $newMarker),
-                "ran202" => UpgradedMigrationManager::$ran202,
+                "ranFuture" => UpgradedMigrationManager::$ranFuture,
                 "recorded" => $recorded,
                 "newMarkerExists" => is_file($newMarker),
                 "newMarkerContent" => is_file($newMarker) ? trim((string)file_get_contents($newMarker)) : null,
@@ -474,10 +476,10 @@ if ($rootConn->connect_errno) {
         $upg = json_decode(trim($upgradeRes['stdout']), true);
         assertSame(0, $upgradeRes['exitCode'], 'Upgraded migration version subprocess exited cleanly');
         assertTrue((bool)($upg['diffPath'] ?? false), 'New migration version produces a different marker filename');
-        assertTrue((bool)($upg['ran202'] ?? false), 'New migration version triggered cache miss and ran pending migration 2.0.2');
-        assertTrue((bool)($upg['recorded'] ?? false), 'Pending migration 2.0.2 was recorded in schema_version');
-        assertTrue((bool)($upg['newMarkerExists'] ?? false), 'New marker file was written for version 2.0.2');
-        assertSame('2.0.2', $upg['newMarkerContent'] ?? null, 'New marker file contains version 2.0.2');
+        assertTrue((bool)($upg['ranFuture'] ?? false), 'New migration version triggered cache miss and ran pending migration 2.0.99');
+        assertTrue((bool)($upg['recorded'] ?? false), 'Pending migration 2.0.99 was recorded in schema_version');
+        assertTrue((bool)($upg['newMarkerExists'] ?? false), 'New marker file was written for version 2.0.99');
+        assertSame('2.0.99', $upg['newMarkerContent'] ?? null, 'New marker file contains version 2.0.99');
 
         // --------------------------------------------------------------------
         // Test 2.6: Unwritable temp directory falls back safely to DB check

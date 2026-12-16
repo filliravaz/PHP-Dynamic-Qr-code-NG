@@ -13,11 +13,13 @@ if (!defined('MAX_BULK_ZIP_BYTES')) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    getCsrfToken();
     header('Content-Type: application/json; charset=utf-8');
     $db = getDbInstance();
     $json = json_decode(file_get_contents('php://input'), true);
 
     if (!is_array($json) || !isset($json["action"])) {
+        releaseSessionLock();
         http_response_code(400);
         echo json_encode([
             'data' => 'Invalid request payload.',
@@ -29,6 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $csrfToken = $json['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
     if (!validateCsrfToken($csrfToken, false)) {
+        releaseSessionLock();
         http_response_code(403);
         echo json_encode([
             'data' => 'Invalid or missing CSRF token.',
@@ -36,6 +39,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ]);
         exit();
     }
+
+    // Release session lock before database queries, file I/O, or ZipArchive compression
+    releaseSessionLock();
 
     if (!isset($json['type']) || !in_array($json['type'], ['dynamic', 'static'], true)) {
         http_response_code(400);
@@ -124,7 +130,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $displayName = (!empty($row['filename']) ? basename($row['filename']) : 'qrcode') . '_' . $row['id'] . '.' . $ext;
                     $files[] = [
                         'path' => $filePath,
-                        'name' => $displayName
+                        'name' => $displayName,
+                        'ext' => $ext
                     ];
                 }
             }
@@ -176,6 +183,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'csrf_token' => getCsrfToken()
                     ]);
                     exit();
+                }
+                if (getBulkZipCompressionMethod($fileInfo['ext']) === ZipArchive::CM_STORE) {
+                    $zip->setCompressionName($fileInfo['name'], ZipArchive::CM_STORE);
                 }
             }
             if (!$zip->close() || !file_exists($relative_dir)) {

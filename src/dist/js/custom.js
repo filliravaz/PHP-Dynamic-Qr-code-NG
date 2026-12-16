@@ -18,7 +18,6 @@
     'navbar-pink',
     'navbar-navy',
     'navbar-lightblue',
-    'navbar-teal',
     'navbar-cyan',
     'navbar-dark',
     'navbar-gray-dark',
@@ -29,7 +28,8 @@
     'navbar-light',
     'navbar-warning',
     'navbar-white',
-    'navbar-orange'
+    'navbar-orange',
+    'navbar-teal'
   ];
 
   var navbar_all_colors = navbar_dark_skins.concat(navbar_light_skins);
@@ -101,7 +101,7 @@
       label: 'Emerald Teal',
       icon: 'fas fa-leaf text-success',
       darkMode: true,
-      navbarSkin: 'navbar-dark navbar-teal',
+      navbarSkin: 'navbar-light navbar-teal',
       sidebarSkin: 'sidebar-dark-teal',
       accentSkin: 'accent-teal'
     },
@@ -109,7 +109,7 @@
       label: 'Sunset Amber',
       icon: 'fas fa-fire text-warning',
       darkMode: true,
-      navbarSkin: 'navbar-dark navbar-orange',
+      navbarSkin: 'navbar-light navbar-orange',
       sidebarSkin: 'sidebar-dark-warning',
       accentSkin: 'accent-warning'
     },
@@ -829,6 +829,67 @@
     $(this).addClass('active');
   });
 
+  // Reusable keyboard focus trap for Bootstrap modals (WCAG 2.2 SC 2.4.3, G59)
+  function bindModalFocusTrap($modal) {
+    if (!$modal || !$modal.length) {
+      return;
+    }
+
+    var modalEl = $modal.get(0);
+    var focusableSelector = 'a[href], area[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    var eventNamespace = 'keydown.modalFocusTrap.' + (modalEl.id || 'modal');
+
+    function getVisibleFocusableElements() {
+      var nodes = modalEl.querySelectorAll(focusableSelector);
+      var visible = [];
+      for (var i = 0; i < nodes.length; i++) {
+        var el = nodes[i];
+        if (el.getClientRects().length > 0 && window.getComputedStyle(el).visibility !== 'hidden') {
+          visible.push(el);
+        }
+      }
+      return visible;
+    }
+
+    $modal.on('shown.bs.modal', function () {
+      $(document).off(eventNamespace).on(eventNamespace, function (e) {
+        if (e.key !== 'Tab' && e.keyCode !== 9) {
+          return;
+        }
+
+        var focusable = getVisibleFocusableElements();
+        if (!focusable.length) {
+          e.preventDefault();
+          modalEl.focus();
+          return;
+        }
+
+        var first = focusable[0];
+        var last = focusable[focusable.length - 1];
+        var active = document.activeElement;
+
+        if (e.shiftKey) {
+          if (active === first || active === modalEl || !modalEl.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (active === last || !modalEl.contains(active)) {
+            e.preventDefault();
+            first.focus();
+          } else if (active === modalEl) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      });
+    });
+
+    $modal.on('hidden.bs.modal', function () {
+      $(document).off(eventNamespace);
+    });
+  }
+
   // Delete confirmation modal lifecycle & focus management
   var $deleteModal = $('#delete-modal');
   if ($deleteModal.length) {
@@ -836,6 +897,8 @@
     if ($deleteModal.closest('.wrapper').length) {
       $deleteModal.appendTo(document.body);
     }
+
+    bindModalFocusTrap($deleteModal);
 
     var lastDeleteTrigger = null;
 
@@ -852,11 +915,23 @@
         delIdInput.value = delId;
       }
 
-      $('.wrapper').attr('aria-hidden', 'true');
+      var $wrapper = $('.wrapper');
+      $wrapper.attr('aria-hidden', 'true');
+      $wrapper.each(function () {
+        if ('inert' in this) {
+          this.inert = true;
+        }
+      });
     });
 
     $deleteModal.on('hidden.bs.modal', function () {
-      $('.wrapper').removeAttr('aria-hidden');
+      var $wrapper = $('.wrapper');
+      $wrapper.removeAttr('aria-hidden');
+      $wrapper.each(function () {
+        if ('inert' in this) {
+          this.inert = false;
+        }
+      });
 
       if (lastDeleteTrigger && typeof lastDeleteTrigger.focus === 'function' && document.contains(lastDeleteTrigger)) {
         lastDeleteTrigger.focus();
