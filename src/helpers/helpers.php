@@ -1004,6 +1004,67 @@ function renderTableRowActions(array $config): string {
 }
 
 /**
+ * Render an accessible table <caption> and <thead> with mandatory scope="col" on all header cells
+ * per WCAG 2.2 SC 1.3.1 (Techniques H39, H63, G115).
+ *
+ * Each column entry in $columns may be either:
+ * - string: plain text header label (HTML-escaped)
+ * - array: [
+ *     'label' => string,        // Header text or HTML content
+ *     'allow_html' => bool,     // Optional: true when 'label' contains safe HTML (default: false)
+ *     'width' => string,        // Optional: HTML width attribute (e.g. '5%')
+ *     'class' => string,        // Optional: CSS class attribute
+ *   ]
+ *
+ * @param string $caption Descriptive table caption text (HTML-escaped).
+ * @param array<int, string|array{label: string, allow_html?: bool, width?: string, class?: string}> $columns Column definitions.
+ * @param array{caption_class?: string} $options Optional settings (default caption_class: 'sr-only').
+ * @return string HTML markup for <caption> and <thead>.
+ */
+function renderAccessibleTableHeader(string $caption, array $columns, array $options = []): string {
+    $captionClass = array_key_exists('caption_class', $options)
+        ? trim((string)$options['caption_class'])
+        : 'sr-only';
+    $captionClassAttr = $captionClass !== ''
+        ? ' class="' . htmlspecialchars($captionClass, ENT_QUOTES, 'UTF-8') . '"'
+        : '';
+
+    $html = '<caption' . $captionClassAttr . '>'
+        . htmlspecialchars($caption, ENT_QUOTES, 'UTF-8')
+        . '</caption>' . "\n";
+    $html .= '        <thead>' . "\n";
+    $html .= '            <tr>' . "\n";
+
+    foreach ($columns as $column) {
+        $label = '';
+        $allowHtml = false;
+        $widthAttr = '';
+        $classAttr = '';
+
+        if (is_array($column)) {
+            $label = (string)($column['label'] ?? '');
+            $allowHtml = !empty($column['allow_html']);
+            if (isset($column['width']) && trim((string)$column['width']) !== '') {
+                $widthAttr = ' width="' . htmlspecialchars(trim((string)$column['width']), ENT_QUOTES, 'UTF-8') . '"';
+            }
+            if (isset($column['class']) && trim((string)$column['class']) !== '') {
+                $classAttr = ' class="' . htmlspecialchars(trim((string)$column['class']), ENT_QUOTES, 'UTF-8') . '"';
+            }
+        } else {
+            $label = (string)$column;
+        }
+
+        $content = $allowHtml ? $label : htmlspecialchars($label, ENT_QUOTES, 'UTF-8');
+        $html .= '                <th scope="col"' . $widthAttr . $classAttr . '>' . $content . '</th>' . "\n";
+    }
+
+    $html .= '            </tr>' . "\n";
+    $html .= '        </thead>';
+
+    return $html;
+}
+
+/**
  * Render an accessible Bootstrap 4 alert banner (WCAG 2.2 SC 4.1.2 & 4.1.3).
  *
  * Maps alert severity to ARIA live-region roles:
