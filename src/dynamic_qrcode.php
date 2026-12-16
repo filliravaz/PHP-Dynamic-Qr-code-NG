@@ -8,8 +8,13 @@ $dynamic_qrcode_instance = new DynamicQrcode();
 
 $edit = false;
 if($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["edit"]) && $_GET["edit"] == "true" && isset($_GET["id"])) {
+    if (!is_scalar($_GET["id"]) || filter_var($_GET["id"], FILTER_VALIDATE_INT) === false || (int)$_GET["id"] <= 0) {
+        $_SESSION['failure'] = "Qrcode not found";
+        header('Location: dynamic_qrcodes.php');
+        exit();
+    }
     $edit = true;
-    $dynamic_qrcode = $dynamic_qrcode_instance->getQrcode($_GET["id"]);
+    $dynamic_qrcode = $dynamic_qrcode_instance->getQrcode((int)$_GET["id"]);
     if ($_SESSION['type'] !== 'super' && (empty($dynamic_qrcode['id_owner']) || (int)$dynamic_qrcode['id_owner'] !== (int)$_SESSION['user_id'])) {
         $_SESSION['failure'] = "You cannot edit this qrcode because it belongs to another user";
         header('Location: dynamic_qrcodes.php');
@@ -25,6 +30,11 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     if(isset($_POST["del_id"])) {
+        if (!is_scalar($_POST["del_id"])) {
+            $_SESSION['failure'] = "Qrcode not found";
+            header('Location: dynamic_qrcodes.php');
+            exit();
+        }
         $dynamic_qrcode_instance->deleteQrcode($_POST["del_id"]);
     } else if(isset($_POST["edit"])) {
         if(
@@ -34,8 +44,14 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
             isset($_POST["state"]) &&
             isset($_POST["id_owner"]) &&
             isset($_POST["id"])
-        )
+        ) {
+            if (!is_scalar($_POST["id"])) {
+                $_SESSION['failure'] = "Qrcode not found";
+                header('Location: dynamic_qrcodes.php');
+                exit();
+            }
             $dynamic_qrcode_instance->editQrcode($_POST);
+        }
     } else {
         if(
             isset($_POST["foreground"]) &&
