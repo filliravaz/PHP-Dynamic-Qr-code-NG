@@ -12,11 +12,11 @@
     <ul class="navbar-nav ml-auto">
       <!-- Notifications Dropdown Menu -->
       <li class="nav-item dropdown">
-        <a class="nav-link" data-toggle="dropdown" href="#" aria-expanded="false" aria-haspopup="true">
+        <a class="nav-link" data-toggle="dropdown" href="#" role="button" aria-expanded="false" aria-haspopup="true" aria-controls="user-account-menu">
           <i class="fas fa-user" aria-hidden="true"></i>
           <span class="sr-only">User account menu</span>
         </a>
-        <div class="dropdown-menu dropdown-menu-lg dropdown-menu-right">
+        <div id="user-account-menu" class="dropdown-menu dropdown-menu-lg dropdown-menu-right">
           <div class="dropdown-divider"></div>
           <!--<a href="#" class="dropdown-item">
             <i class="fas fa-user"></i> Profile
