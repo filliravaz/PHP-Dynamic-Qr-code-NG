@@ -444,14 +444,14 @@ if ($rootConn->connect_errno) {
             MigrationManager::setMarkerDirectory(getenv("TEST_MARKER_DIR"));
 
             class UpgradedMigrationManager extends MigrationManager {
-                public static bool $ran202 = false;
+                public static bool $ranNext = false;
                 public static function getMigrations(): array {
                     $m = parent::getMigrations();
-                    $m["2.0.2"] = [self::class, "migration202"];
+                    $m["9.9.9"] = [self::class, "migrationNext"];
                     return $m;
                 }
-                public static function migration202(\mysqli $conn, string $prefix, ?callable $logger, ?int $operatorId = null): void {
-                    self::$ran202 = true;
+                public static function migrationNext(\mysqli $conn, string $prefix, ?callable $logger, ?int $operatorId = null): void {
+                    self::$ranNext = true;
                 }
             }
 
@@ -459,12 +459,12 @@ if ($rootConn->connect_errno) {
             $newMarker = UpgradedMigrationManager::getMarkerFilePath(DATABASE_PREFIX);
             $conn = MigrationManager::createConnection();
             UpgradedMigrationManager::ensureMigrated($conn);
-            $recorded = MigrationManager::hasVersionRecord($conn, DATABASE_PREFIX, "2.0.2");
+            $recorded = MigrationManager::hasVersionRecord($conn, DATABASE_PREFIX, "9.9.9");
             $conn->close();
 
             echo json_encode([
                 "diffPath" => ($oldMarker !== $newMarker),
-                "ran202" => UpgradedMigrationManager::$ran202,
+                "ranNext" => UpgradedMigrationManager::$ranNext,
                 "recorded" => $recorded,
                 "newMarkerExists" => is_file($newMarker),
                 "newMarkerContent" => is_file($newMarker) ? trim((string)file_get_contents($newMarker)) : null,
@@ -474,10 +474,10 @@ if ($rootConn->connect_errno) {
         $upg = json_decode(trim($upgradeRes['stdout']), true);
         assertSame(0, $upgradeRes['exitCode'], 'Upgraded migration version subprocess exited cleanly');
         assertTrue((bool)($upg['diffPath'] ?? false), 'New migration version produces a different marker filename');
-        assertTrue((bool)($upg['ran202'] ?? false), 'New migration version triggered cache miss and ran pending migration 2.0.2');
-        assertTrue((bool)($upg['recorded'] ?? false), 'Pending migration 2.0.2 was recorded in schema_version');
-        assertTrue((bool)($upg['newMarkerExists'] ?? false), 'New marker file was written for version 2.0.2');
-        assertSame('2.0.2', $upg['newMarkerContent'] ?? null, 'New marker file contains version 2.0.2');
+        assertTrue((bool)($upg['ranNext'] ?? false), 'New migration version triggered cache miss and ran pending migration 9.9.9');
+        assertTrue((bool)($upg['recorded'] ?? false), 'Pending migration 9.9.9 was recorded in schema_version');
+        assertTrue((bool)($upg['newMarkerExists'] ?? false), 'New marker file was written for version 9.9.9');
+        assertSame('9.9.9', $upg['newMarkerContent'] ?? null, 'New marker file contains version 9.9.9');
 
         // --------------------------------------------------------------------
         // Test 2.6: Unwritable temp directory falls back safely to DB check

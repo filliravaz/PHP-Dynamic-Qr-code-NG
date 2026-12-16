@@ -35,10 +35,39 @@ if($_SESSION['type'] !== 'super') {
     $db->where($order_table . '.id_owner', (int)$_SESSION['user_id']);
 }
 
-// PERF-01: Join users table to resolve owner username in a single query
-$db->join('users u', 'u.id = ' . $order_table . '.id_owner', 'LEFT');
-$rows = $db->arraybuilder()->paginate('dynamic_qrcodes', $page, $select);
+// Deferred-join pagination: resolve at most 15 primary keys on the base table first,
+// then fetch wide columns and join users only for those IDs.
+$idRows = $db->arraybuilder()->paginate('dynamic_qrcodes', $page, array($order_table . '.id'));
 $total_pages = $db->totalPages;
+
+$ids = array();
+if (is_array($idRows)) {
+    foreach ($idRows as $idRow) {
+        if (isset($idRow['id'])) {
+            $ids[] = (int)$idRow['id'];
+        }
+    }
+}
+
+if (empty($ids)) {
+    $rows = array();
+} else {
+    $db->where($order_table . '.id', $ids, 'IN');
+    $db->join('users u', 'u.id = ' . $order_table . '.id_owner', 'LEFT');
+    $fetchedRows = $db->arraybuilder()->get('dynamic_qrcodes', null, $select);
+    $rowsById = array();
+    if (is_array($fetchedRows)) {
+        foreach ($fetchedRows as $fetchedRow) {
+            $rowsById[(int)$fetchedRow['id']] = $fetchedRow;
+        }
+    }
+    $rows = array();
+    foreach ($ids as $id) {
+        if (isset($rowsById[$id])) {
+            $rows[] = $rowsById[$id];
+        }
+    }
+}
 $pageTitle = 'Dynamic QR Codes';
 ?>
 

@@ -85,8 +85,8 @@ jobs:
 
             // 2. Verify latest schema version is recorded
             $latest = MigrationManager::getLatestVersion();
-            if ($latest !== "2.0.2") {
-                fwrite(STDERR, "FAIL: Expected latest schema version 2.0.2, got $latest.\n");
+            if ($latest !== "2.0.3") {
+                fwrite(STDERR, "FAIL: Expected latest schema version 2.0.3, got $latest.\n");
                 exit(1);
             }
             if (!MigrationManager::hasVersionRecord($mysqli, "", $latest)) {
@@ -104,6 +104,7 @@ jobs:
             echo "OK: Database auto-seeding and migrations verified (version $latest).\n";
           '
           php tests/dashboard_queries_test.php
+          php tests/pagination_test.php
 
   docker-build-check:
     name: Docker Build Check
