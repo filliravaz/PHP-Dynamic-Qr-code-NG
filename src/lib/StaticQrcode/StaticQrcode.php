@@ -1311,7 +1311,6 @@ class StaticQrcode {
         $data_to_db['filename'] = $this->qrcode_instance->sanitizeFilename($_POST['filename'] ?? '');
         $data_to_db['type'] = $type;
         $data_to_db['format'] = strtolower(trim($_POST['format'] ?? 'png'));
-        $data_to_db['qrcode'] = $data_to_db['filename'].'.'.$data_to_db['format'];
         $data_to_db['content'] = $this->sContent;
 
         if(isset($_POST['level']))
