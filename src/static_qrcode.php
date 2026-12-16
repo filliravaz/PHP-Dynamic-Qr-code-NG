@@ -306,15 +306,14 @@ $pageAssets = ['validation'];
 <!-- Page script -->
 <script type="text/javascript" nonce="<?php echo cspNonce(); ?>">
 $(document).ready(function(){
-   if ($.fn.validate) {
-       $('#static_form, .static-qr-form').each(function() {
-           $(this).validate({
-               rules: {
-                    filename: {
-                        required: true,
-                    },
-                }
-            });
+   if (typeof window.initAccessibleValidation === 'function') {
+       window.initAccessibleValidation('#static_form, .static-qr-form', {
+           summarySelector: '#static-form-error-summary',
+           rules: {
+               filename: {
+                   required: true,
+               }
+           }
        });
    }
 });
@@ -445,6 +444,9 @@ $(document).ready(function(){
                 }
                 if (targetSelector && targetSelector.charAt(0) === '#') {
                     var $activePane = $(targetSelector);
+                    if (typeof window.clearFormValidationState === 'function') {
+                        window.clearFormValidationState('#static_form', '#static-form-error-summary');
+                    }
                     $('.tab-content .tab-pane > fieldset').prop('disabled', true);
                     if ($activePane.attr('data-loaded') === 'true') {
                         $activePane.children('fieldset').prop('disabled', false);

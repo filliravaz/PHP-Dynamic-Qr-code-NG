@@ -1066,4 +1066,216 @@
       return false;
     });
   }
+
+  // Shared jQuery Validation ARIA adapter (WCAG 2.2 SC 3.3.1, 4.1.3, ARIA19, ARIA21, SCR32)
+  function getValidationErrorId(element) {
+    var base = (element && (element.id || element.name)) ? String(element.id || element.name) : 'field';
+    return base.replace(/[^A-Za-z0-9_-]/g, '_') + '-error';
+  }
+
+  function addDescribedByToken($el, token) {
+    if (!$el || !$el.length || !token) return;
+    var existing = ($el.attr('aria-describedby') || '').trim();
+    var tokens = existing ? existing.split(/\s+/) : [];
+    if (tokens.indexOf(token) === -1) {
+      tokens.push(token);
+      $el.attr('aria-describedby', tokens.join(' '));
+    }
+  }
+
+  function removeDescribedByToken($el, token) {
+    if (!$el || !$el.length || !token) return;
+    var existing = ($el.attr('aria-describedby') || '').trim();
+    if (!existing) return;
+    var tokens = existing.split(/\s+/).filter(function (t) {
+      return t && t !== token;
+    });
+    if (tokens.length) {
+      $el.attr('aria-describedby', tokens.join(' '));
+    } else {
+      $el.removeAttr('aria-describedby');
+    }
+  }
+
+  function getFieldLabelText($form, element) {
+    var $el = $(element);
+    var id = $el.attr('id');
+    if (id) {
+      var escapedId = id.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+      var $label = $form.find('label[for="' + escapedId + '"]').first();
+      if ($label.length) {
+        var $clone = $label.clone();
+        $clone.find('[aria-hidden="true"]').remove();
+        var text = $.trim($clone.text()).replace(/\s*\*$/, '').replace(/:\s*$/, '');
+        if (text) return text;
+      }
+    }
+    if ($el.attr('type') === 'radio') {
+      var $legend = $el.closest('fieldset').children('legend').first();
+      if ($legend.length) {
+        var $legendClone = $legend.clone();
+        $legendClone.find('[aria-hidden="true"]').remove();
+        var legendText = $.trim($legendClone.text()).replace(/\s*\*$/, '').replace(/:\s*$/, '');
+        if (legendText) return legendText;
+      }
+    }
+    return $el.attr('name') || id || 'Field';
+  }
+
+  function resolveSummaryContainer($form, summarySelector) {
+    if (summarySelector) {
+      var $bySelector = $(summarySelector).first();
+      if ($bySelector.length) return $bySelector;
+    }
+    return $form.find('.form-validation-summary').first();
+  }
+
+  function renderValidationSummary($form, $summary, errorList) {
+    if (!$summary || !$summary.length) return;
+    $summary.empty();
+    if (!errorList || !errorList.length) return;
+
+    var count = errorList.length;
+    var headingText = count === 1
+      ? 'Please fix the following error:'
+      : 'Please fix the following ' + count + ' errors:';
+
+    var $alert = $('<div class="alert alert-danger mb-0"></div>');
+    var $heading = $('<p class="mb-1 font-weight-bold"></p>');
+    $heading.append($('<i class="fas fa-exclamation-circle mr-1" aria-hidden="true"></i>'));
+    $heading.append(document.createTextNode(headingText));
+
+    var $list = $('<ul class="mb-0 pl-3"></ul>');
+    errorList.forEach(function (err) {
+      var el = err.element;
+      var $el = $(el);
+      var targetId = $el.attr('id');
+      if (!targetId) {
+        targetId = 'validation-field-' + ($el.attr('name') || Math.random().toString(36).slice(2, 8)).replace(/[^A-Za-z0-9_-]/g, '_');
+        $el.attr('id', targetId);
+      }
+      var labelText = getFieldLabelText($form, el);
+      var itemText = labelText + ': ' + err.message;
+      var $li = $('<li></li>');
+      var $link = $('<a class="alert-link text-white"></a>')
+        .css('text-decoration', 'underline')
+        .attr('href', '#' + targetId)
+        .text(itemText)
+        .on('click', function (ev) {
+          ev.preventDefault();
+          var target = document.getElementById(targetId);
+          if (target && typeof target.focus === 'function') {
+            target.focus();
+            if (typeof target.scrollIntoView === 'function') {
+              target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          }
+        });
+      $li.append($link);
+      $list.append($li);
+    });
+
+    $alert.append($heading, $list);
+    $summary.append($alert);
+  }
+
+  window.clearFormValidationState = function (formSelector, summarySelector) {
+    $(formSelector).each(function () {
+      var $form = $(this);
+      var validator = $form.data('validator');
+      if (validator && typeof validator.resetForm === 'function') {
+        validator.resetForm();
+      }
+      $form.find('.is-invalid').each(function () {
+        var $field = $(this);
+        if ($field.hasClass('input-logo-file')) {
+          return;
+        }
+        $field.removeClass('is-invalid').removeAttr('aria-invalid');
+        removeDescribedByToken($field, getValidationErrorId(this));
+      });
+      $form.find('div.invalid-feedback').not('.logo-file-error').remove();
+      var $summary = resolveSummaryContainer($form, summarySelector);
+      if ($summary.length) {
+        $summary.empty();
+      }
+    });
+  };
+
+  window.initAccessibleValidation = function (formSelector, options) {
+    if (!$.fn.validate) {
+      return;
+    }
+    var opts = options || {};
+    $(formSelector).each(function () {
+      var $form = $(this);
+      var $summary = resolveSummaryContainer($form, opts.summarySelector);
+
+      var config = $.extend(true, {}, opts, {
+        errorElement: 'div',
+        errorClass: 'invalid-feedback',
+        ignore: opts.ignore || ':hidden, :disabled',
+        highlight: function (element) {
+          var $el = $(element);
+          $el.addClass('is-invalid').attr('aria-invalid', 'true');
+          addDescribedByToken($el, getValidationErrorId(element));
+        },
+        unhighlight: function (element) {
+          var $el = $(element);
+          $el.removeClass('is-invalid').removeAttr('aria-invalid');
+          removeDescribedByToken($el, getValidationErrorId(element));
+          var validator = $form.data('validator');
+          if (validator && validator.numberOfInvalids() === 0 && $summary.length) {
+            $summary.empty();
+          }
+        },
+        errorPlacement: function (error, element) {
+          var errId = getValidationErrorId(element.get(0));
+          error.attr('id', errId);
+          addDescribedByToken(element, errId);
+
+          var $inputGroup = element.closest('.input-group');
+          var $customFile = element.closest('.custom-file');
+          if ($inputGroup.length) {
+            error.addClass('d-block');
+            error.insertAfter($inputGroup);
+          } else if ($customFile.length) {
+            error.addClass('d-block');
+            error.insertAfter($customFile);
+          } else if (element.attr('type') === 'radio' || element.attr('type') === 'checkbox') {
+            var $group = element.closest('.form-group');
+            error.addClass('d-block');
+            if ($group.length) {
+              error.appendTo($group);
+            } else {
+              error.insertAfter(element);
+            }
+          } else {
+            error.insertAfter(element);
+          }
+        },
+        invalidHandler: function (event, validator) {
+          renderValidationSummary($form, $summary, validator.errorList);
+          if (typeof opts.invalidHandler === 'function') {
+            opts.invalidHandler.call(this, event, validator);
+          }
+        },
+        showErrors: function (errorMap, errorList) {
+          this.defaultShowErrors();
+          for (var i = 0; i < errorList.length; i++) {
+            var el = errorList[i].element;
+            var $el = $(el);
+            $el.addClass('is-invalid').attr('aria-invalid', 'true');
+            addDescribedByToken($el, getValidationErrorId(el));
+          }
+          if (this.numberOfInvalids() === 0 && $summary.length) {
+            $summary.empty();
+          }
+        }
+      });
+
+      delete config.summarySelector;
+      $form.validate(config);
+    });
+  };
 })(jQuery);

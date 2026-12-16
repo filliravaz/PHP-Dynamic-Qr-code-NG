@@ -172,6 +172,7 @@ function createHarness(options) {
             },
             addClass() { return this; },
             removeClass() { return this; },
+            removeAttr() { return this; },
             text() { return this; },
         };
     }
@@ -261,6 +262,8 @@ function createHarness(options) {
             hide() { return jq; },
             addClass() { return jq; },
             removeClass() { return jq; },
+            removeAttr() { return jq; },
+            first() { return jq; },
             hasClass() { return false; },
             data() { return null; },
             ready(cb) {

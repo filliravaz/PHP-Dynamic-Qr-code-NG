@@ -5,8 +5,8 @@
     <div class="col-6 col-md-3">
         <div class="form-group">
             <?php $fieldId = formScopedId('wifi', 'encryption'); ?>
-            <?php echo renderFormLabel($fieldId, 'Encryption *'); ?>
-            <select id="<?php echo $fieldId; ?>" name="encryption" class="form-control">
+            <?php echo renderFormLabel($fieldId, 'Encryption', '', false, true); ?>
+            <select id="<?php echo $fieldId; ?>" name="encryption" class="form-control" required aria-required="true">
                 <option value="WPA" Selected>WPA/WPA2</option>
                 <option value="WEP">WEP</option>
                 <option value="nopass">None</option>
@@ -17,8 +17,8 @@
     <div class="col-6 col-md-3">
         <div class="form-group">
             <?php $fieldId = formScopedId('wifi', 'ssid'); ?>
-            <?php echo renderFormLabel($fieldId, 'SSID *'); ?>
-            <input type="text" id="<?php echo $fieldId; ?>" name="ssid" value="" placeholder="" class="form-control">
+            <?php echo renderFormLabel($fieldId, 'SSID', '', false, true); ?>
+            <input type="text" id="<?php echo $fieldId; ?>" name="ssid" value="" placeholder="" class="form-control" required aria-required="true">
         </div>
     </div>
     
