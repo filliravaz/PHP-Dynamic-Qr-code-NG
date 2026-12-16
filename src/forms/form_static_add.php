@@ -79,115 +79,73 @@ if (!function_exists('formScopedId')) {
                 <form class="form" action="static_qrcode.php?type=text" method="post" id="static_form" enctype="multipart/form-data">
                     <input type="hidden" name="csrf_token" value="<?php echo getCsrfToken(); ?>"/>
                     <div class="tab-content">
-                        <div class="tab-pane fade show active" id="text" role="tabpanel" aria-labelledby="tab-text">
+                        <div class="tab-pane fade show active" id="text" role="tabpanel" aria-labelledby="tab-text" data-loaded="true">
                             <fieldset class="static-qr-pane-fields">
                                 <?php include BASE_PATH . '/forms/static/text.php'; ?>
                             </fieldset>
                         </div>
-                        <div class="tab-pane fade" id="email" role="tabpanel" aria-labelledby="tab-email">
-                            <fieldset class="static-qr-pane-fields" disabled>
-                                <?php include BASE_PATH . '/forms/static/email.php'; ?>
-                            </fieldset>
+                        <div class="tab-pane fade" id="email" role="tabpanel" aria-labelledby="tab-email" data-loaded="false">
+                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
                         </div>
-                        <div class="tab-pane fade" id="phone" role="tabpanel" aria-labelledby="tab-phone">
-                            <fieldset class="static-qr-pane-fields" disabled>
-                                <?php include BASE_PATH . '/forms/static/phone.php'; ?>
-                            </fieldset>
+                        <div class="tab-pane fade" id="phone" role="tabpanel" aria-labelledby="tab-phone" data-loaded="false">
+                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
                         </div>
-                        <div class="tab-pane fade" id="sms" role="tabpanel" aria-labelledby="tab-sms">
-                            <fieldset class="static-qr-pane-fields" disabled>
-                                <?php include BASE_PATH . '/forms/static/sms.php'; ?>
-                            </fieldset>
+                        <div class="tab-pane fade" id="sms" role="tabpanel" aria-labelledby="tab-sms" data-loaded="false">
+                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
                         </div>
-                        <div class="tab-pane fade" id="whatsapp" role="tabpanel" aria-labelledby="tab-whatsapp">
-                            <fieldset class="static-qr-pane-fields" disabled>
-                                <?php include BASE_PATH . '/forms/static/whatsapp.php'; ?>
-                            </fieldset>
+                        <div class="tab-pane fade" id="whatsapp" role="tabpanel" aria-labelledby="tab-whatsapp" data-loaded="false">
+                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
                         </div>
-                        <div class="tab-pane fade" id="skype" role="tabpanel" aria-labelledby="tab-skype">
-                            <fieldset class="static-qr-pane-fields" disabled>
-                                <?php include BASE_PATH . '/forms/static/skype.php'; ?>
-                            </fieldset>
+                        <div class="tab-pane fade" id="skype" role="tabpanel" aria-labelledby="tab-skype" data-loaded="false">
+                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
                         </div>
-                        <div class="tab-pane fade" id="location" role="tabpanel" aria-labelledby="tab-location">
-                            <fieldset class="static-qr-pane-fields" disabled>
-                                <?php include BASE_PATH . '/forms/static/location.php'; ?>
-                            </fieldset>
+                        <div class="tab-pane fade" id="location" role="tabpanel" aria-labelledby="tab-location" data-loaded="false">
+                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
                         </div>
-                        <div class="tab-pane fade" id="vcard" role="tabpanel" aria-labelledby="tab-vcard">
-                            <fieldset class="static-qr-pane-fields" disabled>
-                                <?php include BASE_PATH . '/forms/static/vcard.php'; ?>
-                            </fieldset>
+                        <div class="tab-pane fade" id="vcard" role="tabpanel" aria-labelledby="tab-vcard" data-loaded="false">
+                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
                         </div>
-                        <div class="tab-pane fade" id="mecard" role="tabpanel" aria-labelledby="tab-mecard">
-                            <fieldset class="static-qr-pane-fields" disabled>
-                                <?php include BASE_PATH . '/forms/static/mecard.php'; ?>
-                            </fieldset>
+                        <div class="tab-pane fade" id="mecard" role="tabpanel" aria-labelledby="tab-mecard" data-loaded="false">
+                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
                         </div>
-                        <div class="tab-pane fade" id="event" role="tabpanel" aria-labelledby="tab-event">
-                            <fieldset class="static-qr-pane-fields" disabled>
-                                <?php include BASE_PATH . '/forms/static/event.php'; ?>
-                            </fieldset>
+                        <div class="tab-pane fade" id="event" role="tabpanel" aria-labelledby="tab-event" data-loaded="false">
+                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
                         </div>
-                        <div class="tab-pane fade" id="bookmark" role="tabpanel" aria-labelledby="tab-bookmark">
-                            <fieldset class="static-qr-pane-fields" disabled>
-                                <?php include BASE_PATH . '/forms/static/bookmark.php'; ?>
-                            </fieldset>
+                        <div class="tab-pane fade" id="bookmark" role="tabpanel" aria-labelledby="tab-bookmark" data-loaded="false">
+                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
                         </div>
-                        <div class="tab-pane fade" id="wifi" role="tabpanel" aria-labelledby="tab-wifi">
-                            <fieldset class="static-qr-pane-fields" disabled>
-                                <?php include BASE_PATH . '/forms/static/wifi.php'; ?>
-                            </fieldset>
+                        <div class="tab-pane fade" id="wifi" role="tabpanel" aria-labelledby="tab-wifi" data-loaded="false">
+                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
                         </div>
-                        <div class="tab-pane fade" id="paypal" role="tabpanel" aria-labelledby="tab-paypal">
-                            <fieldset class="static-qr-pane-fields" disabled>
-                                <?php include BASE_PATH . '/forms/static/paypal.php'; ?>
-                            </fieldset>
+                        <div class="tab-pane fade" id="paypal" role="tabpanel" aria-labelledby="tab-paypal" data-loaded="false">
+                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
                         </div>
-                        <div class="tab-pane fade" id="bitcoin" role="tabpanel" aria-labelledby="tab-bitcoin">
-                            <fieldset class="static-qr-pane-fields" disabled>
-                                <?php include BASE_PATH . '/forms/static/bitcoin.php'; ?>
-                            </fieldset>
+                        <div class="tab-pane fade" id="bitcoin" role="tabpanel" aria-labelledby="tab-bitcoin" data-loaded="false">
+                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
                         </div>
-                        <div class="tab-pane fade" id="crypto" role="tabpanel" aria-labelledby="tab-crypto">
-                            <fieldset class="static-qr-pane-fields" disabled>
-                                <?php include BASE_PATH . '/forms/static/crypto.php'; ?>
-                            </fieldset>
+                        <div class="tab-pane fade" id="crypto" role="tabpanel" aria-labelledby="tab-crypto" data-loaded="false">
+                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
                         </div>
-                        <div class="tab-pane fade" id="sepa" role="tabpanel" aria-labelledby="tab-sepa">
-                            <fieldset class="static-qr-pane-fields" disabled>
-                                <?php include BASE_PATH . '/forms/static/sepa.php'; ?>
-                            </fieldset>
+                        <div class="tab-pane fade" id="sepa" role="tabpanel" aria-labelledby="tab-sepa" data-loaded="false">
+                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
                         </div>
-                        <div class="tab-pane fade" id="pix" role="tabpanel" aria-labelledby="tab-pix">
-                            <fieldset class="static-qr-pane-fields" disabled>
-                                <?php include BASE_PATH . '/forms/static/pix.php'; ?>
-                            </fieldset>
+                        <div class="tab-pane fade" id="pix" role="tabpanel" aria-labelledby="tab-pix" data-loaded="false">
+                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
                         </div>
-                        <div class="tab-pane fade" id="telegram" role="tabpanel" aria-labelledby="tab-telegram">
-                            <fieldset class="static-qr-pane-fields" disabled>
-                                <?php include BASE_PATH . '/forms/static/telegram.php'; ?>
-                            </fieldset>
+                        <div class="tab-pane fade" id="telegram" role="tabpanel" aria-labelledby="tab-telegram" data-loaded="false">
+                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
                         </div>
-                        <div class="tab-pane fade" id="social" role="tabpanel" aria-labelledby="tab-social">
-                            <fieldset class="static-qr-pane-fields" disabled>
-                                <?php include BASE_PATH . '/forms/static/social.php'; ?>
-                            </fieldset>
+                        <div class="tab-pane fade" id="social" role="tabpanel" aria-labelledby="tab-social" data-loaded="false">
+                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
                         </div>
-                        <div class="tab-pane fade" id="meeting" role="tabpanel" aria-labelledby="tab-meeting">
-                            <fieldset class="static-qr-pane-fields" disabled>
-                                <?php include BASE_PATH . '/forms/static/meeting.php'; ?>
-                            </fieldset>
+                        <div class="tab-pane fade" id="meeting" role="tabpanel" aria-labelledby="tab-meeting" data-loaded="false">
+                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
                         </div>
-                        <div class="tab-pane fade" id="medical" role="tabpanel" aria-labelledby="tab-medical">
-                            <fieldset class="static-qr-pane-fields" disabled>
-                                <?php include BASE_PATH . '/forms/static/medical.php'; ?>
-                            </fieldset>
+                        <div class="tab-pane fade" id="medical" role="tabpanel" aria-labelledby="tab-medical" data-loaded="false">
+                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
                         </div>
-                        <div class="tab-pane fade" id="twofa" role="tabpanel" aria-labelledby="tab-twofa">
-                            <fieldset class="static-qr-pane-fields" disabled>
-                                <?php include BASE_PATH . '/forms/static/2fa.php'; ?>
-                            </fieldset>
+                        <div class="tab-pane fade" id="twofa" role="tabpanel" aria-labelledby="tab-twofa" data-loaded="false">
+                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
                         </div>
                     </div>
                     <hr class="my-3">
