@@ -198,10 +198,10 @@ $usersTable = $prefix . 'users';
 $verTable = $prefix . 'schema_version';
 
 // ============================================================================
-// 1. Verify MigrationManager 2.0.3 registration, seeded indexes, and idempotency
+// 1. Verify MigrationManager 2.0.4 registration, seeded indexes, and idempotency
 // ============================================================================
-assertSameValue('2.0.3', MigrationManager::getLatestVersion(), 'Latest migration version must be 2.0.3');
-assertTrue(MigrationManager::hasVersionRecord($mysqli, $prefix, '2.0.3'), 'Schema version 2.0.3 must be recorded');
+assertSameValue('2.0.4', MigrationManager::getLatestVersion(), 'Latest migration version must be 2.0.4');
+assertTrue(MigrationManager::hasVersionRecord($mysqli, $prefix, '2.0.4'), 'Schema version 2.0.4 must be recorded');
 
 $expectedDynIndexes = ['idx_filename', 'idx_updated_at', 'idx_owner_filename', 'idx_owner_updated_at'];
 $expectedStatIndexes = ['idx_filename', 'idx_type', 'idx_updated_at', 'idx_owner_filename', 'idx_owner_type', 'idx_owner_updated_at'];
@@ -217,26 +217,26 @@ foreach ($expectedUsersIndexes as $idx) {
     assertTrue(in_array($idx, getIndexNames($mysqli, $usersTable), true), "Missing {$idx} on {$usersTable}");
 }
 
-// Simulate upgrade from 2.0.2 -> 2.0.3
+// Simulate upgrade from 2.0.3 -> 2.0.4
 $mysqli->query("ALTER TABLE `{$dynTable}` DROP INDEX `idx_filename`, DROP INDEX `idx_updated_at`, DROP INDEX `idx_owner_filename`, DROP INDEX `idx_owner_updated_at`");
 $mysqli->query("ALTER TABLE `{$statTable}` DROP INDEX `idx_filename`, DROP INDEX `idx_type`, DROP INDEX `idx_updated_at`, DROP INDEX `idx_owner_filename`, DROP INDEX `idx_owner_type`, DROP INDEX `idx_owner_updated_at`");
 $mysqli->query("ALTER TABLE `{$usersTable}` DROP INDEX `idx_type`");
-$mysqli->query("DELETE FROM `{$verTable}` WHERE `version` = '2.0.3'");
+$mysqli->query("DELETE FROM `{$verTable}` WHERE `version` = '2.0.4'");
 
 MigrationManager::runMigrations($mysqli, $prefix);
-assertTrue(MigrationManager::hasVersionRecord($mysqli, $prefix, '2.0.3'), 'Upgrade from 2.0.2 must record 2.0.3');
+assertTrue(MigrationManager::hasVersionRecord($mysqli, $prefix, '2.0.4'), 'Upgrade from 2.0.3 must record 2.0.4');
 foreach ($expectedDynIndexes as $idx) {
-    assertTrue(in_array($idx, getIndexNames($mysqli, $dynTable), true), "migration203 must recreate {$idx} on {$dynTable}");
+    assertTrue(in_array($idx, getIndexNames($mysqli, $dynTable), true), "migration204 must recreate {$idx} on {$dynTable}");
 }
 foreach ($expectedStatIndexes as $idx) {
-    assertTrue(in_array($idx, getIndexNames($mysqli, $statTable), true), "migration203 must recreate {$idx} on {$statTable}");
+    assertTrue(in_array($idx, getIndexNames($mysqli, $statTable), true), "migration204 must recreate {$idx} on {$statTable}");
 }
 foreach ($expectedUsersIndexes as $idx) {
-    assertTrue(in_array($idx, getIndexNames($mysqli, $usersTable), true), "migration203 must recreate {$idx} on {$usersTable}");
+    assertTrue(in_array($idx, getIndexNames($mysqli, $usersTable), true), "migration204 must recreate {$idx} on {$usersTable}");
 }
 
 // Second direct invocation must be a clean no-op
-MigrationManager::migration203($mysqli, $prefix, null);
+MigrationManager::migration204($mysqli, $prefix, null);
 
 // ============================================================================
 // 2. Empty table & out-of-range page short-circuit checks

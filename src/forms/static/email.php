@@ -4,9 +4,12 @@
 
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <?php $fieldId = formScopedId('email', 'email'); ?>
-            <?php echo renderFormLabel($fieldId, 'Send to *'); ?>
-            <input type="email" id="<?php echo $fieldId; ?>" name="email" value="" placeholder="E-mail" class="form-control">
+            <?php echo renderFormInput('email', 'email', 'Send to *', [
+                'type' => 'email',
+                'value' => '',
+                'placeholder' => 'E-mail',
+                'autocomplete' => 'email',
+            ]); ?>
         </div>
     </div>
     

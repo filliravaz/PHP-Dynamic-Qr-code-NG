@@ -958,6 +958,56 @@ class MysqliDb
     }
 
     /**
+     * Allowed SQL comparison operators for WHERE and HAVING clauses.
+     *
+     * @var array<int, string>
+     */
+    private const ALLOWED_WHERE_OPERATORS = [
+        '=',
+        '!=',
+        '<>',
+        '<=>',
+        '<',
+        '<=',
+        '>',
+        '>=',
+        'LIKE',
+        'NOT LIKE',
+        'IN',
+        'NOT IN',
+        'BETWEEN',
+        'NOT BETWEEN',
+        'IS',
+        'IS NOT',
+        'EXISTS',
+        'NOT EXISTS',
+        'REGEXP',
+        'NOT REGEXP',
+    ];
+
+    /**
+     * Validates a comparison operator against the SQL allowlist.
+     *
+     * @param mixed $operator
+     *
+     * @return string Normalized uppercase operator.
+     * @throws InvalidArgumentException
+     */
+    private function _validateOperator($operator)
+    {
+        if (!is_string($operator)) {
+            throw new InvalidArgumentException('Invalid SQL comparison operator.');
+        }
+
+        $normalized = strtoupper(trim($operator));
+        if (!in_array($normalized, self::ALLOWED_WHERE_OPERATORS, true)) {
+            throw new InvalidArgumentException('Disallowed SQL comparison operator: ' . $operator);
+        }
+
+        return $normalized;
+    }
+
+    /**
      * This method allows you to specify multiple (method chaining optional) AND WHERE statements for SQL queries.
      *
      * @uses $MySqliDb->where('id', 7)->where('title', 'MyTitle');
@@ -968,14 +1018,17 @@ class MysqliDb
      * @param string $cond       Condition of where statement (OR, AND)
      *
      * @return MysqliDb
+     * @throws InvalidArgumentException
      */
     public function where($whereProp, $whereValue = 'DBNULL', $operator = '=', $cond = 'AND')
     {
         // forkaround for an old operation api
-        if (is_array($whereValue) && ($key = key($whereValue)) != "0") {
+        if (is_array($whereValue) && !empty($whereValue) && ($key = key($whereValue)) != "0") {
             $operator = $key;
             $whereValue = $whereValue[$key];
         }
+
+        $operator = $this->_validateOperator($operator);
 
         if (count($this->_where) == 0) {
             $cond = '';
@@ -1034,10 +1087,15 @@ class MysqliDb
     public function having($havingProp, $havingValue = 'DBNULL', $operator = '=', $cond = 'AND')
     {
         // forkaround for an old operation api
-        if (is_array($havingValue) && ($key = key($havingValue)) != "0") {
+        if (is_array($havingValue) && !empty($havingValue) && ($key = key($havingValue)) != "0") {
             $operator = $key;
             $havingValue = $havingValue[$key];
         }
+
+        if ($operator === null) {
+            $operator = '=';
+        }
+        $operator = $this->_validateOperator($operator);
 
         if (count($this->_having) == 0) {
             $cond = '';

@@ -10,6 +10,10 @@ $users = new Users();
 if ($_SESSION['type'] !== 'super')
     $users->failure('Only a "super admin" account can access the admin listing page', 'Location: index.php');
 
+getCsrfToken();
+$flashMessages = consumeFlashMessages();
+releaseSessionLock();
+
 $prefix = defined('DATABASE_PREFIX') ? DATABASE_PREFIX : '';
 $order_table = $prefix . 'users';
 $allowed_columns = array('id', 'username', 'type');

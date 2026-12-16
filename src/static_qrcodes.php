@@ -4,6 +4,10 @@ session_start();
 require_once BASE_PATH . '/includes/auth_validate.php';
 require_once BASE_PATH . '/lib/StaticQrcode/StaticQrcode.php';
 
+getCsrfToken();
+$flashMessages = consumeFlashMessages();
+releaseSessionLock();
+
 $db = getDbInstance();
 $static_qrcode = new StaticQrcode();
 

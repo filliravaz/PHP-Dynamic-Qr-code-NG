@@ -3,14 +3,14 @@
         <div class="card">
             <div class="card-body table-responsive p-0">
       <table class="table table-striped table-bordered">
-        <thead>
-            <tr>
-                <th width="5%">ID</th>
-                <th width="45%">Username</th>
-                <th width="40%">Type</th>
-                <th width="10%">Actions</th>
-            </tr>
-        </thead>
+        <?php
+        echo renderAccessibleTableHeader('Users list', [
+            ['label' => 'ID', 'width' => '5%'],
+            ['label' => 'Username', 'width' => '45%'],
+            ['label' => 'Type', 'width' => '40%'],
+            ['label' => 'Actions', 'width' => '10%'],
+        ]);
+        ?>
         <tbody>
             <?php foreach ($rows as $row): ?>
             <tr>

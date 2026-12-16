@@ -104,6 +104,7 @@ jobs:
             echo "OK: Database auto-seeding and migrations verified (version $latest).\n";
           '
           php tests/dashboard_queries_test.php
+          php tests/auth_indexes_migration_test.php
           php tests/pagination_test.php
 
   docker-build-check:

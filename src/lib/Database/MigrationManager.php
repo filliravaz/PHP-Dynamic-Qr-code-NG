@@ -31,6 +31,7 @@ class MigrationManager {
             '2.0.1' => [self::class, 'migration201'],
             '2.0.2' => [self::class, 'migration202'],
             '2.0.3' => [self::class, 'migration203'],
+            '2.0.4' => [self::class, 'migration204'],
         ];
     }
 
@@ -629,6 +630,7 @@ class MigrationManager {
           `session_version` int(11) NOT NULL DEFAULT 1,
           PRIMARY KEY (`id`),
           UNIQUE KEY `username` (`username`),
+          KEY `idx_series_id` (`series_id`),
           KEY `idx_type` (`type`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4", "Failed creating users table");
 
@@ -700,7 +702,8 @@ class MigrationManager {
           PRIMARY KEY (`id`),
           KEY `idx_ip_time` (`ip_address`, `attempted_at`),
           KEY `idx_user_time` (`username`, `attempted_at`),
-          KEY `idx_user_ip_time` (`username`, `ip_address`, `attempted_at`)
+          KEY `idx_user_ip_time` (`username`, `ip_address`, `attempted_at`),
+          KEY `idx_attempted_at` (`attempted_at`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4", "Failed creating login_attempts table");
 
         // 5. Schema version table
@@ -878,7 +881,8 @@ class MigrationManager {
           PRIMARY KEY (`id`),
           KEY `idx_ip_time` (`ip_address`, `attempted_at`),
           KEY `idx_user_time` (`username`, `attempted_at`),
-          KEY `idx_user_ip_time` (`username`, `ip_address`, `attempted_at`)
+          KEY `idx_user_ip_time` (`username`, `ip_address`, `attempted_at`),
+          KEY `idx_attempted_at` (`attempted_at`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4", "Failed creating login_attempts table");
 
         // 7. Backfill id_owner for dynamic and static QR codes from creator records
@@ -1088,10 +1092,30 @@ class MigrationManager {
     }
 
     /**
-     * Migration 2.0.3: Add sort indexes for deferred-join listing pagination on
-     * dynamic_qrcodes, static_qrcodes, and users.
+     * Migration 2.0.3: Add missing auth and cleanup secondary indexes on users and login_attempts.
      */
     public static function migration203(\mysqli $conn, string $prefix, ?callable $logger, ?int $operatorId = null): void {
+        $usersTable = $prefix . 'users';
+        $loginAttemptsTable = $prefix . 'login_attempts';
+
+        $indexSpecs = [
+            $usersTable => [
+                'idx_series_id' => '(`series_id`)',
+                'idx_type' => '(`type`)',
+            ],
+            $loginAttemptsTable => [
+                'idx_attempted_at' => '(`attempted_at`)',
+            ],
+        ];
+
+        self::ensureIndexes($conn, $indexSpecs, $logger);
+    }
+
+    /**
+     * Migration 2.0.4: Add sort indexes for deferred-join listing pagination on
+     * dynamic_qrcodes, static_qrcodes, and users.
+     */
+    public static function migration204(\mysqli $conn, string $prefix, ?callable $logger, ?int $operatorId = null): void {
         $dynTable = $prefix . 'dynamic_qrcodes';
         $statTable = $prefix . 'static_qrcodes';
         $usersTable = $prefix . 'users';
@@ -1116,8 +1140,16 @@ class MigrationManager {
             ],
         ];
 
+        self::ensureIndexes($conn, $indexSpecs, $logger);
+    }
+
+    /**
+     * Ensure each table in $indexSpecs exists and has every listed secondary index.
+     */
+    private static function ensureIndexes(\mysqli $conn, array $indexSpecs, ?callable $logger): void {
         foreach ($indexSpecs as $tableName => $indexes) {
-            $tableCheck = $conn->query("SHOW TABLES LIKE '" . $conn->real_escape_string($tableName) . "'");
+            $escapedTable = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $tableName);
+            $tableCheck = $conn->query("SHOW TABLES LIKE '" . $conn->real_escape_string($escapedTable) . "'");
             $tableExists = ($tableCheck && $tableCheck->num_rows > 0);
             if ($tableCheck) {
                 $tableCheck->close();
