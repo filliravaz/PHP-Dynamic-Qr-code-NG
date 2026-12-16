@@ -18,7 +18,6 @@
     'navbar-pink',
     'navbar-navy',
     'navbar-lightblue',
-    'navbar-teal',
     'navbar-cyan',
     'navbar-dark',
     'navbar-gray-dark',
@@ -29,7 +28,8 @@
     'navbar-light',
     'navbar-warning',
     'navbar-white',
-    'navbar-orange'
+    'navbar-orange',
+    'navbar-teal'
   ];
 
   var navbar_all_colors = navbar_dark_skins.concat(navbar_light_skins);
@@ -101,7 +101,7 @@
       label: 'Emerald Teal',
       icon: 'fas fa-leaf text-success',
       darkMode: true,
-      navbarSkin: 'navbar-dark navbar-teal',
+      navbarSkin: 'navbar-light navbar-teal',
       sidebarSkin: 'sidebar-dark-teal',
       accentSkin: 'accent-teal'
     },
@@ -109,7 +109,7 @@
       label: 'Sunset Amber',
       icon: 'fas fa-fire text-warning',
       darkMode: true,
-      navbarSkin: 'navbar-dark navbar-orange',
+      navbarSkin: 'navbar-light navbar-orange',
       sidebarSkin: 'sidebar-dark-warning',
       accentSkin: 'accent-warning'
     },
