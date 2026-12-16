@@ -18,7 +18,7 @@ $deleteModalMessage = isset($deleteModalMessage) ? (string)$deleteModalMessage :
             <!-- Modal content -->
             <div class="modal-content">
                 <div class="modal-header">
-                    <h4 class="modal-title" id="delete-modal-title"><?php echo htmlspecialchars($deleteModalTitle, ENT_QUOTES, 'UTF-8'); ?></h4>
+                    <h2 class="modal-title h4" id="delete-modal-title"><?php echo htmlspecialchars($deleteModalTitle, ENT_QUOTES, 'UTF-8'); ?></h2>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
                 </div>
                 <div class="modal-body">

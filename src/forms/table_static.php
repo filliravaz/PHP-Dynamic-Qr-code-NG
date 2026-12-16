@@ -7,18 +7,21 @@
         <div class="card">
             <div class="card-body table-responsive p-0">
       <table class="table table-striped table-bordered">
-        <thead>
-            <tr>
-                <th><input type="checkbox" id="bulk-select-all" name="bulk-select" value="1"><label for="bulk-select-all" class="sr-only">Select all static QR codes</label></th>
-                <th>ID</th>
-                <th>Owner</th>
-                <th>Filename</th>
-                <th>Type</th>
-                <th>Content</th>
-                <th>Qr code</th>
-                <th>Operations</th>
-            </tr>
-        </thead>
+        <?php
+        echo renderAccessibleTableHeader('Static QR codes list', [
+            [
+                'label' => '<input type="checkbox" id="bulk-select-all" name="bulk-select" value="1"><label for="bulk-select-all" class="sr-only">Select all static QR codes</label>',
+                'allow_html' => true,
+            ],
+            'ID',
+            'Owner',
+            'Filename',
+            'Type',
+            'Content',
+            'Qr code',
+            'Operations',
+        ]);
+        ?>
         <tbody>
             <?php foreach ($rows as $row): ?>
             <?php
