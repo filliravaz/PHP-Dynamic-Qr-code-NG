@@ -2448,6 +2448,146 @@ class MysqliDb
     }
 
     /**
+     * Snapshot active query builder state in memory so paginate() can run
+     * both COUNT(*) and page-fetch queries on the existing mysqli connection.
+     *
+     * @return array
+     */
+    protected function _snapshotQueryState()
+    {
+        return array(
+            '_where' => $this->_where,
+            '_having' => $this->_having,
+            '_join' => $this->_join,
+            '_joinAnd' => $this->_joinAnd,
+            '_orderBy' => $this->_orderBy,
+            '_groupBy' => $this->_groupBy,
+            '_queryOptions' => $this->_queryOptions,
+            'returnType' => $this->returnType,
+            '_nestJoin' => $this->_nestJoin,
+            '_forUpdate' => $this->_forUpdate,
+            '_lockInShareMode' => $this->_lockInShareMode,
+            '_mapKey' => $this->_mapKey,
+            'defConnectionName' => $this->defConnectionName,
+        );
+    }
+
+    /**
+     * Restore query builder state from an in-memory snapshot.
+     *
+     * @param array $state
+     * @return void
+     */
+    protected function _restoreQueryState(array $state)
+    {
+        $this->_where = $state['_where'];
+        $this->_having = $state['_having'];
+        $this->_join = $state['_join'];
+        $this->_joinAnd = $state['_joinAnd'];
+        $this->_orderBy = $state['_orderBy'];
+        $this->_groupBy = $state['_groupBy'];
+        $this->_queryOptions = $state['_queryOptions'];
+        $this->returnType = $state['returnType'];
+        $this->_nestJoin = $state['_nestJoin'];
+        $this->_forUpdate = $state['_forUpdate'];
+        $this->_lockInShareMode = $state['_lockInShareMode'];
+        $this->_mapKey = $state['_mapKey'];
+        $this->defConnectionName = $state['defConnectionName'];
+        $this->_bindParams = array('');
+        $this->_query = null;
+    }
+
+    /**
+     * Filter out non-filtering LEFT / LEFT OUTER joins for COUNT(*) queries
+     * when the joined table or alias is not referenced in WHERE, HAVING, or GROUP BY.
+     *
+     * @param array $joins
+     * @param array $joinAnd
+     * @param array $where
+     * @param array $having
+     * @param array $groupBy
+     * @return array [filteredJoins, filteredJoinAnd]
+     */
+    protected function _filterJoinsForCount(array $joins, array $joinAnd, array $where, array $having, array $groupBy)
+    {
+        if (empty($joins)) {
+            return array(array(), array());
+        }
+
+        $clauseParts = array();
+        foreach ($where as $cond) {
+            if (isset($cond[1]) && is_string($cond[1])) {
+                $clauseParts[] = $cond[1];
+            }
+            if (isset($cond[3]) && is_string($cond[3])) {
+                $clauseParts[] = $cond[3];
+            }
+        }
+        foreach ($having as $cond) {
+            if (isset($cond[1]) && is_string($cond[1])) {
+                $clauseParts[] = $cond[1];
+            }
+            if (isset($cond[3]) && is_string($cond[3])) {
+                $clauseParts[] = $cond[3];
+            }
+        }
+        foreach ($groupBy as $groupExpr) {
+            if (is_string($groupExpr)) {
+                $clauseParts[] = $groupExpr;
+            }
+        }
+        $clauseText = implode(' ', $clauseParts);
+
+        $filteredJoins = array();
+        $filteredJoinAnd = array();
+
+        foreach ($joins as $join) {
+            list($joinType, $joinTable) = $join;
+            $normalizedType = strtoupper(trim((string)$joinType));
+            $isLeftJoin = ($normalizedType === 'LEFT' || $normalizedType === 'LEFT OUTER');
+
+            if ($isLeftJoin && is_string($joinTable)) {
+                $tokens = preg_split('/\s+/', trim($joinTable));
+                $identifiers = array();
+                if (!empty($tokens[0])) {
+                    $identifiers[] = trim($tokens[0], '`');
+                }
+                if (count($tokens) >= 2) {
+                    $alias = trim($tokens[count($tokens) - 1], '`');
+                    if ($alias !== '' && strtoupper($alias) !== 'AS') {
+                        $identifiers[] = $alias;
+                    }
+                }
+
+                $referenced = false;
+                if ($clauseText !== '') {
+                    foreach (array_unique($identifiers) as $ident) {
+                        if ($ident === '') {
+                            continue;
+                        }
+                        $pattern = '/(?:^|[^a-zA-Z0-9_])`?' . preg_quote($ident, '/') . '`?\s*\./i';
+                        if (preg_match($pattern, $clauseText) === 1) {
+                            $referenced = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (!$referenced) {
+                    continue;
+                }
+            }
+
+            $filteredJoins[] = $join;
+            if (is_string($joinTable) && isset($joinAnd[$joinTable])) {
+                $filteredJoinAnd[$joinTable] = $joinAnd[$joinTable];
+            }
+        }
+
+        return array($filteredJoins, $filteredJoinAnd);
+    }
+
+    /**
      * Pagination wrapper to get()
      *
      * @access public
@@ -2456,13 +2596,84 @@ class MysqliDb
      * @param int          $page   Page number
      * @param array|string $fields Array or coma separated list of fields to fetch
      *
-     * @return array
+     * @return array|string
      * @throws Exception
      */
     public function paginate ($table, $page, $fields = null) {
-        $offset = $this->pageLimit * ($page - 1);
-        $res = $this->withTotalCount()->get ($table, Array ($offset, $this->pageLimit), $fields);
-        $this->totalPages = ceil($this->totalCount / $this->pageLimit);
+        $page = max(1, (int)$page);
+        $pageLimit = max(1, (int)$this->pageLimit);
+        $offset = $pageLimit * ($page - 1);
+
+        $state = $this->_snapshotQueryState();
+        $state['_queryOptions'] = array_values(array_filter(
+            $state['_queryOptions'],
+            function ($opt) {
+                return strtoupper((string)$opt) !== 'SQL_CALC_FOUND_ROWS';
+            }
+        ));
+
+        list($countJoins, $countJoinAnd) = $this->_filterJoinsForCount(
+            $state['_join'],
+            $state['_joinAnd'],
+            $state['_where'],
+            $state['_having'],
+            $state['_groupBy']
+        );
+
+        // Step 1: Compute total matching row count without SQL_CALC_FOUND_ROWS, ORDER BY, or LIMIT
+        if (empty($state['_groupBy']) && empty($state['_having'])) {
+            $countState = $state;
+            $countState['_join'] = $countJoins;
+            $countState['_joinAnd'] = $countJoinAnd;
+            $countState['_orderBy'] = array();
+            $countState['_groupBy'] = array();
+            $countState['_having'] = array();
+            $countState['_queryOptions'] = array();
+            $countState['returnType'] = 'array';
+            $countState['_nestJoin'] = false;
+            $countState['_forUpdate'] = false;
+            $countState['_lockInShareMode'] = false;
+            $countState['_mapKey'] = null;
+
+            $this->_restoreQueryState($countState);
+            $countRows = $this->get($table, null, 'COUNT(*) AS cnt');
+            $totalCount = (is_array($countRows) && isset($countRows[0]['cnt'])) ? (int)$countRows[0]['cnt'] : 0;
+        } else {
+            $sub = self::subQuery('_paginate_count');
+            $sub->_where = $state['_where'];
+            $sub->_having = $state['_having'];
+            $sub->_join = $countJoins;
+            $sub->_joinAnd = $countJoinAnd;
+            $sub->_groupBy = $state['_groupBy'];
+            $sub->_orderBy = array();
+            $sub->get($table, null, '1');
+            $subQuery = $sub->getSubQuery();
+
+            $this->reset();
+            $this->defConnectionName = $state['defConnectionName'];
+            $bindParams = !empty($subQuery['params']) ? $subQuery['params'] : null;
+            $countRow = $this->rawQueryOne(
+                'SELECT COUNT(*) AS cnt FROM (' . $subQuery['query'] . ') AS _paginate_count',
+                $bindParams
+            );
+            $totalCount = (is_array($countRow) && isset($countRow['cnt'])) ? (int)$countRow['cnt'] : 0;
+        }
+
+        $totalPages = (int)ceil($totalCount / $pageLimit);
+
+        // Step 2: Short-circuit page fetch when there are no rows for the requested page
+        if ($totalCount === 0 || $offset >= $totalCount) {
+            $this->count = 0;
+            $this->totalCount = $totalCount;
+            $this->totalPages = $totalPages;
+            return ($state['returnType'] === 'json') ? json_encode(array()) : array();
+        }
+
+        // Step 3: Restore full builder state and fetch the requested page
+        $this->_restoreQueryState($state);
+        $res = $this->get($table, array($offset, $pageLimit), $fields);
+        $this->totalCount = $totalCount;
+        $this->totalPages = $totalPages;
         return $res;
     }
 

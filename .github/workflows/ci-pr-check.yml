@@ -105,6 +105,7 @@ jobs:
           '
           php tests/dashboard_queries_test.php
           php tests/auth_indexes_migration_test.php
+          php tests/pagination_test.php
 
   docker-build-check:
     name: Docker Build Check

@@ -14,7 +14,14 @@ getCsrfToken();
 $flashMessages = consumeFlashMessages();
 releaseSessionLock();
 
-$select = array('id', 'username', 'type');
+$prefix = defined('DATABASE_PREFIX') ? DATABASE_PREFIX : '';
+$order_table = $prefix . 'users';
+$allowed_columns = array('id', 'username', 'type');
+$select = array(
+    $order_table . '.id',
+    $order_table . '.username',
+    $order_table . '.type'
+);
 $search_fields = array('username');
 require_once BASE_PATH . '/includes/search_order.php';
 $page = filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT);
@@ -22,8 +29,36 @@ if (!$page || $page < 1) {
     $page = 1;
 }
 $db->pageLimit = 15;
-$rows = $db->arraybuilder()->paginate('users', $page, $select);
+$idRows = $db->arraybuilder()->paginate('users', $page, array($order_table . '.id'));
 $total_pages = $db->totalPages;
+
+$ids = array();
+if (is_array($idRows)) {
+    foreach ($idRows as $idRow) {
+        if (isset($idRow['id'])) {
+            $ids[] = (int)$idRow['id'];
+        }
+    }
+}
+
+if (empty($ids)) {
+    $rows = array();
+} else {
+    $db->where($order_table . '.id', $ids, 'IN');
+    $fetchedRows = $db->arraybuilder()->get('users', null, $select);
+    $rowsById = array();
+    if (is_array($fetchedRows)) {
+        foreach ($fetchedRows as $fetchedRow) {
+            $rowsById[(int)$fetchedRow['id']] = $fetchedRow;
+        }
+    }
+    $rows = array();
+    foreach ($ids as $id) {
+        if (isset($rowsById[$id])) {
+            $rows[] = $rowsById[$id];
+        }
+    }
+}
 $pageTitle = 'Users';
 ?>
 

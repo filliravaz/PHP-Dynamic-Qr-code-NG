@@ -43,6 +43,10 @@ CREATE TABLE IF NOT EXISTS `dynamic_qrcodes` (
   KEY `id_owner` (`id_owner`),
   KEY `idx_created_at_scan` (`created_at`, `scan`),
   KEY `idx_owner_created_at_scan` (`id_owner`, `created_at`, `scan`),
+  KEY `idx_filename` (`filename`),
+  KEY `idx_updated_at` (`updated_at`),
+  KEY `idx_owner_filename` (`id_owner`, `filename`),
+  KEY `idx_owner_updated_at` (`id_owner`, `updated_at`),
   CONSTRAINT `fk_dynamic_owner` FOREIGN KEY (`id_owner`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -63,6 +67,12 @@ CREATE TABLE IF NOT EXISTS `static_qrcodes` (
   KEY `id_owner` (`id_owner`),
   KEY `idx_created_at` (`created_at`),
   KEY `idx_owner_created_at` (`id_owner`, `created_at`),
+  KEY `idx_filename` (`filename`),
+  KEY `idx_type` (`type`),
+  KEY `idx_updated_at` (`updated_at`),
+  KEY `idx_owner_filename` (`id_owner`, `filename`),
+  KEY `idx_owner_type` (`id_owner`, `type`),
+  KEY `idx_owner_updated_at` (`id_owner`, `updated_at`),
   CONSTRAINT `fk_static_owner` FOREIGN KEY (`id_owner`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -88,5 +98,6 @@ INSERT INTO `schema_version` (`version`, `applied_at`) VALUES
 ('2.0.0', NOW()),
 ('2.0.1', NOW()),
 ('2.0.2', NOW()),
-('2.0.3', NOW())
+('2.0.3', NOW()),
+('2.0.4', NOW())
 ON DUPLICATE KEY UPDATE `applied_at` = NOW();

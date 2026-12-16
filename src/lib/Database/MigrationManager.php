@@ -31,6 +31,7 @@ class MigrationManager {
             '2.0.1' => [self::class, 'migration201'],
             '2.0.2' => [self::class, 'migration202'],
             '2.0.3' => [self::class, 'migration203'],
+            '2.0.4' => [self::class, 'migration204'],
         ];
     }
 
@@ -655,6 +656,10 @@ class MigrationManager {
           KEY `id_owner` (`id_owner`),
           KEY `idx_created_at_scan` (`created_at`, `scan`),
           KEY `idx_owner_created_at_scan` (`id_owner`, `created_at`, `scan`),
+          KEY `idx_filename` (`filename`),
+          KEY `idx_updated_at` (`updated_at`),
+          KEY `idx_owner_filename` (`id_owner`, `filename`),
+          KEY `idx_owner_updated_at` (`id_owner`, `updated_at`),
           CONSTRAINT `{$fkDyn}` FOREIGN KEY (`id_owner`) REFERENCES `{$usersTable}` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4", "Failed creating dynamic_qrcodes table");
 
@@ -678,6 +683,12 @@ class MigrationManager {
           KEY `id_owner` (`id_owner`),
           KEY `idx_created_at` (`created_at`),
           KEY `idx_owner_created_at` (`id_owner`, `created_at`),
+          KEY `idx_filename` (`filename`),
+          KEY `idx_type` (`type`),
+          KEY `idx_updated_at` (`updated_at`),
+          KEY `idx_owner_filename` (`id_owner`, `filename`),
+          KEY `idx_owner_type` (`id_owner`, `type`),
+          KEY `idx_owner_updated_at` (`id_owner`, `updated_at`),
           CONSTRAINT `{$fkStat}` FOREIGN KEY (`id_owner`) REFERENCES `{$usersTable}` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4", "Failed creating static_qrcodes table");
 
@@ -1097,6 +1108,45 @@ class MigrationManager {
             ],
         ];
 
+        self::ensureIndexes($conn, $indexSpecs, $logger);
+    }
+
+    /**
+     * Migration 2.0.4: Add sort indexes for deferred-join listing pagination on
+     * dynamic_qrcodes, static_qrcodes, and users.
+     */
+    public static function migration204(\mysqli $conn, string $prefix, ?callable $logger, ?int $operatorId = null): void {
+        $dynTable = $prefix . 'dynamic_qrcodes';
+        $statTable = $prefix . 'static_qrcodes';
+        $usersTable = $prefix . 'users';
+
+        $indexSpecs = [
+            $dynTable => [
+                'idx_filename' => '(`filename`)',
+                'idx_updated_at' => '(`updated_at`)',
+                'idx_owner_filename' => '(`id_owner`, `filename`)',
+                'idx_owner_updated_at' => '(`id_owner`, `updated_at`)',
+            ],
+            $statTable => [
+                'idx_filename' => '(`filename`)',
+                'idx_type' => '(`type`)',
+                'idx_updated_at' => '(`updated_at`)',
+                'idx_owner_filename' => '(`id_owner`, `filename`)',
+                'idx_owner_type' => '(`id_owner`, `type`)',
+                'idx_owner_updated_at' => '(`id_owner`, `updated_at`)',
+            ],
+            $usersTable => [
+                'idx_type' => '(`type`)',
+            ],
+        ];
+
+        self::ensureIndexes($conn, $indexSpecs, $logger);
+    }
+
+    /**
+     * Ensure each table in $indexSpecs exists and has every listed secondary index.
+     */
+    private static function ensureIndexes(\mysqli $conn, array $indexSpecs, ?callable $logger): void {
         foreach ($indexSpecs as $tableName => $indexes) {
             $escapedTable = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $tableName);
             $tableCheck = $conn->query("SHOW TABLES LIKE '" . $conn->real_escape_string($escapedTable) . "'");

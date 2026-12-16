@@ -74,12 +74,13 @@ try {
     // ------------------------------------------------------------------------
     // 1. Version registry and marker path invalidation
     // ------------------------------------------------------------------------
-    assertSameValue('2.0.3', MigrationManager::getLatestVersion(), 'Latest migration version must be 2.0.3');
+    assertTrue(array_key_exists('2.0.3', MigrationManager::getMigrations()), 'Migration 2.0.3 must be registered');
+    assertTrue(version_compare(MigrationManager::getLatestVersion(), '2.0.3', '>='), 'Latest migration version must be >= 2.0.3');
 
     MigrationManager::setMarkerDirectory($tempMarkerDir);
     $marker202 = MigrationManager::getMarkerFilePath($prefix, '2.0.2');
-    $marker203 = MigrationManager::getMarkerFilePath($prefix, '2.0.3');
-    assertTrue($marker202 !== $marker203, 'Marker file path must differ between 2.0.2 and 2.0.3');
+    $markerLatest = MigrationManager::getMarkerFilePath($prefix);
+    assertTrue($marker202 !== $markerLatest, 'Marker file path must differ between 2.0.2 and latest version');
 
     // ------------------------------------------------------------------------
     // 2. Fresh seeding via MigrationManager::seedDatabase (with prefix)
@@ -157,10 +158,10 @@ try {
     // ------------------------------------------------------------------------
     // 5. Upgrade from 2.0.2 via ensureMigrated() and runMigrations(), plus idempotency
     // ------------------------------------------------------------------------
-    // Simulate a 2.0.2 database: drop the 3 new indexes and remove 2.0.3 from schema_version
+    // Simulate a 2.0.2 database: drop the 3 new indexes and remove >= 2.0.3 from schema_version
     assertTrue($mysqli->query("ALTER TABLE `{$usersTable}` DROP INDEX `idx_series_id`, DROP INDEX `idx_type`") !== false, 'Failed dropping users auth indexes to simulate 2.0.2');
     assertTrue($mysqli->query("ALTER TABLE `{$laTable}` DROP INDEX `idx_attempted_at`") !== false, 'Failed dropping login_attempts idx_attempted_at to simulate 2.0.2');
-    assertTrue($mysqli->query("DELETE FROM `{$verTable}` WHERE `version` = '2.0.3'") !== false, 'Failed removing 2.0.3 version record to simulate 2.0.2');
+    assertTrue($mysqli->query("DELETE FROM `{$verTable}` WHERE `version` >= '2.0.3'") !== false, 'Failed removing >= 2.0.3 version records to simulate 2.0.2');
 
     // Insert duplicate non-null series_id values to prove non-unique KEY succeeds on legacy data
     assertTrue(
@@ -172,14 +173,14 @@ try {
 
     // Write a stale 2.0.2 marker file and reset in-process cache
     file_put_contents($marker202, "2.0.2\n");
-    MigrationManager::resetCache($prefix, '2.0.3');
-    assertTrue(!is_file($marker203), '2.0.3 marker file must not exist prior to upgrade');
+    MigrationManager::resetCache($prefix);
+    assertTrue(!is_file($markerLatest), 'Latest marker file must not exist prior to upgrade');
 
     MigrationManager::ensureMigrated($mysqli);
 
     assertTrue(MigrationManager::hasVersionRecord($mysqli, $prefix, '2.0.3'), 'ensureMigrated() must record version 2.0.3');
-    assertTrue(is_file($marker203), 'ensureMigrated() must write 2.0.3 marker file');
-    assertSameValue('2.0.3', trim((string)file_get_contents($marker203)), '2.0.3 marker file must contain 2.0.3');
+    assertTrue(is_file($markerLatest), 'ensureMigrated() must write latest marker file');
+    assertSameValue(MigrationManager::getLatestVersion(), trim((string)file_get_contents($markerLatest)), 'Latest marker file must contain latest version');
 
     $upgradedUserIdx = getIndexDetails($mysqli, $usersTable);
     assertTrue(isset($upgradedUserIdx['idx_series_id']) && $upgradedUserIdx['idx_series_id']['non_unique'] === 1, 'ensureMigrated() must add non-unique idx_series_id');
