@@ -169,6 +169,7 @@ if (isset($_SESSION['type']) && $_SESSION['type'] === 'super') {
     $allUsers = (new Users())->getAllUsers();
 }
 $pageTitle = $edit ? 'Edit Static QR Code' : 'Add Static QR Code';
+$pageAssets = ['validation', 'colorpicker', 'daterangepicker'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
