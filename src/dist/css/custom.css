@@ -1,3 +1,8 @@
+html {
+    scroll-padding-top: 4.5rem;
+    scroll-padding-bottom: 4.5rem;
+}
+
 /* Skip to main content link */
 .skip-link:focus,
 .skip-link:active {
@@ -53,6 +58,12 @@
     --chart-scan-line: #ffffff;
     --chart-scan-ticks: #ffffff;
     --chart-scan-grid: rgba(255, 255, 255, 0.35);
+
+    --focus-ring-color: #005fcc;
+    --focus-ring-halo: #ffffff;
+    --focus-ring-width: 3px;
+    --focus-ring-offset: 2px;
+    --focus-ring-halo-width: 2px;
 }
 
 body.dark-mode {
@@ -82,6 +93,9 @@ body.dark-mode {
     --chart-scan-line: #ffffff;
     --chart-scan-ticks: #ffffff;
     --chart-scan-grid: rgba(255, 255, 255, 0.35);
+
+    --focus-ring-color: #99ccff;
+    --focus-ring-halo: #111827;
 }
 
 /* Shared WCAG 2.2 AA AdminLTE token overrides */
@@ -395,9 +409,6 @@ a.text-muted:focus,
 .theme-swatch-btn:focus-visible,
 .theme-preset-btn:focus-visible,
 .sidebar-link-btn:focus-visible {
-    outline: 2px solid #ffffff;
-    outline-offset: 1px;
-    box-shadow: 0 0 0 4px #111827;
     opacity: 1;
 }
 
@@ -478,29 +489,64 @@ a.text-muted:focus,
     color: #e9ecef !important;
 }
 
-/* Accessible keyboard focus indicators (WCAG 2.2 SC 2.4.7) */
-.table .btn:focus-visible,
-.table .delete_btn:focus-visible,
-.table input[type="checkbox"]:focus-visible,
-#bulk-action select:focus-visible,
-#bulk-action button:focus-visible,
-#delete-modal .btn:focus-visible,
-#delete-modal .close:focus-visible,
-#delete-modal:focus-visible {
-    outline: 3px solid #005fcc;
-    outline-offset: 2px;
-    box-shadow: 0 0 0 2px #ffffff;
+/* Accessible global keyboard focus indicators (WCAG 2.2 SC 2.4.7, 1.4.11, Technique C40/G195) */
+a:not(.skip-link):focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[role="button"]:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible,
+.btn:focus-visible,
+.btn-tool:focus-visible,
+.close:focus-visible,
+.custom-range:focus-visible,
+.form-control:focus-visible,
+.custom-select:focus-visible,
+.nav-link:focus-visible,
+.dropdown-item:focus-visible,
+.page-link:focus-visible,
+#delete-modal:focus-visible,
+.custom-control-input:focus-visible ~ .custom-control-label::before,
+.custom-file-input:focus-visible ~ .custom-file-label {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color) !important;
+    outline-offset: var(--focus-ring-offset) !important;
+    box-shadow: 0 0 0 var(--focus-ring-halo-width) var(--focus-ring-halo) !important;
 }
 
-.dark-mode .table .btn:focus-visible,
-.dark-mode .table .delete_btn:focus-visible,
-.dark-mode .table input[type="checkbox"]:focus-visible,
-.dark-mode #bulk-action select:focus-visible,
-.dark-mode #bulk-action button:focus-visible,
-.dark-mode #delete-modal .btn:focus-visible,
-.dark-mode #delete-modal .close:focus-visible,
-.dark-mode #delete-modal:focus-visible {
-    outline: 3px solid #80bdff;
-    outline-offset: 2px;
-    box-shadow: 0 0 0 2px #212529;
+.custom-range:focus-visible {
+    border-radius: 0.25rem;
+}
+
+@media (forced-colors: active) {
+    :root,
+    body.dark-mode {
+        --focus-ring-color: Highlight;
+    }
+
+    a:not(.skip-link):focus-visible,
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    summary:focus-visible,
+    [role="button"]:focus-visible,
+    [tabindex]:not([tabindex="-1"]):focus-visible,
+    .btn:focus-visible,
+    .btn-tool:focus-visible,
+    .close:focus-visible,
+    .custom-range:focus-visible,
+    .form-control:focus-visible,
+    .custom-select:focus-visible,
+    .nav-link:focus-visible,
+    .dropdown-item:focus-visible,
+    .page-link:focus-visible,
+    #delete-modal:focus-visible,
+    .custom-control-input:focus-visible ~ .custom-control-label::before,
+    .custom-file-input:focus-visible ~ .custom-file-label {
+        outline: var(--focus-ring-width) solid Highlight !important;
+        outline-offset: var(--focus-ring-offset) !important;
+        box-shadow: none !important;
+    }
 }
