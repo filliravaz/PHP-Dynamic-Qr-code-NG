@@ -148,62 +148,78 @@ class Qrcode {
         }
         $data_to_db['format'] = $format;
         $data_to_db['filename'] = $this->sanitizeFilename($data_to_db['filename']);
-
-        $filename = $this->getSafeFilePath($data_to_db['filename'], $data_to_db['format']);
+        // SEC-06: Use unique internal identifier for disk storage to prevent collisions and namespace squatting
+        $diskIdentifier = bin2hex(random_bytes(16));
+        $data_to_db['qrcode'] = $diskIdentifier . '.' . $format;
+        $filename = SAVED_QRCODE_DIRECTORY . $data_to_db['qrcode'];
 
         // Define explicitly so the flow below never depends on failure() exiting.
         $last_id = false;
         $db = null;
 
-        if(!file_exists($filename)){
-            $queryParams = [
-                'data' => urldecode($data_to_qrcode),
-                'size' => $options['size'] . 'x' . $options['size'],
-                'ecc' => $options['errorCorrectionLevel'],
-                'margin' => '0',
-                'color' => $options['foreground'],
-                'bgcolor' => $options['background'],
-                'qzone' => '2',
-                'format' => $data_to_db['format']
-            ];
-            $url = 'https://api.qrserver.com/v1/create-qr-code/?' . http_build_query($queryParams);
+        $queryParams = [
+            'data' => urldecode($data_to_qrcode),
+            'size' => $options['size'] . 'x' . $options['size'],
+            'ecc' => $options['errorCorrectionLevel'],
+            'margin' => '0',
+            'color' => $options['foreground'],
+            'bgcolor' => $options['background'],
+            'qzone' => '2',
+            'format' => $data_to_db['format']
+        ];
+        $url = 'https://api.qrserver.com/v1/create-qr-code/?' . http_build_query($queryParams);
 
-            $ctx = stream_context_create([
-                'http' => [
-                    'timeout' => 10
-                ]
-            ]);
-            $content = @file_get_contents($url, false, $ctx);
-            if ($content === false) {
-                $this->failure("Failed to retrieve QR code from external service.");
-            }
-
-            // Never persist an unvalidated third-party response under saved_qrcode/.
-            if (!$this->isValidExternalImage($content, $data_to_db['format'])) {
-                error_log('External QR service returned unexpected content for format ' . $data_to_db['format']);
-                $this->failure("External QR service returned an invalid image.");
-            }
-        
-            try{
-                file_put_contents($filename, $content);
-            }
-            catch(Exception $e){
-                $this->failure($e->getMessage());
-            }
-            
-            // If you want you can customi<e qr code with logo
-            //$this->addLogo($data_to_db['qrcode'], $options['optionlogo']);
-              
-            $db = getDbInstance();
-            $last_id = $db->insert($this->table, $data_to_db);
+        $ctx = stream_context_create([
+            'http' => [
+                'timeout' => 10
+            ]
+        ]);
+        $content = @file_get_contents($url, false, $ctx);
+        if ($content === false) {
+            $this->failure("Failed to retrieve QR code from external service.");
+            return;
         }
-        else
-            $this->failure('You cannot create a new qr code with an existing name on the server!');
-        
-        if ($last_id){
+
+        // Never persist an unvalidated third-party response under saved_qrcode/.
+        if (!$this->isValidExternalImage($content, $data_to_db['format'])) {
+            error_log('External QR service returned unexpected content for format ' . $data_to_db['format']);
+            $this->failure("External QR service returned an invalid image.");
+            return;
+        }
+
+        try {
+            $dir = dirname($filename);
+            if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
+                $this->failure("Failed to create QR code storage directory.");
+                return;
+            }
+            if (@file_put_contents($filename, $content) === false) {
+                if (file_exists($filename)) {
+                    @unlink($filename);
+                }
+                $this->failure("Failed to save QR code image.");
+                return;
+            }
+        } catch (Throwable $e) {
+            if (file_exists($filename)) {
+                @unlink($filename);
+            }
+            $this->failure($e->getMessage());
+            return;
+        }
+
+        // If you want you can customi<e qr code with logo
+        //$this->addLogo($data_to_db['qrcode'], $options['optionlogo']);
+
+        $db = getDbInstance();
+        $last_id = $db->insert($this->table, $data_to_db);
+
+        if ($last_id) {
             $this->success('Qr code added successfully!');
-        }
-        else {
+        } else {
+            if (file_exists($filename)) {
+                @unlink($filename);
+            }
             error_log('Insert failed: ' . ($db !== null ? $db->getLastError() : 'no database handle'));
             $this->failure('Failed to create QR code.');
         }

@@ -89,7 +89,6 @@ class DynamicQrcode {
         $data_to_db['created_by'] = $_SESSION['user_id'];
         $data_to_db['format'] = strtolower(trim($input_data['format'] ?? 'png'));
         $data_to_db['identifier'] = bin2hex(random_bytes(8));
-        $data_to_db['qrcode'] = $data_to_db['filename'].'.'.$data_to_db['format'];
 
         $data_to_qrcode = READ_PATH.$data_to_db['identifier'];
         
