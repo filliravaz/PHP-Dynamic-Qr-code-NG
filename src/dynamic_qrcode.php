@@ -9,7 +9,9 @@ $dynamic_qrcode_instance = new DynamicQrcode();
 $edit = false;
 if($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["edit"]) && $_GET["edit"] == "true" && isset($_GET["id"])) {
     if (!is_scalar($_GET["id"]) || filter_var($_GET["id"], FILTER_VALIDATE_INT) === false || (int)$_GET["id"] <= 0) {
-        $_SESSION['failure'] = "Qrcode not found";
+        withSessionWrite(function () {
+            $_SESSION['failure'] = "Qrcode not found";
+        });
         header('Location: dynamic_qrcodes.php');
         exit();
     }
@@ -38,7 +40,9 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
 
     if(isset($_POST["del_id"])) {
         if (!is_scalar($_POST["del_id"])) {
-            $_SESSION['failure'] = "Qrcode not found";
+            withSessionWrite(function () {
+                $_SESSION['failure'] = "Qrcode not found";
+            });
             header('Location: dynamic_qrcodes.php');
             exit();
         }
@@ -53,7 +57,9 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
             isset($_POST["id"])
         ) {
             if (!is_scalar($_POST["id"])) {
-                $_SESSION['failure'] = "Qrcode not found";
+                withSessionWrite(function () {
+                    $_SESSION['failure'] = "Qrcode not found";
+                });
                 header('Location: dynamic_qrcodes.php');
                 exit();
             }

@@ -2663,6 +2663,7 @@ class MysqliDb
 
         // Step 2: Short-circuit page fetch when there are no rows for the requested page
         if ($totalCount === 0 || $offset >= $totalCount) {
+            $this->reset();
             $this->count = 0;
             $this->totalCount = $totalCount;
             $this->totalPages = $totalPages;

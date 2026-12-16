@@ -85,8 +85,8 @@ jobs:
 
             // 2. Verify latest schema version is recorded
             $latest = MigrationManager::getLatestVersion();
-            if ($latest !== "2.0.3") {
-                fwrite(STDERR, "FAIL: Expected latest schema version 2.0.3, got $latest.\n");
+            if ($latest !== "2.0.4") {
+                fwrite(STDERR, "FAIL: Expected latest schema version 2.0.4, got $latest.\n");
                 exit(1);
             }
             if (!MigrationManager::hasVersionRecord($mysqli, "", $latest)) {

@@ -1590,7 +1590,6 @@ function renderLiveAlertContainer(string $id = 'err-msg', string $role = 'alert'
 }
 
 /**
-<<<<<<< HEAD
  * Render ARIA validation attributes (aria-invalid and aria-describedby) for a form control
  * when server-side field validation fails (WCAG 2.2 SC 3.3.1, ARIA21).
  *
