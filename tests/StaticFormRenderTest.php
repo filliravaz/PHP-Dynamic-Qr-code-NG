@@ -174,6 +174,143 @@ $assert(
     'Tab data-qr-type values do not match $typeFields keys. Expected: ' . implode(',', $expectedTypes) . '; Actual: ' . implode(',', $actualTypes)
 );
 
+// 10. Verify WCAG 2.2 autocomplete tokens on all 13 personal-data static QR templates
+$expectedAutocompleteById = [
+    // Phone, SMS, WhatsApp (renderPhoneFieldPair)
+    'phone_country_code' => 'tel-country-code',
+    'phone_phone_number' => 'tel-national',
+    'sms_country_code' => 'tel-country-code',
+    'sms_phone_number' => 'tel-national',
+    'whatsapp_country_code' => 'tel-country-code',
+    'whatsapp_phone_number' => 'tel-national',
+    // vCard
+    'vcard_full_name' => 'name',
+    'vcard_nickname' => 'nickname',
+    'vcard_email' => 'email',
+    'vcard_website' => 'url',
+    'vcard_phone' => 'tel',
+    'vcard_home_phone' => 'home tel',
+    'vcard_work_phone' => 'work tel',
+    'vcard_company' => 'organization',
+    'vcard_role' => 'organization-title',
+    'vcard_photo' => 'photo',
+    'vcard_address' => 'street-address',
+    'vcard_city' => 'address-level2',
+    'vcard_post_code' => 'postal-code',
+    'vcard_state' => 'address-level1',
+    // MeCard
+    'mecard_name' => 'name',
+    'mecard_tel' => 'tel',
+    'mecard_email' => 'email',
+    'mecard_url' => 'url',
+    'mecard_address' => 'street-address',
+    // Email, Medical, PayPal, SEPA, Pix, Skype, Telegram, Social
+    'email_email' => 'email',
+    'medical_name' => 'name',
+    'paypal_email' => 'email',
+    'sepa_name' => 'name',
+    'pix_merchant_name' => 'name',
+    'pix_merchant_city' => 'address-level2',
+    'skype_username' => 'section-skype username',
+    'telegram_username' => 'section-telegram username',
+    'social_username' => 'section-social username',
+    'social_custom_url' => 'url',
+];
+
+foreach ($expectedAutocompleteById as $controlId => $expectedToken) {
+    $nodes = $xpath->query('//*[@id="' . $controlId . '"]');
+    $assert($nodes->length === 1, "Expected 1 control with id #{$controlId}, found " . $nodes->length);
+    if ($nodes->length === 1) {
+        /** @var DOMElement $el */
+        $el = $nodes->item(0);
+        $actualToken = $el->getAttribute('autocomplete');
+        $assert(
+            $actualToken === $expectedToken,
+            "Control #{$controlId} expected autocomplete=\"{$expectedToken}\", got \"{$actualToken}\""
+        );
+        try {
+            $normalized = validateWcagAutocomplete($actualToken);
+            $assert(
+                $normalized === $expectedToken,
+                "Control #{$controlId} autocomplete token \"{$actualToken}\" failed WCAG normalization check"
+            );
+        } catch (InvalidArgumentException $e) {
+            $assert(false, "Control #{$controlId} autocomplete token \"{$actualToken}\" rejected by WCAG allowlist: " . $e->getMessage());
+        }
+    }
+}
+
+// 11. Verify every telephone input uses type="tel"
+$expectedTelInputIds = [
+    'phone_phone_number',
+    'sms_phone_number',
+    'whatsapp_phone_number',
+    'vcard_phone',
+    'vcard_home_phone',
+    'vcard_work_phone',
+    'mecard_tel',
+];
+
+foreach ($expectedTelInputIds as $telId) {
+    $nodes = $xpath->query('//input[@id="' . $telId . '"]');
+    $assert($nodes->length === 1, "Expected 1 <input> with id #{$telId}, found " . $nodes->length);
+    if ($nodes->length === 1) {
+        /** @var DOMElement $el */
+        $el = $nodes->item(0);
+        $typeAttr = $el->getAttribute('type');
+        $assert($typeAttr === 'tel', "Phone input #{$telId} expected type=\"tel\", got \"{$typeAttr}\"");
+    }
+}
+
+// 12. Verify non-personal fields omit autocomplete attributes (WCAG 2.2 Failure F107)
+$nonPersonalFieldIds = [
+    'bitcoin_address',
+    'crypto_address',
+    'bookmark_url',
+    'event_url',
+    'meeting_url',
+    'medical_emergency_contact',
+    'vcard_categories',
+    'vcard_note',
+    'mecard_reading',
+    'mecard_memo',
+];
+
+foreach ($nonPersonalFieldIds as $fieldId) {
+    $nodes = $xpath->query('//*[@id="' . $fieldId . '"]');
+    $assert($nodes->length === 1, "Expected 1 non-personal control with id #{$fieldId}, found " . $nodes->length);
+    if ($nodes->length === 1) {
+        /** @var DOMElement $el */
+        $el = $nodes->item(0);
+        $assert(
+            !$el->hasAttribute('autocomplete'),
+            "Non-personal control #{$fieldId} must not have an autocomplete attribute, got \"" . $el->getAttribute('autocomplete') . "\""
+        );
+    }
+}
+
+// 13. Verify preserved names, validation attributes, and input-group prepend addons
+$skypeNodes = $xpath->query('//input[@id="skype_username"]');
+if ($skypeNodes->length === 1) {
+    $assert($skypeNodes->item(0)->getAttribute('name') === 'skype_username', 'Expected #skype_username to preserve name="skype_username"');
+}
+
+foreach (['telegram_username', 'social_username'] as $handleId) {
+    $prependSpans = $xpath->query('//div[contains(concat(" ", normalize-space(@class), " "), " input-group ")][.//input[@id="' . $handleId . '"]]//div[contains(concat(" ", normalize-space(@class), " "), " input-group-prepend ")]/span[contains(concat(" ", normalize-space(@class), " "), " input-group-text ")]');
+    $assert($prependSpans->length === 1 && trim($prependSpans->item(0)->textContent) === '@', "Expected #{$handleId} to render Bootstrap input-group-prepend '@' addon");
+}
+
+// 14. Verify renderFormInput rejects invalid autocomplete tokens via WCAG 2.2 allowlist
+foreach (['not-a-wcag-token', 'home name', 'section-bad! username', 'shipping billing name'] as $invalidToken) {
+    $threw = false;
+    try {
+        renderFormInput('test', 'field', 'Label', ['autocomplete' => $invalidToken]);
+    } catch (InvalidArgumentException $e) {
+        $threw = true;
+    }
+    $assert($threw, "Expected renderFormInput to reject invalid autocomplete token \"{$invalidToken}\"");
+}
+
 if (count($failures) > 0) {
     fwrite(STDERR, "FAILED (" . count($failures) . " assertion failures):\n");
     foreach ($failures as $failure) {
@@ -182,4 +319,4 @@ if (count($failures) > 0) {
     exit(1);
 }
 
-echo "PASS: All static QR form regression assertions passed (22 types, 1 form, 5 colorpickers, 13 preset imgs, 1 country-code template).\n";
+echo "PASS: All static QR form regression assertions passed (22 types, 1 form, 5 colorpickers, 13 preset imgs, 1 country-code template, 35 WCAG autocomplete fields, 7 tel inputs).\n";
