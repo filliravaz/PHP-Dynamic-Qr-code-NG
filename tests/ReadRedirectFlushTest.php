@@ -257,7 +257,7 @@ if ($rootConn->connect_errno !== 0) {
         // Start multi-worker PHP built-in server
         $procEnv = array_merge($_ENV, getenv() ?: [], $serverEnv);
         $shellCmd = sprintf(
-            'DATABASE_PREFIX="" PHP_CLI_SERVER_WORKERS=4 %s -S 127.0.0.1:%d -t %s',
+            'DATABASE_PREFIX="" PHP_CLI_SERVER_WORKERS=4 exec %s -S 127.0.0.1:%d -t %s',
             escapeshellarg(PHP_BINARY),
             $port,
             escapeshellarg($repoRoot . '/src')
