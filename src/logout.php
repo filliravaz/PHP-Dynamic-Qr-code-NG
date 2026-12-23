@@ -19,24 +19,46 @@ if (!empty($_SESSION['user_logged_in'])) {
     }
 }
 
-$userId = $_SESSION['user_id'] ?? null;
-$seriesId = $_COOKIE['series_id'] ?? null;
+$rawUserId = $_SESSION['user_id'] ?? null;
+$userId = (is_int($rawUserId) || (is_string($rawUserId) && ctype_digit($rawUserId))) && (int)$rawUserId > 0
+    ? (int)$rawUserId
+    : null;
+$seriesId = validateRememberMeCookieToken($_COOKIE['series_id'] ?? null, 16, 60);
+$rememberToken = validateRememberMeCookieToken($_COOKIE['remember_token'] ?? null, 16, 128);
 releaseSessionLock();
 
 // Revoke persistent remember-me session in the database
-if ($userId || $seriesId) {
+if ($userId !== null) {
     try {
         $db = getDbInstance();
-        if ($userId) {
-            $db->where('id', (int)$userId);
-        } else {
-            $db->where('series_id', filter_var($seriesId));
-        }
+        $db->where('id', $userId);
         $db->update('users', [
             'series_id' => null,
             'remember_token' => null,
             'expires' => null
         ]);
+    } catch (\Throwable $e) {
+        // Continue logout cleanup
+    }
+} elseif ($seriesId !== null && $rememberToken !== null) {
+    try {
+        $db = getDbInstance();
+        $db->where('series_id', (string)$seriesId);
+        $row = $db->getOne('users', ['id', 'remember_token']);
+        if (
+            is_array($row) &&
+            !empty($row['id']) &&
+            !empty($row['remember_token']) &&
+            is_string($row['remember_token']) &&
+            password_verify($rememberToken, $row['remember_token'])
+        ) {
+            $db->where('id', (int)$row['id']);
+            $db->update('users', [
+                'series_id' => null,
+                'remember_token' => null,
+                'expires' => null
+            ]);
+        }
     } catch (\Throwable $e) {
         // Continue logout cleanup
     }
