@@ -7,6 +7,13 @@ on:
       - master
       - dev
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      run_docker_build:
+        description: 'Run Docker image build check'
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -126,6 +133,7 @@ jobs:
 
   docker-build-check:
     name: Docker Build Check
+    if: github.event_name != 'workflow_call' || inputs.run_docker_build
     runs-on: ubuntu-latest
 
     steps:
