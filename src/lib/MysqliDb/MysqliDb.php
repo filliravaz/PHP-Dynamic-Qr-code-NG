@@ -440,9 +440,9 @@ class MysqliDb
      *
      * @return MysqliDb Returns the current instance.
      */
-    protected function reset()
+    protected function reset($recordTrace = true)
     {
-        if ($this->traceEnabled) {
+        if ($recordTrace && $this->traceEnabled) {
             $this->trace[] = array($this->_lastQuery, (microtime(true) - $this->traceStartQ), $this->_traceGetCaller());
         }
 
@@ -2649,7 +2649,7 @@ class MysqliDb
             $sub->get($table, null, '1');
             $subQuery = $sub->getSubQuery();
 
-            $this->reset();
+            $this->reset(false);
             $this->defConnectionName = $state['defConnectionName'];
             $bindParams = !empty($subQuery['params']) ? $subQuery['params'] : null;
             $countRow = $this->rawQueryOne(
@@ -2663,7 +2663,7 @@ class MysqliDb
 
         // Step 2: Short-circuit page fetch when there are no rows for the requested page
         if ($totalCount === 0 || $offset >= $totalCount) {
-            $this->reset();
+            $this->reset(false);
             $this->count = 0;
             $this->totalCount = $totalCount;
             $this->totalPages = $totalPages;
