@@ -2649,7 +2649,10 @@ class MysqliDb
             $sub->get($table, null, '1');
             $subQuery = $sub->getSubQuery();
 
+            $prevTraceEnabled = $this->traceEnabled;
+            $this->traceEnabled = false;
             $this->reset();
+            $this->traceEnabled = $prevTraceEnabled;
             $this->defConnectionName = $state['defConnectionName'];
             $bindParams = !empty($subQuery['params']) ? $subQuery['params'] : null;
             $countRow = $this->rawQueryOne(
@@ -2662,8 +2665,9 @@ class MysqliDb
         $totalPages = (int)ceil($totalCount / $pageLimit);
 
         // Step 2: Short-circuit page fetch when there are no rows for the requested page
+        // Note: get() / rawQueryOne() in Step 1 already reset the query builder state;
+        // calling reset() again here would append a duplicate entry to $this->trace.
         if ($totalCount === 0 || $offset >= $totalCount) {
-            $this->reset();
             $this->count = 0;
             $this->totalCount = $totalCount;
             $this->totalPages = $totalPages;
