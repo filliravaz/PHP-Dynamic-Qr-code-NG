@@ -103,6 +103,10 @@ With MariaDB running and the environment variables above exported:
 composer test:all
 ```
 
+## Static Analysis
+
+`composer analyse` runs PHPStan (`phpstan.neon` + `phpstan-baseline.neon`). `composer check` runs lint and analysis. Do not suppress failures, keep analysis tools in `require-dev`, and follow `.editorconfig`.
+
 ## Adding New Tests
 
 `scripts/run-tests.sh` automatically discovers every `*.php` and `*.js` file under `tests/` without editing `.github/workflows/ci-pr-check.yml`:

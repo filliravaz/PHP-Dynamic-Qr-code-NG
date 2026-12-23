@@ -62,6 +62,9 @@ jobs:
       - name: Lint PHP and JavaScript files
         run: composer lint
 
+      - name: Run PHPStan static analysis
+        run: composer analyse
+
       - name: Run standalone PHP unit tests
         run: composer test:unit
 
