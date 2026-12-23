@@ -42,9 +42,10 @@ $retryUrl = 'read.php?id=' . rawurlencode($id);
 
 $db = getDbInstance();
 
-// Prepared statement lookup using indexed identifier column (SEC-07)
+// Prepared statement lookup using indexed identifier column (SEC-07);
+// project only the columns required for redirect validation and scan updates.
 $db->where("identifier", $id);
-$qrcode = $db->getOne("dynamic_qrcodes");
+$qrcode = $db->getOne("dynamic_qrcodes", ["id", "state", "link"]);
 
 if (!$qrcode) {
     renderErrorPage(
@@ -68,13 +69,30 @@ if (($qrcode['state'] ?? '') === 'enable') {
     // Enforce explicit scheme allowlisting (http/https only) and issue 302 HTTP redirect
     // Same validator as create/edit (rejects userinfo), so legacy rows are re-checked too
     if (isSafeRedirectUrl($rawLink)) {
+        // Keep the post-flush scan UPDATE running even after the client disconnects.
+        ignore_user_abort(true);
+
+        // Flush the HTTP 302 redirect before waiting on the InnoDB scan UPDATE commit.
+        // Note: under Apache mod_php, the worker process remains busy during the post-flush
+        // UPDATE, so single-code row-lock contention under extreme bursts is out of scope here.
+        header("Location: " . $rawLink, true, 302);
+        header("Content-Length: 0");
+        header("Connection: close");
+
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        } else {
+            while (ob_get_level() > 0) {
+                @ob_end_flush();
+            }
+            flush();
+        }
+
         // Increment scan count on enabled and valid link using primary key (SEC-07 & BUG-05)
         $db->where("id", (int)$qrcode['id']);
         $db->update('dynamic_qrcodes', [
             'scan' => $db->inc(1)
         ]);
-
-        header("Location: " . $rawLink, true, 302);
         exit;
     } else {
         renderErrorPage(

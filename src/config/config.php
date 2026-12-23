@@ -60,6 +60,37 @@ define('READ_PATH', $siteOrigin . SCRIPT_FOLDER . '/read.php?id=');
 
 
 /**
+ * Resolve the host string passed to MysqliDb, applying the `p:` persistent
+ * connection prefix when persistent connections are enabled and permitted by PHP.
+ *
+ * Keeping DATABASE_HOST unmodified preserves MigrationManager marker hashing and
+ * diagnostic messages while allowing warm Apache workers to reuse TCP/MariaDB
+ * connections across requests.
+ *
+ * @param bool $persistent Whether to use a persistent connection when enabled.
+ * @return string Host string suitable for MysqliDb/mysqli.
+ */
+function getDatabaseConnectionHost(bool $persistent = true): string {
+    $host = (string)DATABASE_HOST;
+    if ($host === '') {
+        return $host;
+    }
+
+    $hasPersistentPrefix = (stripos($host, 'p:') === 0);
+    if (!$persistent) {
+        return $hasPersistentPrefix ? substr($host, 2) : $host;
+    }
+
+    $usePersistent = defined('DATABASE_PERSISTENT') && DATABASE_PERSISTENT;
+    $allowPersistent = filter_var(ini_get('mysqli.allow_persistent'), FILTER_VALIDATE_BOOLEAN);
+    if ($usePersistent && $allowPersistent && !$hasPersistentPrefix) {
+        return 'p:' . $host;
+    }
+
+    return $host;
+}
+
+/**
  * Retrieve the singleton instance of the database connection wrapper (MysqliDb).
  *
  * Configures connection parameters from environment constants and disables
@@ -78,11 +109,18 @@ function getDbInstance() {
         $candidate = null;
         $mysqli = null;
         $maxRetries = 3;
+        $usingPersistent = false;
 
         for ($attempt = 1; $attempt <= $maxRetries; $attempt++) {
             try {
+                // Prefer persistent connections on initial attempts; fall back to a fresh
+                // non-persistent connection on the final retry if a pooled handle is stale
+                // or the persistent pool is exhausted.
+                $dbHost = getDatabaseConnectionHost($attempt < $maxRetries);
+                $usingPersistent = (stripos($dbHost, 'p:') === 0);
+
                 $candidate = new MysqliDb (Array (
-                    'host' => DATABASE_HOST,
+                    'host' => $dbHost,
                     'username' => DATABASE_USER,
                     'password' => DATABASE_PASSWORD,
                     'db'=> DATABASE_NAME,
@@ -91,8 +129,24 @@ function getDbInstance() {
                     'charset' => DATABASE_CHARSET));
 
                 $mysqli = $candidate->mysqli();
+
+                // Guard against silent set_charset() or handshake failures on reused
+                // persistent handles (e.g. server closed an idle socket on wait_timeout).
+                if ($mysqli->connect_errno !== 0 || $mysqli->errno !== 0) {
+                    $errno = $mysqli->connect_errno ?: $mysqli->errno;
+                    $error = $mysqli->connect_error ?: $mysqli->error;
+                    $candidate->disconnect();
+                    throw new \RuntimeException('Database connection health check failed (' . $errno . '): ' . $error, $errno);
+                }
+
                 break;
             } catch (\Throwable $e) {
+                if ($candidate !== null) {
+                    try {
+                        $candidate->disconnect();
+                    } catch (\Throwable $ignored) {
+                    }
+                }
                 $candidate = null;
                 $mysqli = null;
                 if ($attempt === $maxRetries) {
@@ -100,6 +154,24 @@ function getDbInstance() {
                 }
                 sleep(1);
             }
+        }
+
+        if ($usingPersistent && $mysqli instanceof \mysqli) {
+            register_shutdown_function(static function () use ($mysqli): void {
+                try {
+                    // Drain any unconsumed client-side multi-query results so the
+                    // persistent connection is never returned to the worker pool
+                    // in a "Commands out of sync" state.
+                    while ($mysqli->more_results()) {
+                        $mysqli->next_result();
+                        if ($res = $mysqli->store_result()) {
+                            $res->free();
+                        }
+                    }
+                } catch (\Throwable $ignored) {
+                    // Connection may already be closed or disconnected during shutdown.
+                }
+            });
         }
 
         MigrationManager::ensureMigrated($mysqli);
