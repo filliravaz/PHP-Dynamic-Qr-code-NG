@@ -488,8 +488,7 @@ try {
     $flashFiles = [
         'src/lib/Qrcode/Qrcode.php',
         'src/lib/Qrcode/Qrcode-endroid.php',
-        'src/lib/DynamicQrcode/DynamicQrcode.php',
-        'src/lib/StaticQrcode/StaticQrcode.php',
+        'src/lib/Qrcode/AbstractQrcodeModel.php',
         'src/lib/Users/Users.php',
         'src/authenticate.php',
     ];

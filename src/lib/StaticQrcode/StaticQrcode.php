@@ -2,31 +2,27 @@
 require_once 'config/config.php';
 require_once BASE_PATH . '/lib/ICS/ICS.php';
 require_once BASE_PATH . '/lib/vCard/vCard.php';
+require_once BASE_PATH . '/lib/Qrcode/AbstractQrcodeModel.php';
 
-if (QRCODE_GENERATOR === "external-api.qrserver.com") {
-    require_once BASE_PATH . '/lib/Qrcode/Qrcode.php';
-} else {
-    require_once BASE_PATH . '/lib/Qrcode/Qrcode-endroid.php';
-}
-
-class StaticQrcode {
+class StaticQrcode extends AbstractQrcodeModel {
     private $sData;         // Data for the qr code
     private $sContent;      // Content to be stored in the database
-    private Qrcode $qrcode_instance;
 
     /**
      * StaticQrcode constructor.
      * Initializes the underlying Qrcode generator instance for static QR codes.
      */
     public function __construct() {
-        $this->qrcode_instance = new Qrcode("static");
+        parent::__construct("static");
     }
 
     /**
-     * StaticQrcode destructor.
+     * Return the redirect page for static QR code flash messages.
+     *
+     * @return string
      */
-    public function __destruct()
-    {
+    protected function getRedirectPage(): string {
+        return 'static_qrcodes.php';
     }
     
     /**
@@ -1275,42 +1271,13 @@ class StaticQrcode {
     }
 
     /**
-     * Retrieves a static QR code database record by its ID.
-     *
-     * @param int|string $id The QR code database identifier.
-     * @return array The associative array containing QR code record data.
-     */
-    public function getQrcode($id) {
-        $intId = is_bool($id) ? false : filter_var($id, FILTER_VALIDATE_INT);
-        if ($intId === false || $intId <= 0) {
-            $this->failure("Qrcode not found");
-        }
-        return $this->qrcode_instance->getQrcode((int)$intId);
-    }
-
-    /**
-     * Retrieves multiple static QR code database records by their IDs.
-     *
-     * @param array $ids List of QR code database identifiers.
-     * @param int|null $ownerId Optional owner ID filter for non-superadmin users.
-     * @return array List of matching QR code records.
-     */
-    public function getQrcodesByIds(array $ids, ?int $ownerId = null): array {
-        return $this->qrcode_instance->getQrcodesByIds($ids, $ownerId);
-    }
-    
-    /**
      * Add qr code
      * Check out http://goqr.me/api/ for more information
      * We save the file obtained with the chosen name and in the selected folder
      * We save into db the url of qrcode image
      */
     private function addQrcode($type) {
-        if ($_SESSION['type'] === 'super') {
-            $data_to_db['id_owner'] = !empty($_POST['id_owner']) ? (int)$_POST['id_owner'] : NULL;
-        } else {
-            $data_to_db['id_owner'] = (int)$_SESSION['user_id'];
-        }
+        $data_to_db['id_owner'] = $this->resolveOwnerId($_POST);
 
         $data_to_db['created_at'] = date('Y-m-d H:i:s');
         $data_to_db['created_by'] = (int)$_SESSION['user_id'];
@@ -1350,132 +1317,12 @@ class StaticQrcode {
      * @return void
      */
     public function editQrcode($input_data) {
-        $rawId = $input_data["id"] ?? null;
-        $intId = is_bool($rawId) ? false : filter_var($rawId, FILTER_VALIDATE_INT);
-        if ($intId === false || $intId <= 0) {
-            $this->failure("Qrcode not found");
-        }
-        $input_data["id"] = (int)$intId;
-        $existing = $this->getQrcode((int)$intId);
-        if ($_SESSION['type'] !== 'super') {
-            if (!isset($existing['id_owner']) || (int)$existing['id_owner'] !== (int)$_SESSION['user_id']) {
-                $this->failure("You cannot edit this qrcode because it belongs to another user");
-            }
-            $data_to_db['id_owner'] = (int)$_SESSION['user_id'];
-        } else {
-            $data_to_db['id_owner'] = !empty($input_data['id_owner']) ? (int)$input_data['id_owner'] : NULL;
-        }
+        $data_to_db = $this->prepareEditData($input_data);
 
         $data_to_db['filename'] = $this->qrcode_instance->sanitizeFilename($input_data['filename']);
         $data_to_db['updated_at'] = date('Y-m-d H:i:s');
 
         $this->qrcode_instance->editQrcode($input_data, $data_to_db);
-    }
-    
-    /**
-     * Delete static QR code entry and remove underlying generated file.
-     *
-     * @param int|string $id QR code identifier.
-     * @param bool $async Whether to suppress user redirect on asynchronous deletion.
-     * @return void
-     */
-    public function deleteQrcode($id, $async = false) {
-        $intId = is_bool($id) ? false : filter_var($id, FILTER_VALIDATE_INT);
-        if ($intId === false || $intId <= 0) {
-            $this->failure("Qrcode not found", (bool)$async);
-        }
-        $this->deleteQrcodes([(int)$intId], (bool)$async);
-    }
-
-    /**
-     * Delete multiple static QR code entries and remove their underlying generated files in batches.
-     *
-     * @param array $ids List of QR code identifiers.
-     * @param bool $async Whether to suppress user redirect on asynchronous deletion.
-     * @return void
-     */
-    public function deleteQrcodes(array $ids, bool $async = false): void {
-        $role = $_SESSION['type'] ?? '';
-        if ($role !== 'super' && $role !== 'admin') {
-            $this->failure("Unauthorized", $async);
-        }
-
-        $validIds = [];
-        foreach ($ids as $id) {
-            $intId = filter_var($id, FILTER_VALIDATE_INT);
-            if ($intId !== false && $intId > 0) {
-                $validIds[] = (int)$intId;
-            }
-        }
-        $validIds = array_values(array_unique($validIds));
-
-        if ($role === 'super') {
-            $this->qrcode_instance->deleteQrcodes($validIds, $async);
-            return;
-        }
-
-        if (empty($validIds)) {
-            if (!$async) {
-                $this->failure("You cannot delete this qrcode", $async);
-            }
-            return;
-        }
-
-        $rows = $this->qrcode_instance->getQrcodesByIds($validIds);
-        $rowsById = [];
-        foreach ($rows as $row) {
-            if (isset($row['id'])) {
-                $rowsById[(int)$row['id']] = $row;
-            }
-        }
-
-        $userId = isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
-        foreach ($validIds as $requestedId) {
-            if (!isset($rowsById[$requestedId]) || !isset($rowsById[$requestedId]['id_owner'])) {
-                $this->failure("You cannot delete this qrcode", $async);
-            }
-            if ((int)$rowsById[$requestedId]['id_owner'] !== $userId) {
-                $this->failure("You cannot delete this qrcode because it's of another user", $async);
-            }
-        }
-
-        $this->qrcode_instance->deleteQrcodes($validIds, $async, $rows);
-    }
-    
-    /**
-     * Flash message Failure process
-     */
-    private function failure($message, $async = false) {
-        if ($async) {
-            throw new \RuntimeException($message, 403);
-        }
-        withSessionWrite(function () use ($message) {
-            $_SESSION['failure'] = $message;
-        });
-        header('Location: static_qrcodes.php');
-    	exit();
-    }
-    
-    /**
-     * Flash message Success process
-     */
-    private function success($message) {
-        withSessionWrite(function () use ($message) {
-            $_SESSION['success'] = $message;
-        });
-        header('Location: static_qrcodes.php');
-    	exit();
-    }
-    
-    /**
-     * Flash message Info process
-     */
-    private function info($message) {
-        withSessionWrite(function () use ($message) {
-            $_SESSION['info'] = $message;
-        });
-        header('Location: static_qrcodes.php');
-    	exit();
     }
     
     /**

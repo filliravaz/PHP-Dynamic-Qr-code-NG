@@ -192,6 +192,7 @@ if (!defined('READ_PATH')) {
 if (!defined('QRCODE_GENERATOR')) {
     define('QRCODE_GENERATOR', getenv('TEST_QRCODE_GENERATOR') ?: 'external-api.qrserver.com');
 }
+require_once BASE_PATH . '/helpers/helpers.php';
 require_once BASE_PATH . '/lib/MysqliDb/MysqliDb.php';
 
 class RecordingMysqliDb extends MysqliDb {
