@@ -14,20 +14,15 @@
 
 declare(strict_types=1);
 
-$repoRoot = dirname(__DIR__);
-$srcDir = $repoRoot . '/src';
+require_once __DIR__ . '/helpers/test_harness.php';
+
+testHarnessInit('deferred');
+$srcDir = bootstrapTestBasePath();
 
 require_once $srcDir . '/helpers/helpers.php';
 
-$failures = [];
-$assert = function (bool $condition, string $message) use (&$failures): void {
-    if (!$condition) {
-        $failures[] = $message;
-    }
-};
-
 // 1. Unit tests for getBulkZipCompressionMethod()
-$assert(function_exists('getBulkZipCompressionMethod'), 'getBulkZipCompressionMethod() must be defined in src/helpers/helpers.php');
+assertTrue(function_exists('getBulkZipCompressionMethod'), 'getBulkZipCompressionMethod() must be defined in src/helpers/helpers.php');
 
 $storeCases = [
     'png',
@@ -47,7 +42,7 @@ $storeCases = [
 
 foreach ($storeCases as $ext) {
     $actual = getBulkZipCompressionMethod($ext);
-    $assert(
+    assertTrue(
         $actual === ZipArchive::CM_STORE,
         sprintf('Expected ZipArchive::CM_STORE (%d) for extension %s, got %d', ZipArchive::CM_STORE, var_export($ext, true), $actual)
     );
@@ -69,7 +64,7 @@ $deflateCases = [
 
 foreach ($deflateCases as $ext) {
     $actual = getBulkZipCompressionMethod($ext);
-    $assert(
+    assertTrue(
         $actual === ZipArchive::CM_DEFLATE,
         sprintf('Expected ZipArchive::CM_DEFLATE (%d) for extension %s, got %d', ZipArchive::CM_DEFLATE, var_export($ext, true), $actual)
     );
@@ -82,23 +77,9 @@ if (!mkdir($tmpDir, 0755, true) && !is_dir($tmpDir)) {
     exit(1);
 }
 
-$cleanup = function () use ($tmpDir): void {
-    if (!is_dir($tmpDir)) {
-        return;
-    }
-    $items = scandir($tmpDir);
-    if ($items !== false) {
-        foreach ($items as $item) {
-            if ($item === '.' || $item === '..') {
-                continue;
-            }
-            @unlink($tmpDir . '/' . $item);
-        }
-    }
-    @rmdir($tmpDir);
-};
-
-register_shutdown_function($cleanup);
+register_shutdown_function(static function () use ($tmpDir): void {
+    removeDirectoryRecursive($tmpDir);
+});
 
 $svgPayload = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
     . str_repeat('<rect x="10" y="10" width="10" height="10" fill="#000000"/>', 120)
@@ -120,16 +101,16 @@ $entries = [
 $zipPath = $tmpDir . '/mixed_qrcodes.zip';
 $zip = new ZipArchive();
 $openResult = $zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
-$assert($openResult === true, 'ZipArchive::open() should succeed for test archive');
+assertTrue($openResult === true, 'ZipArchive::open() should succeed for test archive');
 
 if ($openResult === true) {
     foreach ($entries as $entry) {
         $filePath = $tmpDir . '/' . $entry['name'];
         $written = file_put_contents($filePath, $entry['bytes']);
-        $assert($written === strlen($entry['bytes']), "Failed to write temporary fixture {$entry['name']}");
+        assertTrue($written === strlen($entry['bytes']), "Failed to write temporary fixture {$entry['name']}");
 
         $added = $zip->addFile($filePath, $entry['name']);
-        $assert($added === true, "ZipArchive::addFile() failed for {$entry['name']}");
+        assertTrue($added === true, "ZipArchive::addFile() failed for {$entry['name']}");
 
         if (getBulkZipCompressionMethod($entry['ext']) === ZipArchive::CM_STORE) {
             $zip->setCompressionName($entry['name'], ZipArchive::CM_STORE);
@@ -137,21 +118,21 @@ if ($openResult === true) {
     }
 
     $closed = $zip->close();
-    $assert($closed === true, 'ZipArchive::close() should succeed for test archive');
+    assertTrue($closed === true, 'ZipArchive::close() should succeed for test archive');
 }
 
 $verifyZip = new ZipArchive();
 $reopenResult = $verifyZip->open($zipPath);
-$assert($reopenResult === true, 'ZipArchive::open() should succeed when re-opening test archive');
+assertTrue($reopenResult === true, 'ZipArchive::open() should succeed when re-opening test archive');
 
 if ($reopenResult === true) {
-    $assert($verifyZip->numFiles === count($entries), sprintf('Expected %d entries in ZIP, got %d', count($entries), $verifyZip->numFiles));
+    assertTrue($verifyZip->numFiles === count($entries), sprintf('Expected %d entries in ZIP, got %d', count($entries), $verifyZip->numFiles));
 
     foreach ($entries as $entry) {
         $stat = $verifyZip->statName($entry['name']);
-        $assert(is_array($stat), "statName() should return metadata array for {$entry['name']}");
+        assertTrue(is_array($stat), "statName() should return metadata array for {$entry['name']}");
         if (is_array($stat)) {
-            $assert(
+            assertTrue(
                 $stat['comp_method'] === $entry['expected_method'],
                 sprintf(
                     'Entry %s expected comp_method %d, got %d',
@@ -162,12 +143,12 @@ if ($reopenResult === true) {
             );
 
             if ($entry['expected_method'] === ZipArchive::CM_STORE) {
-                $assert(
+                assertTrue(
                     $stat['comp_size'] === $stat['size'],
                     sprintf('Stored entry %s should have comp_size (%d) === size (%d)', $entry['name'], $stat['comp_size'], $stat['size'])
                 );
             } else {
-                $assert(
+                assertTrue(
                     $stat['comp_size'] < $stat['size'],
                     sprintf('Deflated entry %s should shrink (comp_size %d < size %d)', $entry['name'], $stat['comp_size'], $stat['size'])
                 );
@@ -175,7 +156,7 @@ if ($reopenResult === true) {
         }
 
         $extracted = $verifyZip->getFromName($entry['name']);
-        $assert(
+        assertTrue(
             $extracted === $entry['bytes'],
             "Extracted bytes for {$entry['name']} must match source bytes exactly"
         );
@@ -186,28 +167,20 @@ if ($reopenResult === true) {
 
 // 3. Static wiring check in src/bulk_action.php
 $bulkActionSource = file_get_contents($srcDir . '/bulk_action.php');
-$assert(is_string($bulkActionSource) && $bulkActionSource !== '', 'Could not read src/bulk_action.php');
+assertTrue(is_string($bulkActionSource) && $bulkActionSource !== '', 'Could not read src/bulk_action.php');
 if (is_string($bulkActionSource)) {
-    $assert(
+    assertTrue(
         strpos($bulkActionSource, "'ext' => \$ext") !== false,
         "src/bulk_action.php must record 'ext' => \$ext on each entry in \$files"
     );
-    $assert(
+    assertTrue(
         preg_match('/getBulkZipCompressionMethod\s*\(/', $bulkActionSource) === 1,
         'src/bulk_action.php must call getBulkZipCompressionMethod()'
     );
-    $assert(
+    assertTrue(
         preg_match('/->setCompressionName\s*\(\s*\$fileInfo\[\'name\'\]\s*,\s*ZipArchive::CM_STORE\s*\)/', $bulkActionSource) === 1,
         'src/bulk_action.php must call $zip->setCompressionName($fileInfo[\'name\'], ZipArchive::CM_STORE)'
     );
 }
 
-if (count($failures) > 0) {
-    fwrite(STDERR, 'FAILED (' . count($failures) . " assertion failures):\n");
-    foreach ($failures as $failure) {
-        fwrite(STDERR, "  - {$failure}\n");
-    }
-    exit(1);
-}
-
-echo "PASS: All bulk ZIP compression regression assertions passed (helper cases, mixed-format ZIP verification, bulk_action.php wiring).\n";
+finishDeferredTests('PASS: All bulk ZIP compression regression assertions passed (helper cases, mixed-format ZIP verification, bulk_action.php wiring).');

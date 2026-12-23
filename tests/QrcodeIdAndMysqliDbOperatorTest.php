@@ -10,28 +10,10 @@ if (!defined('DATABASE_PREFIX')) {
     define('DATABASE_PREFIX', 'qr_');
 }
 
+require_once __DIR__ . '/helpers/test_harness.php';
 require_once __DIR__ . '/../src/lib/MysqliDb/MysqliDb.php';
 
-function assertTrue(bool $condition, string $message): void {
-    if (!$condition) {
-        fwrite(STDERR, "FAIL: {$message}\n");
-        exit(1);
-    }
-}
-
-function assertThrows(string $expectedClass, callable $fn, string $message): void {
-    try {
-        $fn();
-    } catch (\Throwable $e) {
-        if ($e instanceof $expectedClass) {
-            return;
-        }
-        fwrite(STDERR, "FAIL: {$message} (expected {$expectedClass}, got " . get_class($e) . ": {$e->getMessage()})\n");
-        exit(1);
-    }
-    fwrite(STDERR, "FAIL: {$message} (no exception thrown)\n");
-    exit(1);
-}
+testHarnessInit('fail_fast');
 
 /**
  * Lightweight MysqliDb subclass that compiles queries without needing a live MySQL connection.
@@ -154,24 +136,6 @@ echo "OK: MysqliDb operator allowlist checks passed.\n";
 
 // --- 2. Subprocess regression tests for Qrcode.php and Qrcode-endroid.php ---
 
-function runPhpSubprocess(string $code): array {
-    $cmd = [PHP_BINARY, '-r', $code];
-    $descriptors = [
-        0 => ['pipe', 'r'],
-        1 => ['pipe', 'w'],
-        2 => ['pipe', 'w'],
-    ];
-    $proc = proc_open($cmd, $descriptors, $pipes);
-    assertTrue(is_resource($proc), 'Failed to start PHP subprocess');
-    fclose($pipes[0]);
-    $stdout = stream_get_contents($pipes[1]);
-    $stderr = stream_get_contents($pipes[2]);
-    fclose($pipes[1]);
-    fclose($pipes[2]);
-    $exitCode = proc_close($proc);
-    return ['code' => $exitCode, 'stdout' => $stdout, 'stderr' => $stderr];
-}
-
 $repoRoot = realpath(__DIR__ . '/..');
 $stubDir = sys_get_temp_dir() . '/qrcode_test_stub_' . bin2hex(random_bytes(4));
 mkdir($stubDir . '/config', 0700, true);
@@ -279,7 +243,7 @@ PHP,
         var_export($repoRoot . '/src/lib/Qrcode/' . $qrcodeFile, true)
     );
     $resValid = runPhpSubprocess($codeValid);
-    assertTrue($resValid['code'] === 0, "{$qrcodeFile}: Valid string ID '42' failed: {$resValid['stderr']}");
+    assertTrue($resValid['exitCode'] === 0, "{$qrcodeFile}: Valid string ID '42' failed: {$resValid['stderr']}");
     $dataValid = json_decode($resValid['stdout'], true);
     assertTrue(($dataValid['row']['id'] ?? null) === 42, "{$qrcodeFile}: Expected row id 42");
     assertTrue(count($dataValid['queries']) === 1, "{$qrcodeFile}: Expected 1 compiled query");
@@ -309,7 +273,7 @@ PHP,
         var_export($repoRoot . '/src/lib/Qrcode/' . $qrcodeFile, true)
     );
     $resAsync = runPhpSubprocess($codeAsync);
-    assertTrue($resAsync['code'] === 0, "{$qrcodeFile}: Async deleteQrcode test failed: {$resAsync['stderr']}");
+    assertTrue($resAsync['exitCode'] === 0, "{$qrcodeFile}: Async deleteQrcode test failed: {$resAsync['stderr']}");
     $dataAsync = json_decode($resAsync['stdout'], true);
     assertTrue(($dataAsync['thrown'] ?? 0) === ($dataAsync['expected'] ?? -1), "{$qrcodeFile}: Expected RuntimeException for all invalid IDs in async deleteQrcode");
 }
@@ -345,7 +309,7 @@ PHP,
         var_export($model['class'], true)
     );
     $resModel = runPhpSubprocess($codeModel);
-    assertTrue($resModel['code'] === 0, "{$model['class']}: Async deleteQrcode test failed: {$resModel['stderr']}");
+    assertTrue($resModel['exitCode'] === 0, "{$model['class']}: Async deleteQrcode test failed: {$resModel['stderr']}");
     $dataModel = json_decode($resModel['stdout'], true);
     assertTrue(($dataModel['thrown'] ?? 0) === ($dataModel['expected'] ?? -1), "{$model['class']}: Expected RuntimeException for all invalid IDs in async deleteQrcode");
     assertTrue(empty($dataModel['queries']), "{$model['class']}: Expected no SQL queries on invalid IDs");

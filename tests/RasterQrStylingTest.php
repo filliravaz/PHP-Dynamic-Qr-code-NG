@@ -35,18 +35,9 @@ use Endroid\QrCode\RoundBlockSizeMode;
 use Endroid\QrCode\Color\Color;
 use Endroid\QrCode\Writer\PngWriter;
 
-$passed = 0;
-$failed = 0;
+require_once __DIR__ . '/helpers/test_harness.php';
 
-function assertTrue(bool $cond, string $message): void {
-    global $passed, $failed;
-    if ($cond) {
-        $passed++;
-    } else {
-        $failed++;
-        fwrite(STDERR, "FAIL: {$message}\n");
-    }
-}
+testHarnessInit('counter', false);
 
 function rgbAt($im, int $x, int $y): array {
     $rgb = imagecolorat($im, $x, $y);
@@ -583,10 +574,6 @@ foreach (['circle', 'square', 'rounded', 'none'] as $logoShape) {
 }
 
 // Cleanup temporary files
-foreach (glob($tmpDir . '/*') ?: [] as $f) {
-    @unlink($f);
-}
-@rmdir($tmpDir);
+removeDirectoryRecursive($tmpDir);
 
-echo "RasterQrStylingTest: {$passed} passed, {$failed} failed.\n";
-exit($failed > 0 ? 1 : 0);
+finishCounterTests('RasterQrStylingTest');

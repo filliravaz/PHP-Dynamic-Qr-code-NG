@@ -5,32 +5,10 @@
  * EXPLAIN index plans, and DATABASE_PREFIX safety.
  */
 
+require_once __DIR__ . '/helpers/test_harness.php';
 require_once __DIR__ . '/../src/config/config.php';
 
-function assertTrue(bool $condition, string $message): void {
-    if (!$condition) {
-        fwrite(STDERR, "FAIL: {$message}\n");
-        exit(1);
-    }
-}
-
-function assertSameValue($expected, $actual, string $message): void {
-    if ($expected !== $actual) {
-        fwrite(STDERR, "FAIL: {$message}\nExpected: " . var_export($expected, true) . "\nActual:   " . var_export($actual, true) . "\n");
-        exit(1);
-    }
-}
-
-function getIndexNames(mysqli $mysqli, string $table): array {
-    $names = [];
-    $res = $mysqli->query("SHOW INDEX FROM `{$table}`");
-    assertTrue($res !== false, "SHOW INDEX failed on {$table}: " . $mysqli->error);
-    while ($row = $res->fetch_assoc()) {
-        $names[$row['Key_name']] = true;
-    }
-    $res->close();
-    return array_keys($names);
-}
+testHarnessInit('fail_fast');
 
 /**
  * Legacy SQL_CALC_FOUND_ROWS pagination for functional parity comparison.
