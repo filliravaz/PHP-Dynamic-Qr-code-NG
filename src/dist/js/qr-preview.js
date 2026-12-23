@@ -537,16 +537,6 @@
         customLogoDataUrl = nextUrl;
     }
 
-    function initColorpickers($elements) {
-        if (!$.fn.colorpicker) return;
-        $elements.each(function () {
-            var $el = $(this);
-            if (!$el.data('colorpicker')) {
-                try { $el.colorpicker(); } catch (e) {}
-            }
-        });
-    }
-
     function setPreviewError(message) {
         var errorEl = document.getElementById('qr-preview-error');
         if (!errorEl) return;
@@ -1215,9 +1205,6 @@
         $('.input-gradient-balance').each(function () {
             syncRangeAriaValueText($(this), 'percent');
         });
-
-        // Initialize .my-colorpicker2 widgets once
-        initColorpickers($('.my-colorpicker2'));
 
         // Custom File Input
         $(document).on('change', '.input-logo-file', function (e) {

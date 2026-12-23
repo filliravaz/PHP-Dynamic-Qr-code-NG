@@ -123,22 +123,29 @@ $assert($xpStaticAdd->query('//div[@id="static-form-error-summary" and @role="al
 $assert(strpos($staticAddHtml, 'Fields marked with <span aria-hidden="true">*</span>') !== false, 'form_static_add.php must render required-fields legend');
 $assert($xpStaticAdd->query('//div[contains(@class, "logo-file-error") and @role="alert"]')->length === 1, 'qrcode_options.php must mount persistent .logo-file-error[role="alert"]');
 
-$panes = $xpStaticAdd->query('//div[contains(@class, "tab-pane")]');
+// Verify all 47 starred required controls across all 22 static QR partials (initial #text pane + 21 lazy-loaded partials)
+$staticPartials = glob(BASE_PATH . '/forms/static/*.php');
+sort($staticPartials);
+$assert(count($staticPartials) === 22, 'Expected 22 static QR partial templates, found ' . count($staticPartials));
 $starredCount = 0;
-foreach ($panes as $pane) {
-    $paneId = $pane->getAttribute('id');
-    $labels = $xpStaticAdd->query('.//label', $pane);
+foreach ($staticPartials as $partialFile) {
+    $paneId = basename($partialFile, '.php');
+    ob_start();
+    include $partialFile;
+    $partialHtml = ob_get_clean();
+    $xpPartial = $loadDom($partialHtml);
+    $labels = $xpPartial->query('//label');
     foreach ($labels as $lbl) {
         if (strpos($lbl->textContent, '*') !== false) {
             $starredCount++;
             $for = $lbl->getAttribute('for');
-            $ctrl = $xpStaticAdd->query('.//*[@id="' . $for . '"]', $pane)->item(0);
+            $ctrl = $xpPartial->query('//*[@id="' . $for . '"]')->item(0);
             $assert($ctrl !== null, "Static pane #{$paneId}: label for '{$for}' has no matching control");
             if ($ctrl !== null) {
                 $assert($ctrl->hasAttribute('required'), "Static pane #{$paneId}: #{$for} is missing required attribute");
                 $assert($ctrl->getAttribute('aria-required') === 'true', "Static pane #{$paneId}: #{$for} is missing aria-required=\"true\"");
             }
-            $hiddenStar = $xpStaticAdd->query('.//span[@aria-hidden="true" and text()="*"]', $lbl);
+            $hiddenStar = $xpPartial->query('.//span[@aria-hidden="true" and text()="*"]', $lbl);
             $assert($hiddenStar->length === 1, "Static pane #{$paneId}: label for #{$for} must wrap * in aria-hidden span");
         }
     }

@@ -648,16 +648,16 @@ function createHarness(options) {
 })();
 
 // ---------------------------------------------------------------------------
-// Test 5: Single colorpicker initialization and deduplicated handlers
+// Test 5: Native color inputs (no legacy colorpicker plugin init) and deduplicated handlers
 // ---------------------------------------------------------------------------
-(function testSingleColorpickerInitAndNoDuplicateHandlers() {
+(function testNativeColorInputsAndNoDuplicateHandlers() {
     const h = createHarness();
     h.flushRender();
 
-    assert.strictEqual(h.metrics.colorpickerInitCalls, 5, 'All 5 .my-colorpicker2 widgets should be initialized once on ready');
+    assert.strictEqual(h.metrics.colorpickerInitCalls, 0, 'Legacy jQuery colorpicker() plugin must not be initialized on native color inputs');
     assert.strictEqual(h.metrics.colorpickerDestroyCalls, 0, 'colorpicker("destroy") must never be called');
 
-    // Repeated visibility toggles must not destroy or re-init colorpickers
+    // Repeated visibility toggles must not invoke legacy colorpicker plugin
     h.state.gradientType = 'linear';
     h.state.customEyesEnabled = true;
     h.sandbox.window.updateQrGradientVisibility();
@@ -669,8 +669,8 @@ function createHarness(options) {
     h.state.customEyesEnabled = false;
     h.sandbox.window.updateQrGradientVisibility();
 
-    assert.strictEqual(h.metrics.colorpickerInitCalls, 5, 'Colorpickers must not be re-initialized on visibility toggles');
-    assert.strictEqual(h.metrics.colorpickerDestroyCalls, 0, 'Colorpickers must not be destroyed on visibility toggles');
+    assert.strictEqual(h.metrics.colorpickerInitCalls, 0, 'Legacy colorpicker() must not be initialized on visibility toggles');
+    assert.strictEqual(h.metrics.colorpickerDestroyCalls, 0, 'Legacy colorpicker("destroy") must not be called on visibility toggles');
 
     // Exactly one .select-gradient-type, .toggle-custom-eyes binding
     const gradientBindings = h.documentHandlers.filter(
@@ -687,7 +687,7 @@ function createHarness(options) {
         );
     });
 
-    console.log('PASS: Test 5 - Single colorpicker initialization and deduplicated handlers');
+    console.log('PASS: Test 5 - Native color inputs (no legacy colorpicker plugin) and deduplicated handlers');
 })();
 
 console.log('ALL TESTS PASSED: QrPreviewCacheTest.js');

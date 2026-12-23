@@ -34,8 +34,8 @@
             <div class="col-12 col-md-5">
                 <div class="form-group">
                     <?php $fieldId = formScopedId('medical', 'emergency_contact'); ?>
-                    <?php echo renderFormLabel($fieldId, 'Emergency Contact (Name & Phone) *'); ?>
-                    <input type="text" id="<?php echo $fieldId; ?>" name="emergency_contact" class="form-control" placeholder="John Doe (Spouse) +1 555-0199" required="required">
+                    <?php echo renderFormLabel($fieldId, 'Emergency Contact (Name & Phone)', '', false, true); ?>
+                    <input type="text" id="<?php echo $fieldId; ?>" name="emergency_contact" class="form-control" placeholder="John Doe (Spouse) +1 555-0199" required="required" aria-required="true">
                 </div>
             </div>
         </div>

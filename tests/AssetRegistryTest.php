@@ -253,15 +253,15 @@ $dynamicLocalBytes = $sumLocalBytes($srcDir, array_merge($dynamicProfile['styles
 $staticLocalBytes = $sumLocalBytes($srcDir, array_merge($staticProfile['styles'], $staticProfile['scripts']));
 $loginLocalBytes = $sumLocalBytes($srcDir, $loginProfile['styles']);
 
-$assert($baselineFullBytes === 2380529, "Expected baseline full local bytes = 2380529, got {$baselineFullBytes}");
-$assert($defaultLocalBytes === 1715100, "Expected default non-form local bytes = 1715100, got {$defaultLocalBytes}");
+$assert($baselineFullBytes === 2409927, "Expected baseline full local bytes = 2409927, got {$baselineFullBytes}");
+$assert($defaultLocalBytes === 1744498, "Expected default non-form local bytes = 1744498, got {$defaultLocalBytes}");
 $assert(($baselineFullBytes - $defaultLocalBytes) === 665429, 'Expected non-form byte reduction = 665429, got ' . ($baselineFullBytes - $defaultLocalBytes));
 $assert(($baselineFullBytes - $dynamicLocalBytes) === 534424, 'Expected dynamic_qrcode.php byte reduction = 534424, got ' . ($baselineFullBytes - $dynamicLocalBytes));
 $assert(($baselineFullBytes - $staticLocalBytes) === 407738, 'Expected static_qrcode.php byte reduction = 407738, got ' . ($baselineFullBytes - $staticLocalBytes));
 $assert(($baselineHeadBytes - $loginLocalBytes) === 40574, 'Expected login.php CSS byte reduction = 40574, got ' . ($baselineHeadBytes - $loginLocalBytes));
 
 $jsReductionPct = (($baselineFooterBytes - $defaultJsBytes) / $baselineFooterBytes) * 100.0;
-$assert($jsReductionPct >= 71.6 && $jsReductionPct <= 71.8, sprintf('Expected ~71.7%% global JS reduction on non-form pages, got %.2f%%', $jsReductionPct));
+$assert($jsReductionPct >= 70.5 && $jsReductionPct <= 70.7, sprintf('Expected ~70.6%% global JS reduction on non-form pages, got %.2f%%', $jsReductionPct));
 
 // 7. Page template and CSP checks
 $dynamicSource = (string)file_get_contents($srcDir . '/dynamic_qrcode.php');

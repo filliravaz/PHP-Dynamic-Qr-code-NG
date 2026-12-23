@@ -118,9 +118,10 @@ $_SESSION['type'] = 'admin';
 $dynamicXpath = $renderTemplate(BASE_PATH . '/forms/form_dynamic_add.php');
 $verifyColorPickers($dynamicXpath, 'form_dynamic_add.php');
 
-// 2. Verify #start and #end in static event form
+// 2. Verify #start and #end in static event form partial (lazy-loaded on tab activation)
+$eventXpath = $renderTemplate(BASE_PATH . '/forms/static/event.php');
 foreach (['start', 'end'] as $fieldId) {
-    $nodes = $staticXpath->query('//input[@id="' . $fieldId . '"]');
+    $nodes = $eventXpath->query('//input[@id="' . $fieldId . '"]');
     $assert($nodes->length === 1, "Expected 1 input#{$fieldId}, found {$nodes->length}");
     if ($nodes->length === 1) {
         /** @var DOMElement $el */
@@ -129,7 +130,7 @@ foreach (['start', 'end'] as $fieldId) {
         $describedBy = trim($el->getAttribute('aria-describedby'));
         $assert($describedBy !== '', "Expected input#{$fieldId} to have aria-describedby");
         if ($describedBy !== '') {
-            $hintNodes = $staticXpath->query('//*[@id="' . $describedBy . '"]');
+            $hintNodes = $eventXpath->query('//*[@id="' . $describedBy . '"]');
             $assert($hintNodes->length === 1, "Expected hint element #{$describedBy} for input#{$fieldId}");
             if ($hintNodes->length === 1) {
                 $assert(trim($hintNodes->item(0)->textContent) !== '', "Hint #{$describedBy} must have non-empty text");

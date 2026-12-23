@@ -7,8 +7,8 @@
             <div class="col-12 col-md-4">
                 <div class="form-group">
                     <?php $fieldId = formScopedId('pix', 'pix_key'); ?>
-                    <?php echo renderFormLabel($fieldId, 'Pix Key (CPF, CNPJ, Email, Phone, EVP) *'); ?>
-                    <input type="text" id="<?php echo $fieldId; ?>" name="pix_key" class="form-control" placeholder="user@domain.com or +5511999999999" required="required">
+                    <?php echo renderFormLabel($fieldId, 'Pix Key (CPF, CNPJ, Email, Phone, EVP)', '', false, true); ?>
+                    <input type="text" id="<?php echo $fieldId; ?>" name="pix_key" class="form-control" placeholder="user@domain.com or +5511999999999" required="required" aria-required="true">
                 </div>
             </div>
             <div class="col-12 col-md-4">

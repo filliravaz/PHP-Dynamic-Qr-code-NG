@@ -190,10 +190,11 @@ $colorRequiredStar = $requireColorInputs ? ' *' : '';
                     <label class="text-sm" for="logo_file_<?php echo $optUid; ?>">Custom Logo Upload</label>
                     <div class="custom-file">
                         <input type="hidden" name="MAX_FILE_SIZE" value="5242880">
-                        <input type="file" id="logo_file_<?php echo $optUid; ?>" class="custom-file-input input-logo-file" name="logo_file" accept="image/png,image/jpeg,image/webp">
+                        <input type="file" id="logo_file_<?php echo $optUid; ?>" class="custom-file-input input-logo-file" name="logo_file" accept="image/png,image/jpeg,image/webp" data-error-target="logo_file_error_<?php echo $optUid; ?>">
                         <span class="custom-file-label text-truncate" aria-hidden="true">Choose image...</span>
                     </div>
                     <small class="text-muted">PNG, JPG or WebP (max 5MB)</small>
+                    <div id="logo_file_error_<?php echo $optUid; ?>" class="invalid-feedback d-block logo-file-error" role="alert"></div>
                 </div>
                 <div class="col-12 col-md-3 mb-2">
                     <label class="text-sm" for="logo_scale_<?php echo $optUid; ?>">Logo Scale: <strong class="logo-scale-value">20%</strong></label>
