@@ -32,7 +32,7 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update -q \
     " \
     && install-php-extensions $PHP_EXTENSIONS \
     && rm -f /usr/local/etc/php/conf.d/*pdo_sqlite*.ini \
-    && a2enmod rewrite headers \
+    && a2enmod rewrite headers deflate expires \
     && sed -ri -e 's!AllowOverride None!AllowOverride All!g' /etc/apache2/apache2.conf \
     && echo "LimitRequestBody 10485760" > /etc/apache2/conf-available/limits.conf \
     && a2enconf limits \
