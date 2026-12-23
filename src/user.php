@@ -29,22 +29,17 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
     if(isset($_POST["del_id"])) {
         $user_instance->deleteUser($_POST["del_id"]);
     } else if(isset($_POST["edit"])) {
-        if(
-            isset($_POST["username"]) &&
-            isset($_POST["type"]) &&
-            isset($_POST["id"])
-        )
-            $user_instance->editUser($_POST);
+        if (!isset($_POST["id"]) || !is_scalar($_POST["id"])) {
+            $user_instance->failure('User not found.');
+        }
+        $user_instance->editUser($_POST);
     } else {
-        if(
-            isset($_POST["username"]) &&
-            isset($_POST["password"]) &&
-            isset($_POST["type"])
-        )
-            $user_instance->addUser($_POST);
+        $user_instance->addUser($_POST);
     }
 }
 getCsrfToken();
+$formRecovery = consumeFormRecovery($edit ? 'user_edit' : 'user_add');
+setActiveFormRecovery($formRecovery);
 $flashMessages = consumeFlashMessages();
 releaseSessionLock();
 $pageTitle = $edit ? 'Update User' : 'Add User';

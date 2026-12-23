@@ -4,6 +4,15 @@ require_once 'config/config.php';
 class Qrcode {
     private string $table;
     private string $redirect_url;
+    private ?string $recoveryFormKey = null;
+    private ?string $recoveryRedirectUrl = null;
+    private ?string $recoveryActiveTab = null;
+
+    public function setFormRecoveryContext(?string $formKey, ?string $redirectUrl, ?string $activeTab = null): void {
+        $this->recoveryFormKey = $formKey;
+        $this->recoveryRedirectUrl = $redirectUrl;
+        $this->recoveryActiveTab = $activeTab;
+    }
 
     /**
      *
@@ -209,7 +218,8 @@ class Qrcode {
             if (file_exists($filename)) {
                 @unlink($filename);
             }
-            $this->failure($e->getMessage());
+            error_log(sprintf('External QR code save failure [%s]: %s in %s:%d', get_class($e), $e->getMessage(), $e->getFile(), $e->getLine()));
+            $this->failure('Unable to save the generated QR code right now. Please try again.');
             return;
         }
 
@@ -613,16 +623,29 @@ class Qrcode {
         }
         catch(Exception $e)
         {
-            $this->failure($e->getMessage());
+            error_log(sprintf('QR logo processing failure [%s]: %s in %s:%d', get_class($e), $e->getMessage(), $e->getFile(), $e->getLine()));
+            $this->failure('Unable to process the selected logo image. Please try a different image.');
         }
     }
 
     /**
      * Flash message Failure process
      */
-    private function failure($message, $async = false) {
+    private function failure($message, $async = false, array $fieldErrors = []) {
         if ($async) {
             throw new \RuntimeException($message, 500);
+        }
+        if ($this->recoveryFormKey !== null && $this->recoveryRedirectUrl !== null && function_exists('flashFormRecovery')) {
+            $generalError = empty($fieldErrors) ? (string)$message : null;
+            flashFormRecovery(
+                $this->recoveryFormKey,
+                $_POST ?? [],
+                $fieldErrors,
+                $this->recoveryActiveTab,
+                $generalError
+            );
+            header('Location: ' . $this->recoveryRedirectUrl);
+            exit();
         }
         withSessionWrite(function () use ($message) {
             $_SESSION['failure'] = $message;
