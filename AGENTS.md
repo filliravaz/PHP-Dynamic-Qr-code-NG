@@ -13,6 +13,7 @@ Install Composer dependencies before running `tests/RasterQrStylingTest.php` or 
 
 ```bash
 composer validate --no-check-publish
+composer audit --locked --no-interaction
 composer install --no-interaction --prefer-dist --optimize-autoloader
 ```
 
@@ -110,3 +111,9 @@ composer test:all
 - Any new `tests/*.js` file runs automatically in `composer test:js` (standalone CI job).
 - Any new database integration test placed under `tests/db/` (or containing `@requires-db` in a comment) runs automatically in `composer test:db` (MariaDB CI job).
 - Every test script must exit with a non-zero status code on failure.
+
+## Dependency & CI Supply-Chain Conventions
+
+- **GitHub Actions**: Pin every `uses:` entry in `.github/workflows/*.yml` to a verified 40-character commit SHA with a trailing version comment (e.g., `actions/checkout@<40-char-sha> # v4.4.0`). Do not use mutable major or branch tags.
+- **Container Images**: Keep SHA256 digest pinning intact in `Dockerfile` and `docker-compose.yml` so Dependabot can open automated updates for both tags and digests.
+- **Dependabot**: `.github/dependabot.yml` manages weekly update pull requests for `composer`, `docker`, `docker-compose`, and `github-actions`.
