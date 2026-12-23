@@ -18,7 +18,8 @@
         <div class="form-group">
             <?php $fieldId = formScopedId('email', 'subject'); ?>
             <?php echo renderFormLabel($fieldId, 'Subject'); ?>
-            <input type="text" id="<?php echo $fieldId; ?>" name="subject" value="" placeholder="" class="form-control">
+            <input type="text" id="<?php echo $fieldId; ?>" name="subject" value="<?php echo htmlspecialchars(oldInputValue('subject'), ENT_QUOTES, 'UTF-8'); ?>" placeholder="" class="form-control<?php echo hasActiveFieldError('subject') ? ' is-invalid' : ''; ?>"<?php echo renderFieldValidationAttrs($fieldId, getActiveFieldErrors(), 'subject'); ?>>
+            <?php echo renderFieldErrorFeedback($fieldId, getActiveFieldErrors(), 'subject'); ?>
         </div>
     </div>
     </div>
@@ -28,6 +29,7 @@
         <div class="form-group">
             <?php $fieldId = formScopedId('email', 'message'); ?>
             <?php echo renderFormLabel($fieldId, 'Message', '', false, true); ?>
-            <textarea id="<?php echo $fieldId; ?>" class="form-control" name="message" rows="5" placeholder="" required aria-required="true"></textarea>
+            <textarea id="<?php echo $fieldId; ?>" class="form-control<?php echo hasActiveFieldError('message') ? ' is-invalid' : ''; ?>" name="message" rows="5" placeholder="" required aria-required="true"<?php echo renderFieldValidationAttrs($fieldId, getActiveFieldErrors(), 'message'); ?>><?php echo htmlspecialchars(oldInputValue('message'), ENT_QUOTES, 'UTF-8'); ?></textarea>
+            <?php echo renderFieldErrorFeedback($fieldId, getActiveFieldErrors(), 'message'); ?>
         </div>
     </div>

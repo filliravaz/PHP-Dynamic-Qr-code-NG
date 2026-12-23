@@ -9,6 +9,7 @@
         <div class="form-group">
             <?php $fieldId = formScopedId('whatsapp', 'message'); ?>
             <?php echo renderFormLabel($fieldId, 'Message', '', false, true); ?>
-            <textarea id="<?php echo $fieldId; ?>" class="form-control" name="message" rows="5" placeholder="" required aria-required="true"></textarea>
+            <textarea id="<?php echo $fieldId; ?>" class="form-control<?php echo hasActiveFieldError('message') ? ' is-invalid' : ''; ?>" name="message" rows="5" placeholder="" required aria-required="true"<?php echo renderFieldValidationAttrs($fieldId, getActiveFieldErrors(), 'message'); ?>><?php echo htmlspecialchars(oldInputValue('message'), ENT_QUOTES, 'UTF-8'); ?></textarea>
+            <?php echo renderFieldErrorFeedback($fieldId, getActiveFieldErrors(), 'message'); ?>
         </div>
     </div>

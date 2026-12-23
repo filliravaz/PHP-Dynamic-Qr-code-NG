@@ -92,20 +92,14 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
         }
         $static_qrcode_instance->deleteQrcode($_POST["del_id"]);
     } else if(isset($_POST["edit"])) {
-        if(
-            isset($_POST["filename"]) &&
-            isset($_POST["id_owner"]) &&
-            isset($_POST["id"])
-        ) {
-            if (!is_scalar($_POST["id"])) {
-                withSessionWrite(function () {
-                    $_SESSION['failure'] = "Qrcode not found";
-                });
-                header('Location: static_qrcodes.php');
-                exit();
-            }
-            $static_qrcode_instance->editQrcode($_POST);
+        if (!isset($_POST["id"]) || !is_scalar($_POST["id"])) {
+            withSessionWrite(function () {
+                $_SESSION['failure'] = "Qrcode not found";
+            });
+            header('Location: static_qrcodes.php');
+            exit();
         }
+        $static_qrcode_instance->editQrcode($_POST);
     } else {
         // CSRF token is validated above for all static QR type submissions
         // The shared static QR form provides a hidden csrf_token field
@@ -225,8 +219,20 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
 }
 
 getCsrfToken();
+$formRecovery = consumeFormRecovery($edit ? 'static_edit' : 'static_add');
+setActiveFormRecovery($formRecovery);
 $flashMessages = consumeFlashMessages();
 releaseSessionLock();
+
+$requestedStaticType = null;
+if (is_array($formRecovery) && !empty($formRecovery['active_tab']) && is_string($formRecovery['active_tab'])) {
+    $requestedStaticType = $formRecovery['active_tab'];
+} elseif (isset($_GET['type']) && is_string($_GET['type'])) {
+    $requestedStaticType = $_GET['type'];
+}
+$activeStaticType = ($requestedStaticType !== null && isset($staticPartialMap[$requestedStaticType]))
+    ? $requestedStaticType
+    : 'text';
 
 // PERF-02: Pre-fetch users list once for all static QR sub-form tabs
 if (isset($_SESSION['type']) && $_SESSION['type'] === 'super') {
@@ -334,8 +340,13 @@ $(document).ready(function(){
                     return;
                 }
                 $container.find('select[data-country-code-select]').each(function () {
-                    if (this.options.length === 0) {
+                    var selectedValue = this.getAttribute('data-selected-value') || '';
+                    if (this.options.length === 0 || (this.options.length === 1 && selectedValue !== '')) {
+                        this.innerHTML = '';
                         this.appendChild(template.content.cloneNode(true));
+                        if (selectedValue !== '') {
+                            this.value = selectedValue;
+                        }
                     }
                 });
             }
@@ -462,6 +473,14 @@ $(document).ready(function(){
                         loadStaticQrPane($tabLink, $activePane, qrType);
                     }
                 }
+            }
+
+            var $initialActivePane = $('.tab-content .tab-pane.active');
+            if ($initialActivePane.length) {
+                var $initialTabLink = $('a[data-toggle="pill"][data-qr-type].active');
+                var initialQrType = $initialTabLink.attr('data-qr-type') || 'text';
+                populateCountryCodeSelects($initialActivePane);
+                initStaticPaneWidgets(initialQrType, $initialActivePane);
             }
 
             $('a[data-toggle="pill"][data-qr-type]').on('shown.bs.tab', function (event) {

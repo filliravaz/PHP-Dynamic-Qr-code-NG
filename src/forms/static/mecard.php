@@ -18,7 +18,8 @@
                 <div class="form-group">
                     <?php $fieldId = formScopedId('mecard', 'reading'); ?>
                     <?php echo renderFormLabel($fieldId, 'Phonetic / Reading (Optional)'); ?>
-                    <input type="text" id="<?php echo $fieldId; ?>" name="reading" class="form-control" placeholder="Kana / phonetic reading">
+                    <input type="text" id="<?php echo $fieldId; ?>" name="reading" value="<?php echo htmlspecialchars(oldInputValue('reading'), ENT_QUOTES, 'UTF-8'); ?>" class="form-control<?php echo hasActiveFieldError('reading') ? ' is-invalid' : ''; ?>" placeholder="Kana / phonetic reading"<?php echo renderFieldValidationAttrs($fieldId, getActiveFieldErrors(), 'reading'); ?>>
+                    <?php echo renderFieldErrorFeedback($fieldId, getActiveFieldErrors(), 'reading'); ?>
                 </div>
             </div>
             <div class="col-12 col-md-4">
@@ -65,7 +66,8 @@
                 <div class="form-group">
                     <?php $fieldId = formScopedId('mecard', 'memo'); ?>
                     <?php echo renderFormLabel($fieldId, 'Memo / Note'); ?>
-                    <input type="text" id="<?php echo $fieldId; ?>" name="memo" class="form-control" placeholder="Sales Director at Acme Corp">
+                    <input type="text" id="<?php echo $fieldId; ?>" name="memo" value="<?php echo htmlspecialchars(oldInputValue('memo'), ENT_QUOTES, 'UTF-8'); ?>" class="form-control<?php echo hasActiveFieldError('memo') ? ' is-invalid' : ''; ?>" placeholder="Sales Director at Acme Corp"<?php echo renderFieldValidationAttrs($fieldId, getActiveFieldErrors(), 'memo'); ?>>
+                    <?php echo renderFieldErrorFeedback($fieldId, getActiveFieldErrors(), 'memo'); ?>
                 </div>
             </div>
         </div>

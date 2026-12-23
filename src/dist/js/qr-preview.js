@@ -1331,15 +1331,36 @@
             }
         }
 
-        // Ensure initial aria-valuetext matches current slider values
+        // Ensure initial aria-valuetext and restored display badges match current slider/preset values
+        var initialPresetLogo = ($('.input-preset-logo').first().val() || '').trim();
+        if (initialPresetLogo) {
+            presetLogoName = initialPresetLogo;
+        }
         $('.input-logo-scale').each(function () {
+            var val = $(this).val();
             syncRangeAriaValueText($(this), 'percent');
+            $(this).closest('form').find('.logo-scale-value').text(val + '%');
         });
         $('.input-gradient-angle').each(function () {
+            var val = $(this).val();
             syncRangeAriaValueText($(this), 'degrees');
+            var $card = $(this).closest('.card-body');
+            $card.find('.gradient-angle-val').text(val + '°');
+            syncTogglePressedState(
+                $card.find('.btn-quick-angle'),
+                $card.find('.btn-quick-angle[data-angle="' + val + '"]')
+            );
         });
         $('.input-gradient-balance').each(function () {
+            var val = $(this).val();
             syncRangeAriaValueText($(this), 'percent');
+            $(this).closest('.card-body').find('.gradient-balance-val').text(val + '%');
+        });
+        $('.my-colorpicker2 input[type="text"]').each(function () {
+            var normalized = normalizeHexColor($(this).val());
+            if (normalized) {
+                $(this).closest('.my-colorpicker2').find('input[type="color"]').val(normalized);
+            }
         });
 
         // Custom File Input
@@ -1354,7 +1375,15 @@
                     return;
                 }
                 var allowedMimes = ['image/png', 'image/jpeg', 'image/webp'];
-                if (file.type && allowedMimes.indexOf(file.type.toLowerCase()) === -1) {
+                var allowedExts = ['png', 'jpg', 'jpeg', 'webp'];
+                var fileMime = (file.type || '').toLowerCase();
+                var fileExt = (file.name && file.name.indexOf('.') !== -1)
+                    ? file.name.split('.').pop().toLowerCase()
+                    : '';
+                var mimeInvalid = fileMime !== ''
+                    ? allowedMimes.indexOf(fileMime) === -1
+                    : (fileExt !== '' && allowedExts.indexOf(fileExt) === -1);
+                if (mimeInvalid) {
                     $input.val('');
                     $input.next('.custom-file-label').text('Choose image...');
                     setLogoFileError($input, 'The selected logo must be a PNG, JPG, or WebP image.');

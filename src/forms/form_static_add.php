@@ -2,153 +2,56 @@
 if (!function_exists('formScopedId')) {
     require_once BASE_PATH . '/helpers/helpers.php';
 }
+
+$staticTabs = [
+    ['type' => 'text',     'pane' => 'text',     'label' => 'Text',       'icon' => 'fas fa-align-left',       'partial' => 'text.php'],
+    ['type' => 'email',    'pane' => 'email',    'label' => 'Email',      'icon' => 'far fa-envelope',         'partial' => 'email.php'],
+    ['type' => 'phone',    'pane' => 'phone',    'label' => 'Phone',      'icon' => 'fas fa-phone-volume',     'partial' => 'phone.php'],
+    ['type' => 'sms',      'pane' => 'sms',      'label' => 'Sms',        'icon' => 'far fa-comments',         'partial' => 'sms.php'],
+    ['type' => 'whatsapp', 'pane' => 'whatsapp', 'label' => 'Whatsapp',   'icon' => 'fab fa-whatsapp',         'partial' => 'whatsapp.php'],
+    ['type' => 'skype',    'pane' => 'skype',    'label' => 'Skype',      'icon' => 'fab fa-skype',            'partial' => 'skype.php'],
+    ['type' => 'location', 'pane' => 'location', 'label' => 'Location',   'icon' => 'fas fa-map-marker-alt',   'partial' => 'location.php'],
+    ['type' => 'vcard',    'pane' => 'vcard',    'label' => 'Vcard 4.0',  'icon' => 'far fa-address-card',     'partial' => 'vcard.php'],
+    ['type' => 'mecard',   'pane' => 'mecard',   'label' => 'MeCard',     'icon' => 'fas fa-id-badge',         'partial' => 'mecard.php'],
+    ['type' => 'event',    'pane' => 'event',    'label' => 'Event',      'icon' => 'fas fa-calendar-alt',     'partial' => 'event.php'],
+    ['type' => 'bookmark', 'pane' => 'bookmark', 'label' => 'Bookmark',   'icon' => 'far fa-bookmark',         'partial' => 'bookmark.php'],
+    ['type' => 'wifi',     'pane' => 'wifi',     'label' => 'Wifi',       'icon' => 'fas fa-wifi',             'partial' => 'wifi.php'],
+    ['type' => 'paypal',   'pane' => 'paypal',   'label' => 'Paypal',     'icon' => 'fab fa-paypal',           'partial' => 'paypal.php'],
+    ['type' => 'bitcoin',  'pane' => 'bitcoin',  'label' => 'Bitcoin',    'icon' => 'fab fa-bitcoin',          'partial' => 'bitcoin.php'],
+    ['type' => 'crypto',   'pane' => 'crypto',   'label' => 'Crypto',     'icon' => 'fab fa-ethereum',         'partial' => 'crypto.php'],
+    ['type' => 'sepa',     'pane' => 'sepa',     'label' => 'SEPA',       'icon' => 'fas fa-university',       'partial' => 'sepa.php'],
+    ['type' => 'pix',      'pane' => 'pix',      'label' => 'Pix',        'icon' => 'fas fa-money-bill-wave',  'partial' => 'pix.php'],
+    ['type' => 'telegram', 'pane' => 'telegram', 'label' => 'Telegram',   'icon' => 'fab fa-telegram',         'partial' => 'telegram.php'],
+    ['type' => 'social',   'pane' => 'social',   'label' => 'Social',     'icon' => 'fas fa-share-alt',        'partial' => 'social.php'],
+    ['type' => 'meeting',  'pane' => 'meeting',  'label' => 'Meeting',    'icon' => 'fas fa-video',            'partial' => 'meeting.php'],
+    ['type' => 'medical',  'pane' => 'medical',  'label' => 'Medical ID', 'icon' => 'fas fa-first-aid',        'partial' => 'medical.php'],
+    ['type' => '2fa',      'pane' => 'twofa',    'label' => '2FA',        'icon' => 'fa fa-key',               'partial' => '2fa.php'],
+];
+
+$validTabTypes = array_column($staticTabs, 'type');
+$currentStaticType = (isset($activeStaticType) && is_string($activeStaticType) && in_array($activeStaticType, $validTabTypes, true))
+    ? $activeStaticType
+    : 'text';
 ?>
 <fieldset>
     <div class="card card-primary card-outline card-outline-tabs">
             <div class="card-header p-0 border-bottom-0">
                 <ul class="nav nav-tabs flex-wrap" role="tablist" aria-label="Static QR code types">
-                  <li class="nav-item" role="presentation">
-                    <a class="nav-link active" id="tab-text" data-toggle="pill" href="#text" data-qr-type="text" role="tab" aria-controls="text" aria-selected="true" tabindex="0">Text <i class="fas fa-align-left" aria-hidden="true"></i></a>
-                  </li>
-                  <li class="nav-item" role="presentation">
-                    <a class="nav-link" id="tab-email" data-toggle="pill" href="#email" data-qr-type="email" role="tab" aria-controls="email" aria-selected="false" tabindex="-1">Email <i class="far fa-envelope" aria-hidden="true"></i></a>
-                  </li>
-                  <li class="nav-item" role="presentation">
-                    <a class="nav-link" id="tab-phone" data-toggle="pill" href="#phone" data-qr-type="phone" role="tab" aria-controls="phone" aria-selected="false" tabindex="-1">Phone <i class="fas fa-phone-volume" aria-hidden="true"></i></a>
-                  </li>
-                  <li class="nav-item" role="presentation">
-                    <a class="nav-link" id="tab-sms" data-toggle="pill" href="#sms" data-qr-type="sms" role="tab" aria-controls="sms" aria-selected="false" tabindex="-1">Sms <i class="far fa-comments" aria-hidden="true"></i></a>
-                  </li>
-                  <li class="nav-item" role="presentation">
-                    <a class="nav-link" id="tab-whatsapp" data-toggle="pill" href="#whatsapp" data-qr-type="whatsapp" role="tab" aria-controls="whatsapp" aria-selected="false" tabindex="-1">Whatsapp <i class="fab fa-whatsapp" aria-hidden="true"></i></a>
-                  </li>
-                  <li class="nav-item" role="presentation">
-                    <a class="nav-link" id="tab-skype" data-toggle="pill" href="#skype" data-qr-type="skype" role="tab" aria-controls="skype" aria-selected="false" tabindex="-1">Skype <i class="fab fa-skype" aria-hidden="true"></i></a>
-                  </li>
-                  <li class="nav-item" role="presentation">
-                    <a class="nav-link" id="tab-location" data-toggle="pill" href="#location" data-qr-type="location" role="tab" aria-controls="location" aria-selected="false" tabindex="-1">Location <i class="fas fa-map-marker-alt" aria-hidden="true"></i></a>
-                  </li>
-                  <li class="nav-item" role="presentation">
-                    <a class="nav-link" id="tab-vcard" data-toggle="pill" href="#vcard" data-qr-type="vcard" role="tab" aria-controls="vcard" aria-selected="false" tabindex="-1">Vcard 4.0 <i class="far fa-address-card" aria-hidden="true"></i></a>
-                  </li>
-                  <li class="nav-item" role="presentation">
-                    <a class="nav-link" id="tab-mecard" data-toggle="pill" href="#mecard" data-qr-type="mecard" role="tab" aria-controls="mecard" aria-selected="false" tabindex="-1">MeCard <i class="fas fa-id-badge" aria-hidden="true"></i></a>
-                  </li>
-                  <li class="nav-item" role="presentation">
-                    <a class="nav-link" id="tab-event" data-toggle="pill" href="#event" data-qr-type="event" role="tab" aria-controls="event" aria-selected="false" tabindex="-1">Event <i class="fas fa-calendar-alt" aria-hidden="true"></i></a>
-                  </li>
-                  <li class="nav-item" role="presentation">
-                    <a class="nav-link" id="tab-bookmark" data-toggle="pill" href="#bookmark" data-qr-type="bookmark" role="tab" aria-controls="bookmark" aria-selected="false" tabindex="-1">Bookmark <i class="far fa-bookmark" aria-hidden="true"></i></a>
-                  </li>
-                  <li class="nav-item" role="presentation">
-                    <a class="nav-link" id="tab-wifi" data-toggle="pill" href="#wifi" data-qr-type="wifi" role="tab" aria-controls="wifi" aria-selected="false" tabindex="-1">Wifi <i class="fas fa-wifi" aria-hidden="true"></i></a>
-                  </li>
-                  <li class="nav-item" role="presentation">
-                    <a class="nav-link" id="tab-paypal" data-toggle="pill" href="#paypal" data-qr-type="paypal" role="tab" aria-controls="paypal" aria-selected="false" tabindex="-1">Paypal <i class="fab fa-paypal" aria-hidden="true"></i></a>
-                  </li>
-                  <li class="nav-item" role="presentation">
-                    <a class="nav-link" id="tab-bitcoin" data-toggle="pill" href="#bitcoin" data-qr-type="bitcoin" role="tab" aria-controls="bitcoin" aria-selected="false" tabindex="-1">Bitcoin <i class="fab fa-bitcoin" aria-hidden="true"></i></a>
-                  </li>
-                  <li class="nav-item" role="presentation">
-                    <a class="nav-link" id="tab-crypto" data-toggle="pill" href="#crypto" data-qr-type="crypto" role="tab" aria-controls="crypto" aria-selected="false" tabindex="-1">Crypto <i class="fab fa-ethereum" aria-hidden="true"></i></a>
-                  </li>
-                  <li class="nav-item" role="presentation">
-                    <a class="nav-link" id="tab-sepa" data-toggle="pill" href="#sepa" data-qr-type="sepa" role="tab" aria-controls="sepa" aria-selected="false" tabindex="-1">SEPA <i class="fas fa-university" aria-hidden="true"></i></a>
-                  </li>
-                  <li class="nav-item" role="presentation">
-                    <a class="nav-link" id="tab-pix" data-toggle="pill" href="#pix" data-qr-type="pix" role="tab" aria-controls="pix" aria-selected="false" tabindex="-1">Pix <i class="fas fa-money-bill-wave" aria-hidden="true"></i></a>
-                  </li>
-                  <li class="nav-item" role="presentation">
-                    <a class="nav-link" id="tab-telegram" data-toggle="pill" href="#telegram" data-qr-type="telegram" role="tab" aria-controls="telegram" aria-selected="false" tabindex="-1">Telegram <i class="fab fa-telegram" aria-hidden="true"></i></a>
-                  </li>
-                  <li class="nav-item" role="presentation">
-                    <a class="nav-link" id="tab-social" data-toggle="pill" href="#social" data-qr-type="social" role="tab" aria-controls="social" aria-selected="false" tabindex="-1">Social <i class="fas fa-share-alt" aria-hidden="true"></i></a>
-                  </li>
-                  <li class="nav-item" role="presentation">
-                    <a class="nav-link" id="tab-meeting" data-toggle="pill" href="#meeting" data-qr-type="meeting" role="tab" aria-controls="meeting" aria-selected="false" tabindex="-1">Meeting <i class="fas fa-video" aria-hidden="true"></i></a>
-                  </li>
-                  <li class="nav-item" role="presentation">
-                    <a class="nav-link" id="tab-medical" data-toggle="pill" href="#medical" data-qr-type="medical" role="tab" aria-controls="medical" aria-selected="false" tabindex="-1">Medical ID <i class="fas fa-first-aid" aria-hidden="true"></i></a>
-                  </li>
-                  <li class="nav-item" role="presentation">
-                    <a class="nav-link" id="tab-twofa" data-toggle="pill" href="#twofa" data-qr-type="2fa" role="tab" aria-controls="twofa" aria-selected="false" tabindex="-1">2FA <i class="fa fa-key" aria-hidden="true"></i></a>
-                  </li>
+<?php foreach ($staticTabs as $tab): $isActiveTab = ($tab['type'] === $currentStaticType); ?>
+<li class="nav-item" role="presentation"><a class="nav-link<?php echo $isActiveTab ? ' active' : ''; ?>" id="tab-<?php echo $tab['pane']; ?>" data-toggle="pill" href="#<?php echo $tab['pane']; ?>" data-qr-type="<?php echo $tab['type']; ?>" role="tab" aria-controls="<?php echo $tab['pane']; ?>" aria-selected="<?php echo $isActiveTab ? 'true' : 'false'; ?>" tabindex="<?php echo $isActiveTab ? '0' : '-1'; ?>"><?php echo htmlspecialchars($tab['label'], ENT_QUOTES, 'UTF-8'); ?> <i class="<?php echo $tab['icon']; ?>" aria-hidden="true"></i></a></li>
+<?php endforeach; ?>
                 </ul>
             </div>
               <div class="card-body">
-                <form class="form" action="static_qrcode.php?type=text" method="post" id="static_form" enctype="multipart/form-data">
+                <form class="form" action="static_qrcode.php?type=<?php echo rawurlencode($currentStaticType); ?>" method="post" id="static_form" enctype="multipart/form-data">
                     <input type="hidden" name="csrf_token" value="<?php echo getCsrfToken(); ?>"/>
                     <?php echo renderRequiredFieldsLegend(); ?>
+                    <?php echo renderActiveFormRecoveryAlert('generating your QR code'); ?>
                     <?php echo renderLiveAlertContainer('static-form-error-summary', 'alert', 'form-validation-summary mb-3'); ?>
                     <div class="tab-content">
-                        <div class="tab-pane fade show active" id="text" role="tabpanel" aria-labelledby="tab-text" data-loaded="true">
-                            <fieldset class="static-qr-pane-fields">
-                                <?php include BASE_PATH . '/forms/static/text.php'; ?>
-                            </fieldset>
-                        </div>
-                        <div class="tab-pane fade" id="email" role="tabpanel" aria-labelledby="tab-email" data-loaded="false">
-                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
-                        </div>
-                        <div class="tab-pane fade" id="phone" role="tabpanel" aria-labelledby="tab-phone" data-loaded="false">
-                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
-                        </div>
-                        <div class="tab-pane fade" id="sms" role="tabpanel" aria-labelledby="tab-sms" data-loaded="false">
-                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
-                        </div>
-                        <div class="tab-pane fade" id="whatsapp" role="tabpanel" aria-labelledby="tab-whatsapp" data-loaded="false">
-                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
-                        </div>
-                        <div class="tab-pane fade" id="skype" role="tabpanel" aria-labelledby="tab-skype" data-loaded="false">
-                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
-                        </div>
-                        <div class="tab-pane fade" id="location" role="tabpanel" aria-labelledby="tab-location" data-loaded="false">
-                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
-                        </div>
-                        <div class="tab-pane fade" id="vcard" role="tabpanel" aria-labelledby="tab-vcard" data-loaded="false">
-                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
-                        </div>
-                        <div class="tab-pane fade" id="mecard" role="tabpanel" aria-labelledby="tab-mecard" data-loaded="false">
-                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
-                        </div>
-                        <div class="tab-pane fade" id="event" role="tabpanel" aria-labelledby="tab-event" data-loaded="false">
-                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
-                        </div>
-                        <div class="tab-pane fade" id="bookmark" role="tabpanel" aria-labelledby="tab-bookmark" data-loaded="false">
-                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
-                        </div>
-                        <div class="tab-pane fade" id="wifi" role="tabpanel" aria-labelledby="tab-wifi" data-loaded="false">
-                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
-                        </div>
-                        <div class="tab-pane fade" id="paypal" role="tabpanel" aria-labelledby="tab-paypal" data-loaded="false">
-                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
-                        </div>
-                        <div class="tab-pane fade" id="bitcoin" role="tabpanel" aria-labelledby="tab-bitcoin" data-loaded="false">
-                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
-                        </div>
-                        <div class="tab-pane fade" id="crypto" role="tabpanel" aria-labelledby="tab-crypto" data-loaded="false">
-                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
-                        </div>
-                        <div class="tab-pane fade" id="sepa" role="tabpanel" aria-labelledby="tab-sepa" data-loaded="false">
-                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
-                        </div>
-                        <div class="tab-pane fade" id="pix" role="tabpanel" aria-labelledby="tab-pix" data-loaded="false">
-                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
-                        </div>
-                        <div class="tab-pane fade" id="telegram" role="tabpanel" aria-labelledby="tab-telegram" data-loaded="false">
-                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
-                        </div>
-                        <div class="tab-pane fade" id="social" role="tabpanel" aria-labelledby="tab-social" data-loaded="false">
-                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
-                        </div>
-                        <div class="tab-pane fade" id="meeting" role="tabpanel" aria-labelledby="tab-meeting" data-loaded="false">
-                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
-                        </div>
-                        <div class="tab-pane fade" id="medical" role="tabpanel" aria-labelledby="tab-medical" data-loaded="false">
-                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
-                        </div>
-                        <div class="tab-pane fade" id="twofa" role="tabpanel" aria-labelledby="tab-twofa" data-loaded="false">
-                            <fieldset class="static-qr-pane-fields" disabled></fieldset>
-                        </div>
+<?php foreach ($staticTabs as $tab): $isActiveTab = ($tab['type'] === $currentStaticType); ?>
+<div class="tab-pane fade<?php echo $isActiveTab ? ' show active' : ''; ?>" id="<?php echo $tab['pane']; ?>" role="tabpanel" aria-labelledby="tab-<?php echo $tab['pane']; ?>" data-loaded="<?php echo $isActiveTab ? 'true' : 'false'; ?>"><?php if ($isActiveTab): ?><fieldset class="static-qr-pane-fields"><?php include BASE_PATH . '/forms/static/' . $tab['partial']; ?></fieldset><?php else: ?><fieldset class="static-qr-pane-fields" disabled></fieldset><?php endif; ?></div>
+<?php endforeach; ?>
                     </div>
                     <hr class="my-3">
                     <?php include BASE_PATH . '/forms/qrcode_options.php'; ?>

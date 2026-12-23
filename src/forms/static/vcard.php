@@ -122,7 +122,8 @@
         <div class="form-group">
             <?php $fieldId = formScopedId('vcard', 'categories'); ?>
             <?php echo renderFormLabel($fieldId, 'Categories'); ?>
-            <input type="text" id="<?php echo $fieldId; ?>" name="categories" value="" placeholder="A list of tags" class="form-control">
+            <input type="text" id="<?php echo $fieldId; ?>" name="categories" value="<?php echo htmlspecialchars(oldInputValue('categories'), ENT_QUOTES, 'UTF-8'); ?>" placeholder="A list of tags" class="form-control<?php echo hasActiveFieldError('categories') ? ' is-invalid' : ''; ?>"<?php echo renderFieldValidationAttrs($fieldId, getActiveFieldErrors(), 'categories'); ?>>
+            <?php echo renderFieldErrorFeedback($fieldId, getActiveFieldErrors(), 'categories'); ?>
         </div>
     </div>
     
@@ -130,7 +131,8 @@
         <div class="form-group">
             <?php $fieldId = formScopedId('vcard', 'note'); ?>
             <?php echo renderFormLabel($fieldId, 'Note'); ?>
-            <input type="text" id="<?php echo $fieldId; ?>" name="note" value="" placeholder="" class="form-control">
+            <input type="text" id="<?php echo $fieldId; ?>" name="note" value="<?php echo htmlspecialchars(oldInputValue('note'), ENT_QUOTES, 'UTF-8'); ?>" placeholder="" class="form-control<?php echo hasActiveFieldError('note') ? ' is-invalid' : ''; ?>"<?php echo renderFieldValidationAttrs($fieldId, getActiveFieldErrors(), 'note'); ?>>
+            <?php echo renderFieldErrorFeedback($fieldId, getActiveFieldErrors(), 'note'); ?>
         </div>
     </div>
     

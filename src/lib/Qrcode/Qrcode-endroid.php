@@ -25,6 +25,74 @@ class Qrcode {
     private string $table;
     private string $redirect_url;
     private ?string $uploadedLogoPath = null;
+    private ?string $recoveryFormKey = null;
+    private ?string $recoveryRedirectUrl = null;
+    private ?string $recoveryActiveTab = null;
+
+    /**
+     * Configure optional PRG form recovery context for create/edit operations.
+     *
+     * @param string|null $formKey     Logical form key for flashFormRecovery().
+     * @param string|null $redirectUrl Target form URL to redirect back to on failure.
+     * @param string|null $activeTab   Optional active static QR tab slug.
+     * @return void
+     */
+    public function setFormRecoveryContext(?string $formKey, ?string $redirectUrl, ?string $activeTab = null): void {
+        $this->recoveryFormKey = $formKey;
+        $this->recoveryRedirectUrl = $redirectUrl;
+        $this->recoveryActiveTab = $activeTab;
+    }
+
+    /**
+     * Map an internal QR generation Throwable to plain-language user guidance while logging details.
+     *
+     * @param Throwable $e The caught exception or error.
+     * @return string Safe user-facing guidance without PHP class names, file paths, or stack details.
+     */
+    public static function mapGenerationThrowableToUserMessage(Throwable $e): string {
+        error_log(sprintf(
+            'QR code generation failure [%s]: %s in %s:%d',
+            get_class($e),
+            $e->getMessage(),
+            $e->getFile(),
+            $e->getLine()
+        ));
+
+        $msg = strtolower($e->getMessage());
+        if (
+            strpos($msg, 'overflow') !== false ||
+            strpos($msg, 'too long') !== false ||
+            strpos($msg, 'capacity') !== false ||
+            strpos($msg, 'data length') !== false ||
+            strpos($msg, 'max') !== false && strpos($msg, 'length') !== false
+        ) {
+            return 'The entered content is too long to fit in a QR code. Please shorten the content or choose a lower error correction level and try again.';
+        }
+
+        if (
+            strpos($msg, 'logo') !== false ||
+            strpos($msg, 'image') !== false ||
+            strpos($msg, 'gd') !== false ||
+            strpos($msg, 'imagick') !== false ||
+            strpos($msg, 'png') !== false ||
+            strpos($msg, 'jpeg') !== false ||
+            strpos($msg, 'webp') !== false
+        ) {
+            return 'Unable to process the selected logo or image format. Please choose a valid PNG, JPG, or WebP logo or switch to PNG format and try again.';
+        }
+
+        if (
+            strpos($msg, 'permission') !== false ||
+            strpos($msg, 'directory') !== false ||
+            strpos($msg, 'failed to open') !== false ||
+            strpos($msg, 'disk') !== false ||
+            strpos($msg, 'write') !== false
+        ) {
+            return 'Unable to save the generated QR code right now. Please try again in a moment or contact an administrator.';
+        }
+
+        return 'Unable to generate the QR code with the selected settings. Please check your inputs and try again.';
+    }
 
     /**
      * Initializes the QR code generator with the target mode ('static' or 'dynamic').
@@ -270,31 +338,35 @@ class Qrcode {
                         UPLOAD_ERR_EXTENSION                      => 'A PHP extension stopped the file upload.',
                         default                                   => 'Failed to upload logo file (error code: ' . $error . ').',
                     };
-                    $this->failure($message);
+                    $this->failure($message, false, ['logo_file' => $message]);
                 }
 
                 $file = $_FILES['logo_file'];
                 if (!is_uploaded_file($file['tmp_name']) || $file['size'] <= 0 || $file['size'] > 5 * 1024 * 1024) {
-                    $this->failure('Uploaded logo file is invalid or exceeds the maximum allowed file size of 5MB.');
+                    $msg = 'Uploaded logo file is invalid or exceeds the maximum allowed file size of 5MB.';
+                    $this->failure($msg, false, ['logo_file' => $msg]);
                 }
 
                 $finfo = new finfo(FILEINFO_MIME_TYPE);
                 $mime = $finfo->file($file['tmp_name']);
                 $allowed = ['image/png', 'image/jpeg', 'image/webp'];
                 if (!in_array($mime, $allowed, true)) {
-                    $this->failure('Uploaded logo must be a PNG, JPEG, or WebP image.');
+                    $msg = 'Uploaded logo must be a PNG, JPEG, or WebP image.';
+                    $this->failure($msg, false, ['logo_file' => $msg]);
                 }
 
                 $imgInfo = @getimagesize($file['tmp_name']);
                 if ($imgInfo === false || empty($imgInfo[0]) || empty($imgInfo[1])) {
-                    $this->failure('Uploaded logo is not a valid image or cannot be decoded.');
+                    $msg = 'Uploaded logo is not a valid image or cannot be decoded.';
+                    $this->failure($msg, false, ['logo_file' => $msg]);
                 }
 
                 $width = (int)$imgInfo[0];
                 $height = (int)$imgInfo[1];
                 $maxDimension = 2000;
                 if ($width > $maxDimension || $height > $maxDimension) {
-                    $this->failure('Uploaded logo dimensions exceed the maximum allowed limit of ' . $maxDimension . 'x' . $maxDimension . ' pixels.');
+                    $msg = 'Uploaded logo dimensions exceed the maximum allowed limit of ' . $maxDimension . 'x' . $maxDimension . ' pixels.';
+                    $this->failure($msg, false, ['logo_file' => $msg]);
                 }
 
                 $logosDir = SAVED_QRCODE_DIRECTORY . 'logos/';
@@ -314,7 +386,8 @@ class Qrcode {
                     return $targetPath;
                 }
 
-                $this->failure('Failed to save uploaded logo file.');
+                $msg = 'Failed to save uploaded logo file.';
+                $this->failure($msg, false, ['logo_file' => $msg]);
             }
         }
 
@@ -934,7 +1007,8 @@ class Qrcode {
             $format = 'png';
         }
         if (!in_array($format, $allowedFormats, true)) {
-            $this->failure("Invalid image format requested.");
+            $msg = 'Invalid image format requested. Please select PNG, SVG, WebP, or JPEG.';
+            $this->failure($msg, false, ['format' => $msg]);
         }
 
         $fileExt = ($format === 'jpeg') ? 'jpg' : $format;
@@ -1132,10 +1206,10 @@ class Qrcode {
                     $this->saveRasterQrResult($result->getString(), $filename, $fileExt, $skipRasterStyling, $options, $logoPath);
                 }
             } catch (Throwable $e) {
-                $this->failure("Error generating QR code: " . $e->getMessage());
+                $this->failure(self::mapGenerationThrowableToUserMessage($e));
             }
         } else {
-            $this->failure("QR generator dependency is unavailable.");
+            $this->failure("QR generator dependency is unavailable. Please contact an administrator.");
         }
 
         $db = getDbInstance();
@@ -1381,10 +1455,22 @@ class Qrcode {
      * @param bool $async Whether to throw a RuntimeException instead of redirecting.
      * @return void
      */
-    private function failure(string $message, bool $async = false): void {
+    private function failure(string $message, bool $async = false, array $fieldErrors = []): void {
         $this->cleanupUploadedLogo();
         if ($async) {
             throw new \RuntimeException($message, 500);
+        }
+        if ($this->recoveryFormKey !== null && $this->recoveryRedirectUrl !== null && function_exists('flashFormRecovery')) {
+            $generalError = empty($fieldErrors) ? $message : null;
+            flashFormRecovery(
+                $this->recoveryFormKey,
+                $_POST ?? [],
+                $fieldErrors,
+                $this->recoveryActiveTab,
+                $generalError
+            );
+            header('Location: ' . $this->recoveryRedirectUrl);
+            exit();
         }
         withSessionWrite(function () use ($message) {
             $_SESSION['failure'] = $message;
