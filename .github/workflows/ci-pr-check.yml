@@ -83,15 +83,32 @@ jobs:
                 exit(1);
             }
 
-            // 2. Verify latest schema version is recorded
-            $latest = MigrationManager::getLatestVersion();
-            if ($latest !== "2.0.4") {
-                fwrite(STDERR, "FAIL: Expected latest schema version 2.0.4, got $latest.\n");
+            // 2. Verify migration registry and that all registered schema versions are recorded
+            $migrations = MigrationManager::getMigrations();
+            $versions = array_keys($migrations);
+            if (count($versions) === 0) {
+                fwrite(STDERR, "FAIL: MigrationManager::getMigrations() must not be empty.\n");
                 exit(1);
             }
-            if (!MigrationManager::hasVersionRecord($mysqli, "", $latest)) {
-                fwrite(STDERR, "FAIL: Latest schema version ($latest) not recorded.\n");
+            for ($i = 1; $i < count($versions); $i++) {
+                $prev = (string)$versions[$i - 1];
+                $curr = (string)$versions[$i];
+                if (version_compare($prev, $curr, ">=")) {
+                    fwrite(STDERR, "FAIL: Migration versions must strictly increase: $prev -> $curr.\n");
+                    exit(1);
+                }
+            }
+            $expectedLatest = (string)end($versions);
+            $latest = MigrationManager::getLatestVersion();
+            if ($latest !== $expectedLatest) {
+                fwrite(STDERR, "FAIL: Expected latest schema version $expectedLatest, got $latest.\n");
                 exit(1);
+            }
+            foreach ($versions as $version) {
+                if (!MigrationManager::hasVersionRecord($mysqli, "", (string)$version)) {
+                    fwrite(STDERR, "FAIL: Registered schema version ($version) not recorded.\n");
+                    exit(1);
+                }
             }
 
             // 3. Verify default superadmin user exists with must_change_password = 1
