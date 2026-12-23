@@ -113,7 +113,8 @@ $sumLocalBytes = static function (string $srcDir, array $urls): int {
 // Expected core lists
 $expectedCoreStyles = [
     'plugins/fontawesome-free/css/all.min.css',
-    'dist/css/adminlte.min.css',
+    'dist/css/alt/adminlte.core.min.css',
+    'dist/css/alt/adminlte.components.min.css',
     'https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700',
     'dist/css/custom.css',
 ];
@@ -125,8 +126,12 @@ $expectedCoreScripts = [
     'dist/js/custom.js?v=2.3.0',
 ];
 
-// Removed global assets that must never appear in default output
+// Removed/optional global assets that must never appear in default output
 $forbiddenDefaultAssets = [
+    'dist/css/adminlte.min.css',
+    'adminlte.plugins.min.css',
+    'adminlte.extra-components.min.css',
+    'adminlte.pages.min.css',
     'ionicons.min.css',
     'OverlayScrollbars.css',
     'OverlayScrollbars.js',
@@ -139,7 +144,19 @@ $forbiddenDefaultAssets = [
     'moment.min.js',
 ];
 
-// 1. Default profile (omitted $pageAssets: 6 non-form authenticated pages)
+$insertBeforeCustomCss = static function (array $coreStyles, array $extraStyles): array {
+    $customIdx = array_search('dist/css/custom.css', $coreStyles, true);
+    if ($customIdx === false) {
+        return array_merge($coreStyles, $extraStyles);
+    }
+    return array_merge(
+        array_slice($coreStyles, 0, $customIdx),
+        $extraStyles,
+        array_slice($coreStyles, $customIdx)
+    );
+};
+
+// 1. Default profile (omitted $pageAssets: 4 core-only CRUD/user pages)
 $defaultProfile = $renderLayout($srcDir, null, true);
 assertTrue($defaultProfile['styles'] === $expectedCoreStyles, 'Default styles mismatch: ' . implode(', ', $defaultProfile['styles']));
 assertTrue($defaultProfile['scripts'] === $expectedCoreScripts, 'Default scripts mismatch: ' . implode(', ', $defaultProfile['scripts']));
@@ -153,10 +170,16 @@ foreach ($forbiddenDefaultAssets as $forbidden) {
     }
 }
 
-// 2. Login profile (head.php only, omitted $pageAssets)
-$loginProfile = $renderLayout($srcDir, null, false);
-assertTrue($loginProfile['styles'] === $expectedCoreStyles, 'Login styles mismatch: ' . implode(', ', $loginProfile['styles']));
+// 2. Dashboard (['extra-components']) and auth pages (['auth-pages']: login.php, change_password.php)
+$indexProfile = $renderLayout($srcDir, ['extra-components'], true);
+assertTrue($indexProfile['styles'] === $insertBeforeCustomCss($expectedCoreStyles, ['dist/css/alt/adminlte.extra-components.min.css']), 'Dashboard styles mismatch: ' . implode(', ', $indexProfile['styles']));
+assertTrue($indexProfile['scripts'] === $expectedCoreScripts, 'Dashboard scripts mismatch: ' . implode(', ', $indexProfile['scripts']));
+$expectedAuthStyles = $insertBeforeCustomCss($expectedCoreStyles, ['dist/css/alt/adminlte.pages.min.css']);
+$loginProfile = $renderLayout($srcDir, ['auth-pages'], false);
+assertTrue($loginProfile['styles'] === $expectedAuthStyles, 'Login styles mismatch: ' . implode(', ', $loginProfile['styles']));
 assertTrue($loginProfile['scripts'] === [], 'Expected 0 scripts for head-only login profile');
+$changePasswordProfile = $renderLayout($srcDir, ['auth-pages'], true);
+assertTrue($changePasswordProfile['styles'] === $expectedAuthStyles, 'Change password styles mismatch: ' . implode(', ', $changePasswordProfile['styles']));
 
 // 3. Registry contents: only active 'core' and 'validation' bundles are registered
 require_once $srcDir . '/includes/assets.php';
@@ -164,8 +187,8 @@ $registry = getPageAssetRegistry();
 $registryKeys = array_keys($registry);
 sort($registryKeys);
 assertTrue(
-    $registryKeys === ['core', 'validation'],
-    'Expected getPageAssetRegistry() to contain only core and validation, got: ' . implode(', ', array_keys($registry))
+    $registryKeys === ['auth-pages', 'core', 'extra-components', 'validation'],
+    'Expected getPageAssetRegistry() to contain only auth-pages, core, extra-components and validation, got: ' . implode(', ', array_keys($registry))
 );
 foreach (['colorpicker', 'moment', 'daterangepicker'] as $removedBundle) {
     assertTrue(!isset($registry[$removedBundle]), "Removed bundle '{$removedBundle}' must no longer be registered");
@@ -204,9 +227,13 @@ assertTrue($defaultLocalBytes > 0, 'Expected positive total byte size for core l
 assertTrue($validationLocalBytes > $defaultLocalBytes, 'Expected validation profile local bytes to exceed core-only profile');
 assertTrue($loginLocalBytes > 0, 'Expected positive total byte size for login local CSS assets');
 
-// 7. Page template and CSP checks
+// 8. Page template, custom.css parity, and CSP checks
+$indexSource = (string)file_get_contents($srcDir . '/index.php');
+$loginSource = (string)file_get_contents($srcDir . '/login.php');
+$changePasswordSource = (string)file_get_contents($srcDir . '/change_password.php');
 $dynamicSource = (string)file_get_contents($srcDir . '/dynamic_qrcode.php');
 $staticSource = (string)file_get_contents($srcDir . '/static_qrcode.php');
+$customCssSource = (string)file_get_contents($srcDir . '/dist/css/custom.css');
 $configSource = (string)file_get_contents($srcDir . '/config/config.php');
 
 assertTrue(
@@ -219,13 +246,10 @@ assertTrue(
 );
 
 $coreOnlyPages = [
-    'index.php',
     'dynamic_qrcodes.php',
     'static_qrcodes.php',
     'users.php',
     'user.php',
-    'change_password.php',
-    'login.php',
 ];
 foreach ($coreOnlyPages as $page) {
     $pageSource = (string)file_get_contents($srcDir . '/' . $page);
@@ -233,7 +257,21 @@ foreach ($coreOnlyPages as $page) {
     assertTrue(strpos($pageSource, 'ionicons.min.css') === false, "src/{$page} must not reference ionicons.min.css");
 }
 
-foreach (['includes/head.php', 'includes/footer.php', 'includes/assets.php', 'dynamic_qrcode.php', 'static_qrcode.php'] as $file) {
+$allHtmlPagesAndIncludes = [
+    'index.php',
+    'dynamic_qrcodes.php',
+    'static_qrcodes.php',
+    'dynamic_qrcode.php',
+    'static_qrcode.php',
+    'users.php',
+    'user.php',
+    'change_password.php',
+    'login.php',
+    'includes/head.php',
+    'includes/footer.php',
+    'includes/assets.php',
+];
+foreach ($allHtmlPagesAndIncludes as $file) {
     $content = (string)file_get_contents($srcDir . '/' . $file);
     assertTrue(strpos($content, 'ionicons.min.css') === false, "src/{$file} must not reference ionicons.min.css");
 }

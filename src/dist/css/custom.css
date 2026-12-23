@@ -1082,3 +1082,13 @@ summary:focus-visible,
     outline-color: #80bdff;
     box-shadow: 0 0 0 2px #212529;
 }
+
+/* Dashboard layout rules preserved from AdminLTE plugins module */
+.connectedSortable {
+    min-height: 100px;
+}
+
+.chart {
+    overflow: hidden;
+    position: relative;
+}

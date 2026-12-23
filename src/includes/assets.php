@@ -24,7 +24,8 @@ if (!function_exists('getPageAssetRegistry')) {
                 'depends' => [],
                 'styles' => [
                     'plugins/fontawesome-free/css/all.min.css',
-                    'dist/css/adminlte.min.css',
+                    'dist/css/alt/adminlte.core.min.css',
+                    'dist/css/alt/adminlte.components.min.css',
                     'https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700',
                     'dist/css/custom.css',
                 ],
@@ -34,6 +35,20 @@ if (!function_exists('getPageAssetRegistry')) {
                     'dist/js/adminlte.min.js',
                     ['src' => 'dist/js/custom.js', 'versioned' => true],
                 ],
+            ],
+            'extra-components' => [
+                'depends' => ['core'],
+                'styles' => [
+                    'dist/css/alt/adminlte.extra-components.min.css',
+                ],
+                'scripts' => [],
+            ],
+            'auth-pages' => [
+                'depends' => ['core'],
+                'styles' => [
+                    'dist/css/alt/adminlte.pages.min.css',
+                ],
+                'scripts' => [],
             ],
             'validation' => [
                 'depends' => ['core'],
@@ -131,6 +146,18 @@ if (!function_exists('resolvePageAssets')) {
                 }
             }
         }
+
+        // Ensure dist/css/custom.css always loads last so application overrides win the cascade.
+        $orderedStyles = [];
+        $deferredStyles = [];
+        foreach ($styles as $href) {
+            if ((string)parse_url($href, PHP_URL_PATH) === 'dist/css/custom.css') {
+                $deferredStyles[] = $href;
+            } else {
+                $orderedStyles[] = $href;
+            }
+        }
+        $styles = array_merge($orderedStyles, $deferredStyles);
 
         return [
             'styles' => $styles,
