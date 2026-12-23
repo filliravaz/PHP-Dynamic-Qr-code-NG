@@ -14,12 +14,18 @@ if (isset($_SESSION['user_logged_in']) && $_SESSION['user_logged_in'] === TRUE)
 if (isset($_COOKIE['series_id']) && isset($_COOKIE['remember_token']))
 {
 	releaseSessionLock();
-	// Get user credentials from cookies.
-	$series_id = filter_var($_COOKIE['series_id']);
-	$remember_token = filter_var($_COOKIE['remember_token']);
+	// Get and strictly validate user credentials from cookies.
+	$series_id = validateRememberMeCookieToken($_COOKIE['series_id'], 16, 60);
+	$remember_token = validateRememberMeCookieToken($_COOKIE['remember_token'], 16, 128);
+	if ($series_id === null || $remember_token === null)
+	{
+		clearAuthCookie();
+		header('Location: login.php');
+		exit;
+	}
 	$db = getDbInstance();
 	// Get user By series ID: 
-	$db->where('series_id', $series_id);
+	$db->where('series_id', (string)$series_id);
 	$row = $db->getOne('users');
 
 	if ($db->count >= 1 && !empty($row['remember_token']))

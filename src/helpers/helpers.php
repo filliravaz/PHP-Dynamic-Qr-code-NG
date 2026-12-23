@@ -332,6 +332,38 @@ function clearAuthCookie() {
 }
 
 /**
+ * Validate a remember-me cookie token (`series_id` or `remember_token`).
+ *
+ * Strictly requires a non-empty string containing only ASCII alphanumeric characters
+ * within the allowed length bounds. Returns null for arrays, booleans, empty strings,
+ * or malformed values so callers never pass boolean false (which MysqliDb binds as int 0)
+ * into database queries.
+ *
+ * Supports both current hex tokens (32-char series_id / 64-char remember_token from
+ * bin2hex(random_bytes(...))) and legacy pre-rotation alphanumeric tokens.
+ *
+ * @param mixed $value Raw cookie value (e.g. from $_COOKIE).
+ * @param int $minLength Minimum allowed token length.
+ * @param int $maxLength Maximum allowed token length.
+ * @return ?string The validated token string, or null if invalid.
+ */
+if (!function_exists('validateRememberMeCookieToken')) {
+function validateRememberMeCookieToken($value, int $minLength = 16, int $maxLength = 60): ?string {
+	if (!is_string($value)) {
+		return null;
+	}
+	$len = strlen($value);
+	if ($len < $minLength || $len > $maxLength) {
+		return null;
+	}
+	if (preg_match('/\A[A-Za-z0-9]+\z/', $value) !== 1) {
+		return null;
+	}
+	return $value;
+}
+}
+
+/**
  * Sanitize and clean raw input string data.
  *
  * @param string $data The raw input string.
