@@ -321,14 +321,10 @@ function isHttpsRequest() {
  * Clear Auth Cookie
  */
 function clearAuthCookie() {
-	$isSecure = isHttpsRequest();
-	$clearOptions = [
-		'expires' => time() - 3600,
-		'path' => '/',
-		'secure' => $isSecure,
-		'httponly' => true,
-		'samesite' => 'Lax'
-	];
+	if (!function_exists('getAuthCookieOptions')) {
+		require_once __DIR__ . '/auth_helpers.php';
+	}
+	$clearOptions = getAuthCookieOptions(time() - 3600);
 	unset($_COOKIE['series_id']);
 	unset($_COOKIE['remember_token']);
 	setcookie('series_id', '', $clearOptions);

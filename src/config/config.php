@@ -13,6 +13,7 @@ if (defined('TYPE') && in_array(strtolower(TYPE), ['dev', 'development', 'debug'
 
 define('BASE_PATH', dirname(dirname(__FILE__)));
 require_once BASE_PATH . '/helpers/helpers.php';
+require_once BASE_PATH . '/helpers/auth_helpers.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     $isSecure = isHttpsRequest();
