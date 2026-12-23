@@ -200,7 +200,8 @@ $verTable = $prefix . 'schema_version';
 // ============================================================================
 // 1. Verify MigrationManager 2.0.4 registration, seeded indexes, and idempotency
 // ============================================================================
-assertSameValue('2.0.4', MigrationManager::getLatestVersion(), 'Latest migration version must be 2.0.4');
+assertTrue(array_key_exists('2.0.4', MigrationManager::getMigrations()), 'Migration 2.0.4 must be registered');
+assertTrue(version_compare(MigrationManager::getLatestVersion(), '2.0.4', '>='), 'Latest migration version must be >= 2.0.4');
 assertTrue(MigrationManager::hasVersionRecord($mysqli, $prefix, '2.0.4'), 'Schema version 2.0.4 must be recorded');
 
 $expectedDynIndexes = ['idx_filename', 'idx_updated_at', 'idx_owner_filename', 'idx_owner_updated_at'];

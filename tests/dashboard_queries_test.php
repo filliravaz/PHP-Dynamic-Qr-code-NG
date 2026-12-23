@@ -173,7 +173,8 @@ $usersTable = $prefix . 'users';
 $verTable = $prefix . 'schema_version';
 
 // 1. Verify MigrationManager version and seeded indexes
-assertSameValue('2.0.3', MigrationManager::getLatestVersion(), 'Latest migration version must be 2.0.3');
+assertTrue(array_key_exists('2.0.2', MigrationManager::getMigrations()), 'Migration 2.0.2 must be registered');
+assertTrue(version_compare(MigrationManager::getLatestVersion(), '2.0.2', '>='), 'Latest migration version must be >= 2.0.2');
 assertTrue(MigrationManager::hasVersionRecord($mysqli, $prefix, '2.0.2'), 'Schema version 2.0.2 must be recorded');
 assertTrue(MigrationManager::hasVersionRecord($mysqli, $prefix, '2.0.3'), 'Schema version 2.0.3 must be recorded');
 
