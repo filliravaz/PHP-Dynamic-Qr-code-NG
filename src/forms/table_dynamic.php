@@ -34,7 +34,7 @@
                 : sprintf('Select dynamic QR code ID %d', $rowId);
             ?>
             <tr>
-                <td><input type="checkbox" id="select-row-<?php echo $rowId; ?>" name="action[]" value="<?php echo $rowId; ?>"><label for="select-row-<?php echo $rowId; ?>" class="sr-only"><?php echo htmlspecialchars($rowSelectLabel, ENT_QUOTES, 'UTF-8'); ?></label></td>
+                <td><input type="checkbox" id="select-row-<?php echo $rowId; ?>" name="action[]" value="<?php echo $rowId; ?>" data-filename="<?php echo htmlspecialchars($rowFilename, ENT_QUOTES, 'UTF-8'); ?>"><label for="select-row-<?php echo $rowId; ?>" class="sr-only"><?php echo htmlspecialchars($rowSelectLabel, ENT_QUOTES, 'UTF-8'); ?></label></td>
                 <td><?php echo (int)$row['id']; ?></td>
                 <td>
                     <?php
@@ -94,4 +94,7 @@ $deleteModalAction = 'dynamic_qrcode.php';
 $deleteModalTitle = 'Confirm deletion';
 $deleteModalMessage = 'Are you sure you want to delete this row? Proceeding with the cancellation it will no longer be possible to recover the unique identifier and you will delete the created QR code from the server.';
 include BASE_PATH . '/includes/delete_modal.php';
+
+$bulkActionType = 'dynamic';
+include BASE_PATH . '/includes/bulk_delete_modal.php';
 ?>

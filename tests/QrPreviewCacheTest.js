@@ -1,17 +1,18 @@
 'use strict';
 
 /**
- * Regression test for live QR preview caching, input filtering, and colorpicker deduplication.
+ * Regression test for live QR preview caching, input filtering, and handler deduplication.
  *
  * Verifies:
  * 1. QRCodeModel.make() matrix cache hits across style updates and invalidation on payload or effective ECC changes
  * 2. Cached error state for oversized payloads redraws with updated colors and clears cleanly on valid payloads
  * 3. Logo Image cache reuse, stale onload sequence guard, onerror eviction, and custom data: URL cleanup
  * 4. Input listener scoping to #dynamic_form, #static_form and filtering of non-preview fields
- * 5. Single .my-colorpicker2 initialization without destroy/re-init, and no duplicate PHP colorpicker handlers
+ * 5. Zero legacy .colorpicker() calls, single gradient visibility binding, and no duplicate PHP picker handlers
  */
 
 const assert = require('assert');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -25,10 +26,15 @@ function createHarness(options) {
     const opts = options || {};
     const formId = opts.formId || 'static_form';
     const rawSource = fs.readFileSync(qrPreviewPath, 'utf8');
-    const instrumentedSource = rawSource.replace(
-        'make: function () {',
-        'make: function () { __metrics.makeCalls++;'
-    );
+    const instrumentedSource = rawSource
+        .replace(
+            'make: function () {',
+            'make: function () { __metrics.makeCalls++;'
+        )
+        .replace(
+            'var customLogoDataUrl = null;',
+            'window.__qrExports = { QRCodeModel: QRCodeModel, QRErrorCorrectLevel: QRErrorCorrectLevel }; var customLogoDataUrl = null;'
+        );
 
     const state = {
         foreground: '#000000',
@@ -57,21 +63,27 @@ function createHarness(options) {
         drawImageCalls: [],
         fillRectCalls: [],
         fillTextCalls: [],
+        fillStyleSets: [],
+        beginPathCalls: 0,
+        fillCalls: 0,
+        moveToCalls: 0,
+        arcCalls: 0,
+        rectCalls: 0,
+        roundRectCalls: 0,
+        pathOps: [],
         createdImages: [],
-        colorpickerInitCalls: 0,
-        colorpickerDestroyCalls: 0,
     };
 
-    const colorpickerNodes = [
-        { id: 'cp-fg', group: 'base', dataMap: {} },
-        { id: 'cp-bg', group: 'base', dataMap: {} },
-        { id: 'cp-grad', group: 'gradient', dataMap: {} },
-        { id: 'cp-eye-outer', group: 'eyes', dataMap: {} },
-        { id: 'cp-eye-inner', group: 'eyes', dataMap: {} },
-    ];
 
+    let currentFillStyle = '';
     const canvasCtx = {
-        fillStyle: '',
+        get fillStyle() {
+            return currentFillStyle;
+        },
+        set fillStyle(val) {
+            currentFillStyle = val;
+            metrics.fillStyleSets.push(val);
+        },
         font: '',
         textAlign: '',
         textBaseline: '',
@@ -81,10 +93,30 @@ function createHarness(options) {
         fillText(text, x, y) {
             metrics.fillTextCalls.push({ text, x, y, fillStyle: this.fillStyle });
         },
-        beginPath() {},
-        arc() {},
-        fill() {},
-        roundRect() {},
+        beginPath() {
+            metrics.beginPathCalls++;
+            metrics.pathOps.push('beginPath');
+        },
+        moveTo(x, y) {
+            metrics.moveToCalls++;
+            metrics.pathOps.push('moveTo');
+        },
+        arc(x, y, r, s, e) {
+            metrics.arcCalls++;
+            metrics.pathOps.push('arc');
+        },
+        rect(x, y, w, h) {
+            metrics.rectCalls++;
+            metrics.pathOps.push('rect');
+        },
+        fill() {
+            metrics.fillCalls++;
+            metrics.pathOps.push('fill');
+        },
+        roundRect(x, y, w, h, r) {
+            metrics.roundRectCalls++;
+            metrics.pathOps.push('roundRect');
+        },
         drawImage(img, x, y, w, h) {
             metrics.drawImageCalls.push({ img, src: img.src, x, y, w, h });
         },
@@ -95,6 +127,9 @@ function createHarness(options) {
             return { addColorStop() {} };
         },
     };
+    if (opts.disableRoundRect) {
+        delete canvasCtx.roundRect;
+    }
 
     const canvasEl = {
         width: 0,
@@ -128,17 +163,6 @@ function createHarness(options) {
                 }
                 el.dataMap = el.dataMap || {};
                 el.dataMap[key] = val;
-                return this;
-            },
-            colorpicker(cmd) {
-                if (cmd === 'destroy') {
-                    metrics.colorpickerDestroyCalls++;
-                    if (el.dataMap) delete el.dataMap.colorpicker;
-                } else if (!cmd) {
-                    metrics.colorpickerInitCalls++;
-                    el.dataMap = el.dataMap || {};
-                    el.dataMap.colorpicker = { initialized: true };
-                }
                 return this;
             },
             hasClass(cls) {
@@ -184,13 +208,7 @@ function createHarness(options) {
 
         const isDoc = selector === sandbox.document;
         const nodes = [];
-        if (selector === '.my-colorpicker2') {
-            nodes.push(...colorpickerNodes);
-        } else if (selector === '.gradient-color-group .my-colorpicker2') {
-            nodes.push(...colorpickerNodes.filter((n) => n.group === 'gradient'));
-        } else if (selector === '.custom-eyes-group .my-colorpicker2') {
-            nodes.push(...colorpickerNodes.filter((n) => n.group === 'eyes'));
-        } else if (selector === '.select-gradient-type') {
+        if (selector === '.select-gradient-type') {
             nodes.push({ value: state.gradientType });
         } else if (selector === '.toggle-custom-eyes') {
             nodes.push({ checked: state.customEyesEnabled });
@@ -285,9 +303,7 @@ function createHarness(options) {
     const jQuery = function (sel) {
         return makeJQ(sel);
     };
-    jQuery.fn = {
-        colorpicker: function () {},
-    };
+    jQuery.fn = {};
 
     function MockImage() {
         this.crossOrigin = '';
@@ -392,6 +408,19 @@ function createHarness(options) {
         });
     }
 
+    function resetCanvasMetrics() {
+        metrics.fillRectCalls.length = 0;
+        metrics.fillTextCalls.length = 0;
+        metrics.fillStyleSets.length = 0;
+        metrics.beginPathCalls = 0;
+        metrics.fillCalls = 0;
+        metrics.moveToCalls = 0;
+        metrics.arcCalls = 0;
+        metrics.rectCalls = 0;
+        metrics.roundRectCalls = 0;
+        metrics.pathOps.length = 0;
+    }
+
     return {
         sandbox,
         state,
@@ -403,6 +432,7 @@ function createHarness(options) {
         formHandlers,
         flushRender,
         flushStatus,
+        resetCanvasMetrics,
         triggerPresetClick,
         triggerLogoUpload,
         triggerFormInput,
@@ -648,16 +678,30 @@ function createHarness(options) {
 })();
 
 // ---------------------------------------------------------------------------
-// Test 5: Single colorpicker initialization and deduplicated handlers
+// Test 5: Zero legacy colorpicker calls and deduplicated handlers
 // ---------------------------------------------------------------------------
-(function testSingleColorpickerInitAndNoDuplicateHandlers() {
+(function testZeroLegacyColorpickerCallsAndDeduplicatedHandlers() {
     const h = createHarness();
     h.flushRender();
 
-    assert.strictEqual(h.metrics.colorpickerInitCalls, 5, 'All 5 .my-colorpicker2 widgets should be initialized once on ready');
-    assert.strictEqual(h.metrics.colorpickerDestroyCalls, 0, 'colorpicker("destroy") must never be called');
+    const qrPreviewSource = fs.readFileSync(qrPreviewPath, 'utf8');
+    assert.strictEqual(
+        qrPreviewSource.includes('.colorpicker('),
+        false,
+        'src/dist/js/qr-preview.js must not contain legacy .colorpicker() calls'
+    );
+    assert.strictEqual(
+        qrPreviewSource.includes('initColorpickers'),
+        false,
+        'src/dist/js/qr-preview.js must not contain dead initColorpickers references'
+    );
+    assert.strictEqual(
+        h.sandbox.jQuery.fn.colorpicker,
+        undefined,
+        'jQuery.fn.colorpicker must not be required for QR preview initialization'
+    );
 
-    // Repeated visibility toggles must not destroy or re-init colorpickers
+    // Repeated visibility toggles must succeed without any legacy colorpicker plugin
     h.state.gradientType = 'linear';
     h.state.customEyesEnabled = true;
     h.sandbox.window.updateQrGradientVisibility();
@@ -668,9 +712,6 @@ function createHarness(options) {
     h.state.gradientType = 'none';
     h.state.customEyesEnabled = false;
     h.sandbox.window.updateQrGradientVisibility();
-
-    assert.strictEqual(h.metrics.colorpickerInitCalls, 5, 'Colorpickers must not be re-initialized on visibility toggles');
-    assert.strictEqual(h.metrics.colorpickerDestroyCalls, 0, 'Colorpickers must not be destroyed on visibility toggles');
 
     // Exactly one .select-gradient-type, .toggle-custom-eyes binding
     const gradientBindings = h.documentHandlers.filter(
@@ -687,7 +728,181 @@ function createHarness(options) {
         );
     });
 
-    console.log('PASS: Test 5 - Single colorpicker initialization and deduplicated handlers');
+    console.log('PASS: Test 5 - Zero legacy colorpicker calls and deduplicated handlers');
+})();
+
+// ---------------------------------------------------------------------------
+// Test 6: Bit-for-bit QR matrix parity across ECC levels L, M, Q, H & versions
+// ---------------------------------------------------------------------------
+(function testMatrixBitParity() {
+    const h = createHarness();
+    const { QRCodeModel, QRErrorCorrectLevel } = h.sandbox.__qrExports;
+
+    const goldenCases = [
+        {
+            name: 'short_L_v1',
+            ecc: 'L',
+            payload: 'https://ex.co',
+            expectedVersion: 1,
+            expectedCount: 21,
+            expectedSha256: '6bf292a03e5ae9c6bafa2f6a5014c92ee9c1185abce030779a71fa17f17ae778',
+        },
+        {
+            name: 'utf8_Q',
+            ecc: 'Q',
+            payload: 'Café QR — 日本語テスト 🚀',
+            expectedVersion: 4,
+            expectedCount: 33,
+            expectedSha256: '3cb81ff77c9e248e2e884118d35b5838526448cbcde430dc1cbc74ce6dd71ca0',
+        },
+        {
+            name: 'wifi_75b_M',
+            ecc: 'M',
+            payload: 'WIFI:T:WPA;S:CorporateGuestNetwork-5GHz;P:Str0ngP@ssw0rd!2026#SecureWiFi;;x',
+            expectedVersion: 5,
+            expectedCount: 37,
+            expectedSha256: 'eaa640681baab4f3e7914072c487e757d12681c0ed500ec9a1b20288798b3a1c',
+        },
+        {
+            name: 'v10_boundary_L',
+            ecc: 'L',
+            payload: 'A'.repeat(235),
+            expectedVersion: 10,
+            expectedCount: 57,
+            expectedSha256: 'e381d6a8516df69cbf6145ea90726b7b516cbca3e55e9fda20ba185351d8835c',
+        },
+        {
+            name: 'vcard_312b_H',
+            ecc: 'H',
+            payload: (
+                'BEGIN:VCARD\nVERSION:3.0\nN:Doe;Jane;;;\nFN:Jane Doe\n' +
+                'ORG:Acme Dynamic QR Systems Inc.\nTITLE:Principal Solutions Architect\n' +
+                'TEL;TYPE=WORK,VOICE:+1-415-555-0199\nEMAIL;TYPE=PREF,INTERNET:jane.doe@example.com\n' +
+                'URL:https://example.com/team/jane-doe\n' +
+                'ADR;TYPE=WORK:;;123 Market Street Suite 400;San Francisco;CA;94105;USA\nEND:VCARD'
+            ).padEnd(312, ' ').slice(0, 312),
+            expectedVersion: 19,
+            expectedCount: 93,
+            expectedSha256: '2004089cc22f5a2b74f480d5cb6f7d71c139e6d68e89a49f202bd1edd2a1a435',
+        },
+        {
+            name: 'event_654b_M',
+            ecc: 'M',
+            payload: (
+                'BEGIN:VEVENT\nSUMMARY:Annual Global Developer & QR Architecture Summit 2026\n' +
+                'DTSTART:20261015T090000Z\nDTEND:20261015T180000Z\n' +
+                'LOCATION:Moscone West Convention Center, 800 Howard St, San Francisco, CA 94103\n' +
+                'DESCRIPTION:Join engineering leads for deep-dive sessions on real-time client-side encoding, ' +
+                'canvas batching, zero-dependency rendering, and high-throughput QR analytics. Registration opens ' +
+                'at 08:00 AM in the main lobby with keynote sessions starting promptly at 09:00 AM. Please bring ' +
+                'your badge and confirmation code for express check-in at the North Entrance.\n' +
+                'URL:https://events.example.com/2026/qr-architecture-summit?ref=badge&track=perf\nEND:VEVENT'
+            ).padEnd(654, ' ').slice(0, 654),
+            expectedVersion: 20,
+            expectedCount: 97,
+            expectedSha256: 'b912a19b2b5cab209cff98361c382560b36ee6cb066427878cfbdcd1a40b1d4a',
+        },
+    ];
+
+    goldenCases.forEach((tc) => {
+        const qr = new QRCodeModel(0, QRErrorCorrectLevel[tc.ecc]);
+        qr.addData(tc.payload);
+        qr.make();
+
+        assert.strictEqual(qr.typeNumber, tc.expectedVersion, tc.name + ' typeNumber mismatch');
+        assert.strictEqual(qr.getModuleCount(), tc.expectedCount, tc.name + ' moduleCount mismatch');
+
+        let bits = '';
+        for (let r = 0; r < tc.expectedCount; r++) {
+            for (let c = 0; c < tc.expectedCount; c++) {
+                const dark = qr.isDark(r, c);
+                assert.strictEqual(typeof dark, 'boolean', 'isDark must return a boolean');
+                bits += dark ? '1' : '0';
+            }
+        }
+        const actualHash = crypto.createHash('sha256').update(bits).digest('hex');
+        assert.strictEqual(actualHash, tc.expectedSha256, tc.name + ' matrix bit hash mismatch');
+    });
+
+    // Out-of-bounds isDark must still throw
+    const sampleQr = new QRCodeModel(0, QRErrorCorrectLevel.M);
+    sampleQr.addData('bounds-check');
+    sampleQr.make();
+    assert.throws(() => sampleQr.isDark(-1, 0), 'Negative row must throw');
+    assert.throws(() => sampleQr.isDark(0, sampleQr.getModuleCount()), 'Out-of-range col must throw');
+
+    console.log('PASS: Test 6 - Bit-for-bit QR matrix parity across ECC L/M/Q/H and versions 1-20');
+})();
+
+// ---------------------------------------------------------------------------
+// Test 7: Batched canvas path drawing, bounded fillStyle/fill counts, fallbacks
+// ---------------------------------------------------------------------------
+(function testBatchedCanvasDrawing() {
+    const modes = ['dots', 'shrink', 'rounded', 'enlarge', 'margin'];
+    const h = createHarness();
+    h.state.payload = 'WIFI:T:WPA;S:BatchCanvasTest;P:SuperSecret12345;;';
+    h.flushRender();
+
+    modes.forEach((mode) => {
+        // 1. customEyesEnabled = false -> <= 1 dark-module fillStyle set & <= 1 fill()
+        h.state.roundBlock = mode;
+        h.state.customEyesEnabled = false;
+        h.resetCanvasMetrics();
+        h.sandbox.window.updateQrGradientVisibility();
+        h.flushRender();
+
+        // First fillStyle set is canvas background; dark-module sets are the remainder
+        const darkFillStyleSets = h.metrics.fillStyleSets.length - 1;
+        assert.strictEqual(darkFillStyleSets, 1, mode + ' (no custom eyes): expected 1 dark-module fillStyle set, got ' + darkFillStyleSets);
+        assert.strictEqual(h.metrics.fillCalls, 1, mode + ' (no custom eyes): expected 1 fill() call, got ' + h.metrics.fillCalls);
+        assert.strictEqual(h.metrics.beginPathCalls, 1, mode + ' (no custom eyes): expected 1 beginPath() call');
+        assert.strictEqual(h.metrics.fillRectCalls.length, 1, mode + ' (no custom eyes): only background fillRect should be called');
+
+        if (mode === 'dots' || mode === 'shrink') {
+            assert(h.metrics.arcCalls > 100, mode + ': expected >100 arc subpaths');
+            assert.strictEqual(h.metrics.moveToCalls, h.metrics.arcCalls, mode + ': moveTo count must match arc count');
+            for (let i = 0; i < h.metrics.pathOps.length; i++) {
+                if (h.metrics.pathOps[i] === 'arc') {
+                    assert.strictEqual(h.metrics.pathOps[i - 1], 'moveTo', mode + ': every arc must be preceded by moveTo');
+                }
+            }
+        } else if (mode === 'rounded') {
+            assert(h.metrics.roundRectCalls > 100, 'rounded: expected >100 roundRect subpaths');
+        } else {
+            assert(h.metrics.rectCalls > 100, mode + ': expected >100 batched rect subpaths');
+        }
+
+        // 2. customEyesEnabled = true -> <= 3 dark-module fillStyle sets & <= 3 fill()
+        h.state.customEyesEnabled = true;
+        h.state.eyeOuter = '#aa0000';
+        h.state.eyeInner = '#00aa00';
+        h.resetCanvasMetrics();
+        h.sandbox.window.updateQrGradientVisibility();
+        h.flushRender();
+
+        const darkFillStyleSetsCustom = h.metrics.fillStyleSets.length - 1;
+        assert(darkFillStyleSetsCustom <= 3 && darkFillStyleSetsCustom >= 1, mode + ' (custom eyes): expected 1..3 dark-module fillStyle sets, got ' + darkFillStyleSetsCustom);
+        assert(h.metrics.fillCalls <= 3 && h.metrics.fillCalls >= 1, mode + ' (custom eyes): expected 1..3 fill() calls, got ' + h.metrics.fillCalls);
+        assert.strictEqual(h.metrics.beginPathCalls, h.metrics.fillCalls, mode + ' (custom eyes): beginPath count must match fill count');
+        assert.strictEqual(h.metrics.fillRectCalls.length, 1, mode + ' (custom eyes): only background fillRect should be called');
+    });
+
+    // 3. Fallback when ctx.roundRect is unavailable in rounded mode -> batched ctx.rect
+    const hFallback = createHarness({ disableRoundRect: true });
+    hFallback.state.roundBlock = 'rounded';
+    hFallback.state.customEyesEnabled = true;
+    hFallback.state.eyeOuter = '#aa0000';
+    hFallback.state.eyeInner = '#00aa00';
+    hFallback.resetCanvasMetrics();
+    hFallback.sandbox.window.updateQrGradientVisibility();
+    hFallback.flushRender();
+
+    assert.strictEqual(hFallback.metrics.roundRectCalls, 0, 'Fallback must not call roundRect');
+    assert(hFallback.metrics.rectCalls > 100, 'Fallback must batch dark modules via ctx.rect');
+    assert(hFallback.metrics.fillStyleSets.length - 1 <= 3, 'Fallback dark-module fillStyle sets must be <= 3');
+    assert(hFallback.metrics.fillCalls <= 3 && hFallback.metrics.fillCalls >= 1, 'Fallback fill() calls must be 1..3');
+
+    console.log('PASS: Test 7 - Batched canvas path drawing, bounded fillStyle/fill counts, and roundRect fallback');
 })();
 
 console.log('ALL TESTS PASSED: QrPreviewCacheTest.js');

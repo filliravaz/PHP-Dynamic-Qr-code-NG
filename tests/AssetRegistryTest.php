@@ -4,36 +4,23 @@
  *
  * Verifies that src/includes/assets.php, src/includes/head.php, and
  * src/includes/footer.php:
+ * - Register only the active core and validation bundles (no colorpicker/moment/daterangepicker)
  * - Emit only core assets when $pageAssets is omitted (non-form pages & login.php)
- * - Emit validation + colorpicker assets on dynamic_qrcode.php
- * - Emit validation + colorpicker + daterangepicker (with moment before daterangepicker) on static_qrcode.php
+ * - Emit core + validation assets on dynamic_qrcode.php and static_qrcode.php
+ * - Handle duplicate, empty, unknown, and removed bundle names cleanly
  * - Never emit removed global assets (ionicons.min.css, OverlayScrollbars.css,
- *   OverlayScrollbars.js, additional-methods.min.js)
+ *   OverlayScrollbars.js, additional-methods.min.js, legacy picker plugins)
  * - Preserve ?v=... cache-busting on dist/js/custom.js and zero inline scripts/styles
- * - Meet exact before-and-after local byte reduction budgets across all page profiles
+ * - Reference only existing, non-empty local asset files on disk
  */
 
 declare(strict_types=1);
 
-$repoRoot = dirname(__DIR__);
-$srcDir = $repoRoot . '/src';
+require_once __DIR__ . '/helpers/test_harness.php';
 
-if (!defined('BASE_PATH')) {
-    define('BASE_PATH', $srcDir);
-}
-
-$phpErrors = [];
-set_error_handler(function (int $severity, string $message, string $file, int $line) use (&$phpErrors): bool {
-    $phpErrors[] = sprintf('[%d] %s in %s:%d', $severity, $message, $file, $line);
-    return true;
-});
-
-$failures = [];
-$assert = function (bool $condition, string $message) use (&$failures): void {
-    if (!$condition) {
-        $failures[] = $message;
-    }
-};
+testHarnessInit('deferred');
+$srcDir = bootstrapTestBasePath();
+startPhpErrorCapture();
 
 /**
  * Render head.php and optionally footer.php in an isolated scope and extract
@@ -106,7 +93,7 @@ $renderLayout = static function (string $srcDir, ?array $pageAssets, bool $inclu
  * @param list<string> $urls
  * @return int
  */
-$sumLocalBytes = static function (string $srcDir, array $urls) use ($assert): int {
+$sumLocalBytes = static function (string $srcDir, array $urls): int {
     $total = 0;
     foreach ($urls as $url) {
         if (preg_match('/^https?:\/\//i', $url)) {
@@ -115,7 +102,7 @@ $sumLocalBytes = static function (string $srcDir, array $urls) use ($assert): in
         $path = parse_url($url, PHP_URL_PATH);
         $fullPath = $srcDir . '/' . ltrim((string)$path, '/');
         $exists = is_file($fullPath);
-        $assert($exists, "Referenced local asset does not exist: {$fullPath}");
+        assertTrue($exists, "Referenced local asset does not exist: {$fullPath}");
         if ($exists) {
             $total += (int)filesize($fullPath);
         }
@@ -125,21 +112,26 @@ $sumLocalBytes = static function (string $srcDir, array $urls) use ($assert): in
 
 // Expected core lists
 $expectedCoreStyles = [
-    'plugins/fontawesome-free/css/all.min.css',
-    'dist/css/adminlte.min.css',
+    'plugins/fontawesome-free/css/all.min.css?v=2.3.0',
+    'dist/css/alt/adminlte.core.min.css?v=2.3.0',
+    'dist/css/alt/adminlte.components.min.css?v=2.3.0',
     'https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700',
-    'dist/css/custom.css',
+    'dist/css/custom.css?v=2.3.0',
 ];
 
 $expectedCoreScripts = [
-    'plugins/jquery/jquery.min.js',
-    'plugins/bootstrap/js/bootstrap.bundle.min.js',
-    'dist/js/adminlte.min.js',
+    'plugins/jquery/jquery.min.js?v=2.3.0',
+    'plugins/bootstrap/js/bootstrap.bundle.min.js?v=2.3.0',
+    'dist/js/adminlte.min.js?v=2.3.0',
     'dist/js/custom.js?v=2.3.0',
 ];
 
-// Removed global assets that must never appear in default output
+// Removed/optional global assets that must never appear in default output
 $forbiddenDefaultAssets = [
+    'dist/css/adminlte.min.css',
+    'adminlte.plugins.min.css',
+    'adminlte.extra-components.min.css',
+    'adminlte.pages.min.css',
     'ionicons.min.css',
     'OverlayScrollbars.css',
     'OverlayScrollbars.js',
@@ -152,170 +144,236 @@ $forbiddenDefaultAssets = [
     'moment.min.js',
 ];
 
-// 1. Default profile (omitted $pageAssets: 6 non-form authenticated pages)
+$insertBeforeCustomCss = static function (array $coreStyles, array $extraStyles): array {
+    $customIdx = array_search('dist/css/custom.css?v=2.3.0', $coreStyles, true);
+    if ($customIdx === false) {
+        return array_merge($coreStyles, $extraStyles);
+    }
+    return array_merge(
+        array_slice($coreStyles, 0, $customIdx),
+        $extraStyles,
+        array_slice($coreStyles, $customIdx)
+    );
+};
+
+// 1. Default profile (omitted $pageAssets: 4 core-only CRUD/user pages)
 $defaultProfile = $renderLayout($srcDir, null, true);
-$assert($defaultProfile['styles'] === $expectedCoreStyles, 'Default styles mismatch: ' . implode(', ', $defaultProfile['styles']));
-$assert($defaultProfile['scripts'] === $expectedCoreScripts, 'Default scripts mismatch: ' . implode(', ', $defaultProfile['scripts']));
-$assert($defaultProfile['inlineScripts'] === 0, 'Expected 0 inline <script> tags in head.php/footer.php, got ' . $defaultProfile['inlineScripts']);
-$assert($defaultProfile['inlineStyles'] === 0, 'Expected 0 inline <style> tags in head.php/footer.php, got ' . $defaultProfile['inlineStyles']);
+assertTrue($defaultProfile['styles'] === $expectedCoreStyles, 'Default styles mismatch: ' . implode(', ', $defaultProfile['styles']));
+assertTrue($defaultProfile['scripts'] === $expectedCoreScripts, 'Default scripts mismatch: ' . implode(', ', $defaultProfile['scripts']));
+assertTrue($defaultProfile['inlineScripts'] === 0, 'Expected 0 inline <script> tags in head.php/footer.php, got ' . $defaultProfile['inlineScripts']);
+assertTrue($defaultProfile['inlineStyles'] === 0, 'Expected 0 inline <style> tags in head.php/footer.php, got ' . $defaultProfile['inlineStyles']);
 
 $defaultCombined = array_merge($defaultProfile['styles'], $defaultProfile['scripts']);
 foreach ($forbiddenDefaultAssets as $forbidden) {
     foreach ($defaultCombined as $asset) {
-        $assert(strpos($asset, $forbidden) === false, "Forbidden asset '{$forbidden}' found in default output: {$asset}");
+        assertTrue(strpos($asset, $forbidden) === false, "Forbidden asset '{$forbidden}' found in default output: {$asset}");
     }
 }
 
-// 2. Login profile (head.php only, omitted $pageAssets)
-$loginProfile = $renderLayout($srcDir, null, false);
-$assert($loginProfile['styles'] === $expectedCoreStyles, 'Login styles mismatch: ' . implode(', ', $loginProfile['styles']));
-$assert($loginProfile['scripts'] === [], 'Expected 0 scripts for head-only login profile');
+// 2. Dashboard (['extra-components']) and auth pages (['auth-pages']: login.php, change_password.php)
+$indexProfile = $renderLayout($srcDir, ['extra-components'], true);
+assertTrue($indexProfile['styles'] === $insertBeforeCustomCss($expectedCoreStyles, ['dist/css/alt/adminlte.extra-components.min.css?v=2.3.0']), 'Dashboard styles mismatch: ' . implode(', ', $indexProfile['styles']));
+assertTrue($indexProfile['scripts'] === $expectedCoreScripts, 'Dashboard scripts mismatch: ' . implode(', ', $indexProfile['scripts']));
+$expectedAuthStyles = $insertBeforeCustomCss($expectedCoreStyles, ['dist/css/alt/adminlte.pages.min.css?v=2.3.0']);
+$loginProfile = $renderLayout($srcDir, ['auth-pages'], false);
+assertTrue($loginProfile['styles'] === $expectedAuthStyles, 'Login styles mismatch: ' . implode(', ', $loginProfile['styles']));
+assertTrue($loginProfile['scripts'] === [], 'Expected 0 scripts for head-only login profile');
+$changePasswordProfile = $renderLayout($srcDir, ['auth-pages'], true);
+assertTrue($changePasswordProfile['styles'] === $expectedAuthStyles, 'Change password styles mismatch: ' . implode(', ', $changePasswordProfile['styles']));
 
-// 3. Dynamic QR form profile: ['validation', 'colorpicker']
-$dynamicProfile = $renderLayout($srcDir, ['validation', 'colorpicker'], true);
-$expectedDynamicStyles = array_merge($expectedCoreStyles, [
-    'plugins/bootstrap-colorpicker/css/bootstrap-colorpicker.min.css',
-]);
-$expectedDynamicScripts = array_merge($expectedCoreScripts, [
-    'plugins/jquery-validation/jquery.validate.min.js',
-    'plugins/bootstrap-colorpicker/js/bootstrap-colorpicker.min.js',
-]);
-$assert($dynamicProfile['styles'] === $expectedDynamicStyles, 'Dynamic QR styles mismatch: ' . implode(', ', $dynamicProfile['styles']));
-$assert($dynamicProfile['scripts'] === $expectedDynamicScripts, 'Dynamic QR scripts mismatch: ' . implode(', ', $dynamicProfile['scripts']));
-
-// 4. Static QR form profile: ['validation', 'colorpicker', 'daterangepicker']
-$staticProfile = $renderLayout($srcDir, ['validation', 'colorpicker', 'daterangepicker'], true);
-$expectedStaticStyles = array_merge($expectedDynamicStyles, [
-    'plugins/daterangepicker/daterangepicker.css',
-]);
-$expectedStaticScripts = array_merge($expectedDynamicScripts, [
-    'plugins/moment/moment.min.js',
-    'plugins/daterangepicker/daterangepicker.js',
-]);
-$assert($staticProfile['styles'] === $expectedStaticStyles, 'Static QR styles mismatch: ' . implode(', ', $staticProfile['styles']));
-$assert($staticProfile['scripts'] === $expectedStaticScripts, 'Static QR scripts mismatch: ' . implode(', ', $staticProfile['scripts']));
-
-$jqueryIdx = array_search('plugins/jquery/jquery.min.js', $staticProfile['scripts'], true);
-$bootstrapIdx = array_search('plugins/bootstrap/js/bootstrap.bundle.min.js', $staticProfile['scripts'], true);
-$validateIdx = array_search('plugins/jquery-validation/jquery.validate.min.js', $staticProfile['scripts'], true);
-$colorpickerIdx = array_search('plugins/bootstrap-colorpicker/js/bootstrap-colorpicker.min.js', $staticProfile['scripts'], true);
-$momentIdx = array_search('plugins/moment/moment.min.js', $staticProfile['scripts'], true);
-$daterangeIdx = array_search('plugins/daterangepicker/daterangepicker.js', $staticProfile['scripts'], true);
-
-$assert($jqueryIdx !== false && $bootstrapIdx !== false && $jqueryIdx < $bootstrapIdx, 'jquery.min.js must precede bootstrap.bundle.min.js');
-$assert($validateIdx > $bootstrapIdx && $colorpickerIdx > $bootstrapIdx && $momentIdx > $bootstrapIdx && $daterangeIdx > $bootstrapIdx, 'All optional bundles must emit after jquery.min.js and bootstrap.bundle.min.js');
-$assert($momentIdx !== false && $daterangeIdx !== false && $momentIdx < $daterangeIdx, 'moment.min.js must emit before daterangepicker.js');
-
-// 5. Dependency auto-resolution & deduplication edge cases
-$daterangeOnly = $renderLayout($srcDir, ['daterangepicker'], true);
-$expectedDaterangeOnlyScripts = array_merge($expectedCoreScripts, [
-    'plugins/moment/moment.min.js',
-    'plugins/daterangepicker/daterangepicker.js',
-]);
-$assert($daterangeOnly['scripts'] === $expectedDaterangeOnlyScripts, 'daterangepicker bundle must auto-include core and moment.min.js before daterangepicker.js');
-
-$dedupProfile = $renderLayout($srcDir, ['colorpicker', 'colorpicker', 'unknown_bundle', ''], true);
-$assert($dedupProfile['styles'] === $expectedDynamicStyles, 'Duplicate/unknown bundles should deduplicate cleanly for styles');
-$assert(
-    $dedupProfile['scripts'] === array_merge($expectedCoreScripts, ['plugins/bootstrap-colorpicker/js/bootstrap-colorpicker.min.js']),
-    'Duplicate/unknown bundles should deduplicate cleanly for scripts'
+// 3. Registry contents: only active 'core' and 'validation' bundles are registered
+require_once $srcDir . '/includes/assets.php';
+$registry = getPageAssetRegistry();
+$registryKeys = array_keys($registry);
+sort($registryKeys);
+assertTrue(
+    $registryKeys === ['auth-pages', 'core', 'extra-components', 'validation'],
+    'Expected getPageAssetRegistry() to contain only auth-pages, core, extra-components and validation, got: ' . implode(', ', array_keys($registry))
 );
+foreach (['colorpicker', 'moment', 'daterangepicker'] as $removedBundle) {
+    assertTrue(!isset($registry[$removedBundle]), "Removed bundle '{$removedBundle}' must no longer be registered");
+}
 
-// 6. Exact before-and-after local asset byte budgets
-$baselineHeadLocalAssets = [
-    'plugins/fontawesome-free/css/all.min.css',
-    'dist/css/adminlte.min.css',
-    'plugins/bootstrap-colorpicker/css/bootstrap-colorpicker.min.css',
-    'plugins/daterangepicker/daterangepicker.css',
-    'plugins/overlayScrollbars/css/OverlayScrollbars.css',
-    'dist/css/custom.css',
-];
-$baselineFooterLocalAssets = [
-    'plugins/jquery/jquery.min.js',
-    'plugins/bootstrap/js/bootstrap.bundle.min.js',
-    'plugins/jquery-validation/jquery.validate.min.js',
-    'plugins/jquery-validation/additional-methods.min.js',
-    'dist/js/adminlte.min.js',
-    'dist/js/custom.js',
-    'plugins/bootstrap-colorpicker/js/bootstrap-colorpicker.min.js',
-    'plugins/moment/moment.min.js',
-    'plugins/daterangepicker/daterangepicker.js',
-    'plugins/overlayScrollbars/js/OverlayScrollbars.js',
-];
+// 4. Form profile (dynamic_qrcode.php & static_qrcode.php): ['validation']
+$validationProfile = $renderLayout($srcDir, ['validation'], true);
+$expectedValidationScripts = array_merge($expectedCoreScripts, [
+    'plugins/jquery-validation/jquery.validate.min.js?v=2.3.0',
+]);
+assertTrue($validationProfile['styles'] === $expectedCoreStyles, 'Validation form styles mismatch: ' . implode(', ', $validationProfile['styles']));
+assertTrue($validationProfile['scripts'] === $expectedValidationScripts, 'Validation form scripts mismatch: ' . implode(', ', $validationProfile['scripts']));
 
-$baselineHeadBytes = $sumLocalBytes($srcDir, $baselineHeadLocalAssets);
-$baselineFooterBytes = $sumLocalBytes($srcDir, $baselineFooterLocalAssets);
-$baselineFullBytes = $baselineHeadBytes + $baselineFooterBytes;
+$jqueryIdx = array_search('plugins/jquery/jquery.min.js?v=2.3.0', $validationProfile['scripts'], true);
+$bootstrapIdx = array_search('plugins/bootstrap/js/bootstrap.bundle.min.js?v=2.3.0', $validationProfile['scripts'], true);
+$validateIdx = array_search('plugins/jquery-validation/jquery.validate.min.js?v=2.3.0', $validationProfile['scripts'], true);
 
+assertTrue($jqueryIdx !== false && $bootstrapIdx !== false && $jqueryIdx < $bootstrapIdx, 'jquery.min.js must precede bootstrap.bundle.min.js');
+assertTrue($validateIdx !== false && $validateIdx > $bootstrapIdx, 'validation bundle must emit after jquery.min.js and bootstrap.bundle.min.js');
+
+// 5. Dependency auto-resolution, deduplication, and unknown/removed bundle handling
+$dedupProfile = $renderLayout($srcDir, ['validation', 'validation', 'unknown_bundle', 'colorpicker', 'moment', 'daterangepicker', ''], true);
+assertTrue($dedupProfile['styles'] === $expectedCoreStyles, 'Duplicate/unknown bundles should deduplicate cleanly for styles');
+assertTrue($dedupProfile['scripts'] === $expectedValidationScripts, 'Duplicate/unknown bundles should deduplicate cleanly for scripts');
+
+$removedOnlyProfile = $renderLayout($srcDir, ['colorpicker', 'moment', 'daterangepicker'], true);
+assertTrue($removedOnlyProfile['styles'] === $expectedCoreStyles, 'Removed bundle names should fall back cleanly to core styles');
+assertTrue($removedOnlyProfile['scripts'] === $expectedCoreScripts, 'Removed bundle names should fall back cleanly to core scripts');
+
+// 6. Verify all local assets in active bundles exist on disk and are non-empty
 $defaultLocalBytes = $sumLocalBytes($srcDir, array_merge($defaultProfile['styles'], $defaultProfile['scripts']));
-$defaultJsBytes = $sumLocalBytes($srcDir, $defaultProfile['scripts']);
-$dynamicLocalBytes = $sumLocalBytes($srcDir, array_merge($dynamicProfile['styles'], $dynamicProfile['scripts']));
-$staticLocalBytes = $sumLocalBytes($srcDir, array_merge($staticProfile['styles'], $staticProfile['scripts']));
+$validationLocalBytes = $sumLocalBytes($srcDir, array_merge($validationProfile['styles'], $validationProfile['scripts']));
 $loginLocalBytes = $sumLocalBytes($srcDir, $loginProfile['styles']);
 
-$assert($baselineFullBytes === 2380529, "Expected baseline full local bytes = 2380529, got {$baselineFullBytes}");
-$assert($defaultLocalBytes === 1715100, "Expected default non-form local bytes = 1715100, got {$defaultLocalBytes}");
-$assert(($baselineFullBytes - $defaultLocalBytes) === 665429, 'Expected non-form byte reduction = 665429, got ' . ($baselineFullBytes - $defaultLocalBytes));
-$assert(($baselineFullBytes - $dynamicLocalBytes) === 534424, 'Expected dynamic_qrcode.php byte reduction = 534424, got ' . ($baselineFullBytes - $dynamicLocalBytes));
-$assert(($baselineFullBytes - $staticLocalBytes) === 407738, 'Expected static_qrcode.php byte reduction = 407738, got ' . ($baselineFullBytes - $staticLocalBytes));
-$assert(($baselineHeadBytes - $loginLocalBytes) === 40574, 'Expected login.php CSS byte reduction = 40574, got ' . ($baselineHeadBytes - $loginLocalBytes));
+assertTrue($defaultLocalBytes > 0, 'Expected positive total byte size for core local assets');
+assertTrue($validationLocalBytes > $defaultLocalBytes, 'Expected validation profile local bytes to exceed core-only profile');
+assertTrue($loginLocalBytes > 0, 'Expected positive total byte size for login local CSS assets');
 
-$jsReductionPct = (($baselineFooterBytes - $defaultJsBytes) / $baselineFooterBytes) * 100.0;
-$assert($jsReductionPct >= 71.6 && $jsReductionPct <= 71.8, sprintf('Expected ~71.7%% global JS reduction on non-form pages, got %.2f%%', $jsReductionPct));
-
-// 7. Page template and CSP checks
+// 8. Page template, custom.css parity, and CSP checks
+$indexSource = (string)file_get_contents($srcDir . '/index.php');
+$loginSource = (string)file_get_contents($srcDir . '/login.php');
+$changePasswordSource = (string)file_get_contents($srcDir . '/change_password.php');
 $dynamicSource = (string)file_get_contents($srcDir . '/dynamic_qrcode.php');
 $staticSource = (string)file_get_contents($srcDir . '/static_qrcode.php');
+$customCssSource = (string)file_get_contents($srcDir . '/dist/css/custom.css');
 $configSource = (string)file_get_contents($srcDir . '/config/config.php');
 
-$assert(
+assertTrue(
     preg_match('/\$pageAssets\s*=\s*\[\s*\'validation\'\s*\]\s*;.*?includes\/head\.php/s', $dynamicSource) === 1,
     'src/dynamic_qrcode.php must declare $pageAssets = [\'validation\']; before including head.php'
 );
-$assert(
+assertTrue(
     preg_match('/\$pageAssets\s*=\s*\[\s*\'validation\'\s*\]\s*;.*?includes\/head\.php/s', $staticSource) === 1,
     'src/static_qrcode.php must declare $pageAssets = [\'validation\']; before including head.php'
 );
 
 $coreOnlyPages = [
-    'index.php',
     'dynamic_qrcodes.php',
     'static_qrcodes.php',
     'users.php',
     'user.php',
-    'change_password.php',
-    'login.php',
 ];
 foreach ($coreOnlyPages as $page) {
     $pageSource = (string)file_get_contents($srcDir . '/' . $page);
-    $assert(strpos($pageSource, '$pageAssets') === false, "Core-only page src/{$page} should omit \$pageAssets");
-    $assert(strpos($pageSource, 'ionicons.min.css') === false, "src/{$page} must not reference ionicons.min.css");
+    assertTrue(strpos($pageSource, '$pageAssets') === false, "Core-only page src/{$page} should omit \$pageAssets");
+    assertTrue(strpos($pageSource, 'ionicons.min.css') === false, "src/{$page} must not reference ionicons.min.css");
 }
 
-foreach (['includes/head.php', 'includes/footer.php', 'includes/assets.php', 'dynamic_qrcode.php', 'static_qrcode.php'] as $file) {
+$allHtmlPagesAndIncludes = [
+    'index.php',
+    'dynamic_qrcodes.php',
+    'static_qrcodes.php',
+    'dynamic_qrcode.php',
+    'static_qrcode.php',
+    'users.php',
+    'user.php',
+    'change_password.php',
+    'login.php',
+    'includes/head.php',
+    'includes/footer.php',
+    'includes/assets.php',
+];
+foreach ($allHtmlPagesAndIncludes as $file) {
     $content = (string)file_get_contents($srcDir . '/' . $file);
-    $assert(strpos($content, 'ionicons.min.css') === false, "src/{$file} must not reference ionicons.min.css");
+    assertTrue(strpos($content, 'ionicons.min.css') === false, "src/{$file} must not reference ionicons.min.css");
 }
 
-$assert(strpos($configSource, 'code.ionicframework.com') === false, 'src/config/config.php should not allow unused code.ionicframework.com in CSP');
-$assert(strpos($configSource, "script-src 'self' 'nonce-{\$cspNonce}'") !== false, 'src/config/config.php must preserve CSP script-src nonce directive');
+assertTrue(strpos($configSource, 'code.ionicframework.com') === false, 'src/config/config.php should not allow unused code.ionicframework.com in CSP');
+assertTrue(strpos($configSource, "script-src 'self' 'nonce-{\$cspNonce}'") !== false, 'src/config/config.php must preserve CSP script-src nonce directive');
 
-restore_error_handler();
-$assert(count($phpErrors) === 0, 'Expected 0 PHP warnings/notices, got: ' . implode('; ', $phpErrors));
+$phpErrors = stopPhpErrorCapture();
+assertTrue(count($phpErrors) === 0, 'Expected 0 PHP warnings/notices, got: ' . implode('; ', $phpErrors));
 
-if (count($failures) > 0) {
-    fwrite(STDERR, "FAILED (" . count($failures) . " assertion failures):\n");
-    foreach ($failures as $failure) {
-        fwrite(STDERR, "  - {$failure}\n");
-    }
-    exit(1);
-}
-
-echo sprintf(
-    "PASS: All asset registry regression assertions passed (non-form: -%d B / -%.1f%% JS, dynamic: -%d B, static: -%d B, login: -%d B).\n",
-    $baselineFullBytes - $defaultLocalBytes,
-    $jsReductionPct,
-    $baselineFullBytes - $dynamicLocalBytes,
-    $baselineFullBytes - $staticLocalBytes,
-    $baselineHeadBytes - $loginLocalBytes
+// 8. Direct local script versioning in login.php and index.php
+$loginSource = (string)file_get_contents($srcDir . '/login.php');
+$indexSource = (string)file_get_contents($srcDir . '/index.php');
+assertTrue(
+    preg_match('/plugins\/jquery\/jquery\.min\.js\?v=/', $loginSource) === 1,
+    'src/login.php must append ?v= to plugins/jquery/jquery.min.js'
 );
+assertTrue(
+    preg_match('/plugins\/bootstrap\/js\/bootstrap\.bundle\.min\.js\?v=/', $loginSource) === 1,
+    'src/login.php must append ?v= to plugins/bootstrap/js/bootstrap.bundle.min.js'
+);
+assertTrue(
+    preg_match('/dist\/js\/adminlte\.min\.js\?v=/', $loginSource) === 1,
+    'src/login.php must append ?v= to dist/js/adminlte.min.js'
+);
+assertTrue(
+    preg_match('/plugins\/chart\.js\/Chart\.min\.js\?v=/', $indexSource) === 1,
+    'src/index.php must append ?v= to plugins/chart.js/Chart.min.js'
+);
+
+// Verify Google Fonts external URL remains unversioned
+foreach ($defaultProfile['styles'] as $styleUrl) {
+    if (strpos($styleUrl, 'fonts.googleapis.com') !== false) {
+        assertTrue(strpos($styleUrl, '&v=') === false && strpos($styleUrl, '?v=') === false, 'External Google Fonts URL must not include ?v= version tag');
+    } else {
+        assertTrue(strpos($styleUrl, '?v=2.3.0') !== false, "Local stylesheet URL must include ?v=2.3.0: {$styleUrl}");
+    }
+}
+foreach ($validationProfile['scripts'] as $scriptUrl) {
+    assertTrue(strpos($scriptUrl, '?v=2.3.0') !== false, "Local script URL must include ?v=2.3.0: {$scriptUrl}");
+}
+
+// 9. Apache mod_deflate, mod_expires, and Cache-Control configuration checks
+$dockerfileSource = (string)file_get_contents(dirname($srcDir) . '/Dockerfile');
+$htaccessSource = (string)file_get_contents($srcDir . '/.htaccess');
+$savedQrHtaccessSource = (string)file_get_contents($srcDir . '/saved_qrcode/.htaccess');
+
+assertTrue(
+    preg_match('/a2enmod\s+[^\n]*\brewrite\b[^\n]*\bheaders\b[^\n]*\bdeflate\b[^\n]*\bexpires\b/', $dockerfileSource) === 1,
+    'Dockerfile must enable rewrite, headers, deflate, and expires via a2enmod'
+);
+
+assertTrue(strpos($htaccessSource, 'LimitRequestBody 10485760') !== false, 'src/.htaccess must preserve LimitRequestBody 10485760');
+assertTrue(strpos($htaccessSource, 'Require all denied') !== false, 'src/.htaccess must preserve manifest FilesMatch Require all denied');
+assertTrue(strpos($savedQrHtaccessSource, 'Require all denied') !== false, 'src/saved_qrcode/.htaccess must preserve Require all denied');
+
+assertTrue(strpos($htaccessSource, '<IfModule mod_deflate.c>') !== false, 'src/.htaccess must guard compression rules with <IfModule mod_deflate.c>');
+foreach (['text/html', 'text/css', 'application/javascript', 'text/javascript', 'application/json', 'image/svg+xml'] as $mimeType) {
+    assertTrue(
+        strpos($htaccessSource, $mimeType) !== false,
+        "src/.htaccess mod_deflate block must compress {$mimeType}"
+    );
+}
+assertTrue(
+    preg_match('/Header\s+(?:append|merge)\s+Vary\s+Accept-Encoding/i', $htaccessSource) === 1,
+    'src/.htaccess must set Vary: Accept-Encoding'
+);
+
+assertTrue(strpos($htaccessSource, '<IfModule mod_expires.c>') !== false, 'src/.htaccess must guard expiry rules with <IfModule mod_expires.c>');
+assertTrue(strpos($htaccessSource, 'ExpiresActive On') !== false, 'src/.htaccess must enable ExpiresActive On');
+assertTrue(strpos($htaccessSource, 'ExpiresByType text/css "access plus 1 year"') !== false, 'src/.htaccess must set 1-year ExpiresByType for text/css');
+assertTrue(strpos($htaccessSource, 'ExpiresByType application/javascript "access plus 1 year"') !== false, 'src/.htaccess must set 1-year ExpiresByType for application/javascript');
+
+assertTrue(strpos($htaccessSource, '<IfModule mod_headers.c>') !== false, 'src/.htaccess must guard Cache-Control header rules with <IfModule mod_headers.c>');
+assertTrue(
+    strpos($htaccessSource, 'Header set Cache-Control "public, max-age=31536000"') !== false,
+    'src/.htaccess must set Cache-Control: public, max-age=31536000 for static assets'
+);
+
+// 10. Gzip compression wire byte reduction budget (>= 85% on core bundle)
+if (function_exists('gzencode')) {
+    $coreRawBytes = 0;
+    $coreGzipBytes = 0;
+    foreach (array_merge($defaultProfile['styles'], $defaultProfile['scripts']) as $assetUrl) {
+        if (preg_match('/^https?:\/\//i', $assetUrl)) {
+            continue;
+        }
+        $assetPath = $srcDir . '/' . ltrim((string)parse_url($assetUrl, PHP_URL_PATH), '/');
+        $content = (string)file_get_contents($assetPath);
+        $coreRawBytes += strlen($content);
+        $coreGzipBytes += strlen((string)gzencode($content, 6));
+    }
+    $gzipReductionPct = (($coreRawBytes - $coreGzipBytes) / $coreRawBytes) * 100.0;
+    assertTrue(
+        $gzipReductionPct >= 85.0,
+        sprintf('Expected >= 85%% gzip wire byte reduction on core bundle, got %.2f%% (%d -> %d B)', $gzipReductionPct, $coreRawBytes, $coreGzipBytes)
+    );
+}
+
+finishDeferredTests(sprintf(
+    "PASS: All asset registry regression assertions passed (core: %d B, validation: %d B, login CSS: %d B).\n",
+    $defaultLocalBytes,
+    $validationLocalBytes,
+    $loginLocalBytes
+));

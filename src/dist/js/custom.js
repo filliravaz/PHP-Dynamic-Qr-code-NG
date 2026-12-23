@@ -948,9 +948,37 @@
   // Bulk actions handling
   var $bulkSelectAll = $('input[name="bulk-select"]');
   var $rowActionCheckboxes = $('input[name="action[]"]');
+  var $bulkDeleteModal = $('#bulk-delete-modal');
+  var $bulkClearBtn = $('#bulk-clear-btn');
+  var $bulkDownloadBtn = $('#bulk-download-btn');
+  var $bulkDeleteBtn = $('#bulk-delete-btn');
+  var $bulkDeleteConfirmBtn = $('#bulk-delete-confirm-btn');
+  var $bulkDeleteCancelBtn = $('#bulk-delete-cancel-btn');
+  var bulkInFlight = false;
+  var lastBulkDeleteTrigger = null;
+
+  function getSelectedBulkItems() {
+    var checkboxes = document.querySelectorAll('input[name="action[]"]');
+    var items = [];
+    checkboxes.forEach(function (cb) {
+      if (cb.checked) {
+        var rawName = (cb.getAttribute('data-filename') || '').trim();
+        items.push({
+          id: cb.value,
+          filename: rawName || ('QR code #' + cb.value)
+        });
+      }
+    });
+    return items;
+  }
+
+  function formatQrCodeCount(count) {
+    return count === 1 ? '1 QR code' : (count + ' QR codes');
+  }
 
   function updateBulkActionVisibility() {
     var bulkActionDiv = document.getElementById('bulk-action-div');
+    var selectedCountEl = document.getElementById('bulk-selected-count');
     var checkboxes = document.querySelectorAll('input[name="action[]"]');
     var checkedCount = 0;
 
@@ -959,6 +987,10 @@
         checkedCount++;
       }
     });
+
+    if (selectedCountEl) {
+      selectedCountEl.textContent = formatQrCodeCount(checkedCount) + ' selected';
+    }
 
     if (bulkActionDiv) {
       bulkActionDiv.style.display = checkedCount > 0 ? 'block' : 'none';
@@ -973,6 +1005,9 @@
 
   if ($bulkSelectAll.length) {
     $bulkSelectAll.on('change', function () {
+      if (bulkInFlight) {
+        return;
+      }
       var isChecked = $(this).prop('checked');
       $('input[name="action[]"]').prop('checked', isChecked);
       updateBulkActionVisibility();
@@ -980,11 +1015,27 @@
   }
 
   if ($rowActionCheckboxes.length) {
-    $rowActionCheckboxes.on('change', updateBulkActionVisibility);
+    $rowActionCheckboxes.on('change', function () {
+      if (bulkInFlight) {
+        return;
+      }
+      updateBulkActionVisibility();
+    });
     updateBulkActionVisibility();
   }
 
-  function setBulkAlertMessage(message) {
+  if ($bulkClearBtn.length) {
+    $bulkClearBtn.on('click', function () {
+      if (bulkInFlight) {
+        return;
+      }
+      $('input[name="action[]"]').prop('checked', false);
+      $bulkSelectAll.prop('checked', false);
+      updateBulkActionVisibility();
+    });
+  }
+
+  function setBulkAlertMessage(message, type) {
     var $err = $('#err-msg');
     if (!$err.length) {
       return;
@@ -993,77 +1044,361 @@
     if (!message) {
       return;
     }
-    var $alert = $('<div class="alert alert-danger alert-dismissible"></div>');
+    var alertType = type || 'danger';
+    var iconClass = 'fas fa-exclamation-circle';
+    if (alertType === 'warning') {
+      iconClass = 'fas fa-exclamation-triangle';
+    } else if (alertType === 'success') {
+      iconClass = 'fas fa-check-circle';
+    } else if (alertType === 'info') {
+      iconClass = 'fas fa-info-circle';
+    }
+    var $alert = $('<div class="alert alert-' + alertType + ' alert-dismissible"></div>');
     var $closeBtn = $('<button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>');
-    var $icon = $('<i class="fas fa-exclamation-circle" aria-hidden="true"></i>');
+    var $icon = $('<i class="' + iconClass + '" aria-hidden="true"></i>');
     $alert.append($closeBtn, $icon, document.createTextNode(' ' + message));
     $err.append($alert);
+  }
+
+  function buildPartialDownloadWarning(res) {
+    var included = parseInt(res.included_count, 10) || 0;
+    var skipped = parseInt(res.skipped_count, 10) || 0;
+    if (skipped <= 0) {
+      return '';
+    }
+    var includedText = formatQrCodeCount(included);
+    var skippedText = formatQrCodeCount(skipped);
+    var msg = 'Downloaded ' + includedText + ', but skipped ' + skippedText + ' because ' + (skipped === 1 ? 'its image file was' : 'their image files were') + ' missing or unreadable.';
+
+    if (Array.isArray(res.skipped_items) && res.skipped_items.length > 0) {
+      var previewLimit = 5;
+      var shown = res.skipped_items.slice(0, previewLimit);
+      var remaining = skipped - shown.length;
+      msg += ' Skipped: ' + shown.join(', ');
+      if (remaining > 0) {
+        msg += ' (and ' + remaining + ' more)';
+      }
+      msg += '.';
+    }
+    return msg;
+  }
+
+  function resolveBulkErrorMessage(xhr, textStatus) {
+    var res = xhr && xhr.responseJSON ? xhr.responseJSON : null;
+    if (!res && xhr && typeof xhr.responseText === 'string' && xhr.responseText.trim() !== '') {
+      try {
+        var parsed = JSON.parse(xhr.responseText);
+        if (parsed && typeof parsed === 'object') {
+          res = parsed;
+        }
+      } catch (e) {}
+    }
+
+    if (res && typeof res.csrf_token === 'string' && res.csrf_token) {
+      $('input[name=csrf_token]').val(res.csrf_token);
+    }
+
+    if (res && typeof res.data === 'string' && res.data.trim() !== '') {
+      return res.data.trim();
+    }
+
+    if (textStatus === 'timeout') {
+      return 'The request timed out. Please try again.';
+    }
+
+    var status = xhr ? xhr.status : 0;
+    if (status === 0) {
+      return 'Unable to reach the server. Check your connection and try again.';
+    }
+    if (status === 400) {
+      return 'The bulk action request could not be processed. Please check your selection and try again.';
+    }
+    if (status === 401) {
+      return 'Your session has expired. Please sign in again.';
+    }
+    if (status === 403) {
+      return 'Your session or security token expired, or you do not have permission for this action. Reload the page and try again.';
+    }
+    if (status === 404) {
+      return 'The bulk action service could not be found. Please reload the page and try again.';
+    }
+    if (status === 413) {
+      return 'The selected QR codes exceed the maximum allowed archive size.';
+    }
+    if (status >= 500) {
+      return 'A server error occurred while processing the bulk action. Please try again.';
+    }
+    return 'An unexpected error occurred while processing the bulk action. Please try again.';
+  }
+
+  function setButtonLoadingState($btn, isLoading, defaultIconClass, defaultLabel, loadingLabel) {
+    if (!$btn || !$btn.length) {
+      return;
+    }
+    var $icon = $btn.find('i').first();
+    var $label = $btn.find('.bulk-btn-label, .bulk-confirm-label').first();
+    if (isLoading) {
+      $btn.attr('aria-busy', 'true');
+      if ($icon.length) {
+        $icon.attr('class', 'fas fa-spinner fa-spin mr-1');
+      }
+      if ($label.length) {
+        $label.text(loadingLabel);
+      }
+    } else {
+      $btn.removeAttr('aria-busy');
+      if ($icon.length) {
+        $icon.attr('class', defaultIconClass);
+      }
+      if ($label.length) {
+        $label.text(defaultLabel);
+      }
+    }
+  }
+
+  function setBulkInFlight(active, actionType) {
+    bulkInFlight = !!active;
+    var disabled = bulkInFlight;
+
+    $bulkClearBtn.prop('disabled', disabled);
+    $bulkDownloadBtn.prop('disabled', disabled);
+    $bulkDeleteBtn.prop('disabled', disabled);
+    $bulkSelectAll.prop('disabled', disabled);
+    $('input[name="action[]"]').prop('disabled', disabled);
+    $bulkDeleteCancelBtn.prop('disabled', disabled);
+    $bulkDeleteConfirmBtn.prop('disabled', disabled);
+    if ($bulkDeleteModal.length) {
+      $bulkDeleteModal.find('.close').prop('disabled', disabled);
+    }
+
+    if (bulkInFlight && actionType === 'download') {
+      setButtonLoadingState($bulkDownloadBtn, true, 'fas fa-file-archive mr-1', 'Download ZIP', 'Preparing ZIP...');
+    } else {
+      setButtonLoadingState($bulkDownloadBtn, false, 'fas fa-file-archive mr-1', 'Download ZIP', 'Preparing ZIP...');
+    }
+
+    if (bulkInFlight && actionType === 'delete') {
+      setButtonLoadingState($bulkDeleteBtn, true, 'fas fa-trash mr-1', 'Delete selected', 'Deleting...');
+      setButtonLoadingState($bulkDeleteConfirmBtn, true, 'fas fa-trash mr-1', $bulkDeleteConfirmBtn.data('default-label') || 'Delete selected', 'Deleting...');
+    } else {
+      setButtonLoadingState($bulkDeleteBtn, false, 'fas fa-trash mr-1', 'Delete selected', 'Deleting...');
+      setButtonLoadingState($bulkDeleteConfirmBtn, false, 'fas fa-trash mr-1', $bulkDeleteConfirmBtn.data('default-label') || 'Delete selected', 'Deleting...');
+    }
+  }
+
+  function populateBulkDeleteModal(items, bulkType) {
+    if (!$bulkDeleteModal.length) {
+      return;
+    }
+    var count = items.length;
+    var descEl = document.getElementById('bulk-delete-modal-desc');
+    var listEl = document.getElementById('bulk-delete-preview-list');
+    var moreEl = document.getElementById('bulk-delete-preview-more');
+
+    if (descEl) {
+      if (bulkType === 'static') {
+        descEl.textContent = count === 1
+          ? 'Permanently delete 1 static QR code? Its image file will be permanently removed from the server.'
+          : 'Permanently delete ' + count + ' static QR codes? Their image files will be permanently removed from the server.';
+      } else {
+        descEl.textContent = count === 1
+          ? 'Permanently delete 1 dynamic QR code? Its image file will be removed and printed redirect links will stop working.'
+          : 'Permanently delete ' + count + ' dynamic QR codes? Their image files will be removed and printed redirect links will stop working.';
+      }
+    }
+
+    if (listEl) {
+      listEl.innerHTML = '';
+      var previewLimit = 5;
+      var previewItems = items.slice(0, previewLimit);
+      previewItems.forEach(function (item) {
+        var li = document.createElement('li');
+        li.className = 'bulk-delete-preview-item d-flex align-items-center';
+
+        var dot = document.createElement('span');
+        dot.className = 'bulk-delete-preview-dot';
+        dot.setAttribute('aria-hidden', 'true');
+
+        var nameSpan = document.createElement('span');
+        nameSpan.className = 'bulk-delete-preview-name';
+        nameSpan.textContent = item.filename;
+
+        li.appendChild(dot);
+        li.appendChild(nameSpan);
+        listEl.appendChild(li);
+      });
+
+      if (moreEl) {
+        var remaining = count - previewItems.length;
+        if (remaining > 0) {
+          moreEl.textContent = 'and ' + remaining + ' more ' + (remaining === 1 ? 'QR code' : 'QR codes');
+          moreEl.classList.remove('d-none');
+        } else {
+          moreEl.textContent = '';
+          moreEl.classList.add('d-none');
+        }
+      }
+    }
+
+    var confirmLabel = 'Delete ' + formatQrCodeCount(count);
+    $bulkDeleteConfirmBtn.data('default-label', confirmLabel);
+    setButtonLoadingState($bulkDeleteConfirmBtn, false, 'fas fa-trash mr-1', confirmLabel, 'Deleting...');
+  }
+
+  if ($bulkDeleteModal.length) {
+    if ($bulkDeleteModal.closest('.wrapper').length) {
+      $bulkDeleteModal.appendTo(document.body);
+    }
+
+    bindModalFocusTrap($bulkDeleteModal);
+
+    $bulkDeleteModal.on('show.bs.modal', function () {
+      var $wrapper = $('.wrapper');
+      $wrapper.attr('aria-hidden', 'true');
+      $wrapper.each(function () {
+        if ('inert' in this) {
+          this.inert = true;
+        }
+      });
+    });
+
+    $bulkDeleteModal.on('hide.bs.modal', function (e) {
+      if (bulkInFlight) {
+        e.preventDefault();
+      }
+    });
+
+    $bulkDeleteModal.on('hidden.bs.modal', function () {
+      var $wrapper = $('.wrapper');
+      $wrapper.removeAttr('aria-hidden');
+      $wrapper.each(function () {
+        if ('inert' in this) {
+          this.inert = false;
+        }
+      });
+
+      var returnTarget = ($bulkDeleteBtn.length && !$bulkDeleteBtn.prop('disabled') && $bulkDeleteBtn.is(':visible'))
+        ? $bulkDeleteBtn.get(0)
+        : lastBulkDeleteTrigger;
+      if (returnTarget && typeof returnTarget.focus === 'function' && document.contains(returnTarget)) {
+        returnTarget.focus();
+      }
+      lastBulkDeleteTrigger = null;
+    });
+  }
+
+  function submitBulkAction(actionType) {
+    if (bulkInFlight) {
+      return;
+    }
+
+    var selectedItems = getSelectedBulkItems();
+    if (!selectedItems.length) {
+      setBulkAlertMessage('Please select at least one QR code.', 'warning');
+      return;
+    }
+
+    var params = selectedItems.map(function (item) {
+      return item.id;
+    });
+    var csrfToken = $('form#bulk-action input[name=csrf_token]').val() || $('input[name=csrf_token]').first().val() || '';
+    var bulkType = $('form#bulk-action input[name=type]').val() || $('form#bulk-action').attr('data-type') || 'dynamic';
+
+    var data = {
+      action: actionType,
+      params: params,
+      type: bulkType,
+      csrf_token: csrfToken
+    };
+
+    setBulkInFlight(true, actionType);
+
+    $.ajax({
+      url: './bulk_action.php',
+      method: 'POST',
+      headers: {
+        'X-CSRF-Token': csrfToken
+      },
+      data: JSON.stringify(data),
+      dataType: 'json',
+      contentType: 'application/json',
+      success: function (res) {
+        if (res && res.csrf_token) {
+          $('input[name=csrf_token]').val(res.csrf_token);
+        }
+        if (res && res.status == 200) {
+          if (actionType === 'download') {
+            setBulkInFlight(false);
+            if (res.data) {
+              window.location.href = res.data;
+            }
+            var warningMsg = buildPartialDownloadWarning(res);
+            if (warningMsg) {
+              setBulkAlertMessage(warningMsg, 'warning');
+            } else {
+              setBulkAlertMessage('');
+            }
+          } else if (actionType === 'delete') {
+            window.location.reload();
+          }
+          return;
+        }
+
+        setBulkInFlight(false);
+        if ($bulkDeleteModal.length && $bulkDeleteModal.hasClass('show')) {
+          $bulkDeleteModal.modal('hide');
+        }
+        var failureMsg = (res && typeof res.data === 'string' && res.data.trim() !== '')
+          ? res.data.trim()
+          : 'The bulk action could not be completed. Please try again.';
+        setBulkAlertMessage(failureMsg, 'danger');
+      },
+      error: function (err, textStatus) {
+        var errorText = resolveBulkErrorMessage(err, textStatus);
+        setBulkInFlight(false);
+        if ($bulkDeleteModal.length && $bulkDeleteModal.hasClass('show')) {
+          $bulkDeleteModal.modal('hide');
+        }
+        setBulkAlertMessage(errorText, 'danger');
+      }
+    });
   }
 
   var bulk_form = $('form#bulk-action');
   if (bulk_form.length) {
     bulk_form.on('submit', function (e) {
       e.preventDefault();
-      var paramsElements = document.querySelectorAll('input[name="action[]"]');
-      var params = [];
-
-      paramsElements.forEach(function (val) {
-        if (val.checked) {
-          params.push(val.value);
-        }
-      });
-
-      var csrfToken = $('input[name=csrf_token]').val() || '';
-
-      var data = {
-        action: $('select[name=action]').val(),
-        params: params,
-        type: $('input[name=type]').val(),
-        csrf_token: csrfToken
-      };
-
-      $.ajax({
-        url: './bulk_action.php',
-        method: 'POST',
-        headers: {
-          'X-CSRF-Token': csrfToken
-        },
-        data: JSON.stringify(data),
-        dataType: 'json',
-        contentType: 'application/json',
-        success: function (res) {
-          if (res && res.csrf_token) {
-            $('input[name=csrf_token]').val(res.csrf_token);
-          }
-          if (res.status == 200) {
-            if (data['action'] === 'download') {
-              window.location.href = res.data;
-              setBulkAlertMessage('');
-            } else if (data['action'] === 'delete') {
-              location.reload();
-            }
-          }
-
-          if (res.status == 400 || res.status == 403) {
-            setBulkAlertMessage(res.data || 'Error occurred');
-          }
-        },
-        error: function (err) {
-          var res = err.responseJSON;
-          if (!res && err.responseText) {
-            try {
-              res = JSON.parse(err.responseText);
-            } catch (e) {}
-          }
-          if (res && res.csrf_token) {
-            $('input[name=csrf_token]').val(res.csrf_token);
-          }
-          var errorText = (res && res.data) ? res.data : ((err && err.responseText) ? err.responseText : 'An unexpected error occurred.');
-          setBulkAlertMessage(errorText);
-        }
-      });
-
       return false;
+    });
+  }
+
+  if ($bulkDownloadBtn.length) {
+    $bulkDownloadBtn.on('click', function () {
+      submitBulkAction('download');
+    });
+  }
+
+  if ($bulkDeleteBtn.length) {
+    $bulkDeleteBtn.on('click', function () {
+      if (bulkInFlight) {
+        return;
+      }
+      var selectedItems = getSelectedBulkItems();
+      if (!selectedItems.length) {
+        return;
+      }
+      lastBulkDeleteTrigger = this;
+      var bulkType = $('form#bulk-action input[name=type]').val() || $bulkDeleteModal.attr('data-type') || 'dynamic';
+      populateBulkDeleteModal(selectedItems, bulkType);
+      if ($bulkDeleteModal.length) {
+        $bulkDeleteModal.modal('show');
+      }
+    });
+  }
+
+  if ($bulkDeleteConfirmBtn.length) {
+    $bulkDeleteConfirmBtn.on('click', function () {
+      submitBulkAction('delete');
     });
   }
 

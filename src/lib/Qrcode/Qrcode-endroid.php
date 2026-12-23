@@ -11,18 +11,88 @@ use Endroid\QrCode\Writer\PngWriter;
 use Endroid\QrCode\Writer\SvgWriter;
 use Endroid\QrCode\Writer\WebPWriter;
 
-if (file_exists(__DIR__ . '/../../vendor/autoload.php')) {
-    require_once __DIR__ . '/../../vendor/autoload.php';
-} elseif (defined('BASE_PATH') && file_exists(BASE_PATH . '/vendor/autoload.php')) {
-    require_once BASE_PATH . '/vendor/autoload.php';
-} elseif (defined('BASE_PATH') && file_exists(dirname(BASE_PATH) . '/vendor/autoload.php')) {
-    require_once dirname(BASE_PATH) . '/vendor/autoload.php';
+if (!class_exists(EndroidQrCode::class)) {
+    if (file_exists(__DIR__ . '/../../vendor/autoload.php')) {
+        require_once __DIR__ . '/../../vendor/autoload.php';
+    } elseif (defined('BASE_PATH') && file_exists(BASE_PATH . '/vendor/autoload.php')) {
+        require_once BASE_PATH . '/vendor/autoload.php';
+    } elseif (defined('BASE_PATH') && file_exists(dirname(BASE_PATH) . '/vendor/autoload.php')) {
+        require_once dirname(BASE_PATH) . '/vendor/autoload.php';
+    }
 }
 
 class Qrcode {
     private string $table;
     private string $redirect_url;
     private ?string $uploadedLogoPath = null;
+    private ?string $recoveryFormKey = null;
+    private ?string $recoveryRedirectUrl = null;
+    private ?string $recoveryActiveTab = null;
+
+    /**
+     * Configure optional PRG form recovery context for create/edit operations.
+     *
+     * @param string|null $formKey     Logical form key for flashFormRecovery().
+     * @param string|null $redirectUrl Target form URL to redirect back to on failure.
+     * @param string|null $activeTab   Optional active static QR tab slug.
+     * @return void
+     */
+    public function setFormRecoveryContext(?string $formKey, ?string $redirectUrl, ?string $activeTab = null): void {
+        $this->recoveryFormKey = $formKey;
+        $this->recoveryRedirectUrl = $redirectUrl;
+        $this->recoveryActiveTab = $activeTab;
+    }
+
+    /**
+     * Map an internal QR generation Throwable to plain-language user guidance while logging details.
+     *
+     * @param Throwable $e The caught exception or error.
+     * @return string Safe user-facing guidance without PHP class names, file paths, or stack details.
+     */
+    public static function mapGenerationThrowableToUserMessage(Throwable $e): string {
+        error_log(sprintf(
+            'QR code generation failure [%s]: %s in %s:%d',
+            get_class($e),
+            $e->getMessage(),
+            $e->getFile(),
+            $e->getLine()
+        ));
+
+        $msg = strtolower($e->getMessage());
+        if (
+            strpos($msg, 'overflow') !== false ||
+            strpos($msg, 'too long') !== false ||
+            strpos($msg, 'capacity') !== false ||
+            strpos($msg, 'data length') !== false ||
+            strpos($msg, 'max') !== false && strpos($msg, 'length') !== false
+        ) {
+            return 'The entered content is too long to fit in a QR code. Please shorten the content or choose a lower error correction level and try again.';
+        }
+
+        if (
+            strpos($msg, 'logo') !== false ||
+            strpos($msg, 'image') !== false ||
+            strpos($msg, 'gd') !== false ||
+            strpos($msg, 'imagick') !== false ||
+            strpos($msg, 'png') !== false ||
+            strpos($msg, 'jpeg') !== false ||
+            strpos($msg, 'webp') !== false
+        ) {
+            return 'Unable to process the selected logo or image format. Please choose a valid PNG, JPG, or WebP logo or switch to PNG format and try again.';
+        }
+
+        if (
+            strpos($msg, 'permission') !== false ||
+            strpos($msg, 'directory') !== false ||
+            strpos($msg, 'failed to open') !== false ||
+            strpos($msg, 'disk') !== false ||
+            strpos($msg, 'write') !== false
+        ) {
+            return 'Unable to save the generated QR code right now. Please try again in a moment or contact an administrator.';
+        }
+
+        return 'Unable to generate the QR code with the selected settings. Please check your inputs and try again.';
+    }
 
     /**
      * Initializes the QR code generator with the target mode ('static' or 'dynamic').
@@ -268,31 +338,35 @@ class Qrcode {
                         UPLOAD_ERR_EXTENSION                      => 'A PHP extension stopped the file upload.',
                         default                                   => 'Failed to upload logo file (error code: ' . $error . ').',
                     };
-                    $this->failure($message);
+                    $this->failure($message, false, ['logo_file' => $message]);
                 }
 
                 $file = $_FILES['logo_file'];
                 if (!is_uploaded_file($file['tmp_name']) || $file['size'] <= 0 || $file['size'] > 5 * 1024 * 1024) {
-                    $this->failure('Uploaded logo file is invalid or exceeds the maximum allowed file size of 5MB.');
+                    $msg = 'Uploaded logo file is invalid or exceeds the maximum allowed file size of 5MB.';
+                    $this->failure($msg, false, ['logo_file' => $msg]);
                 }
 
                 $finfo = new finfo(FILEINFO_MIME_TYPE);
                 $mime = $finfo->file($file['tmp_name']);
                 $allowed = ['image/png', 'image/jpeg', 'image/webp'];
                 if (!in_array($mime, $allowed, true)) {
-                    $this->failure('Uploaded logo must be a PNG, JPEG, or WebP image.');
+                    $msg = 'Uploaded logo must be a PNG, JPEG, or WebP image.';
+                    $this->failure($msg, false, ['logo_file' => $msg]);
                 }
 
                 $imgInfo = @getimagesize($file['tmp_name']);
                 if ($imgInfo === false || empty($imgInfo[0]) || empty($imgInfo[1])) {
-                    $this->failure('Uploaded logo is not a valid image or cannot be decoded.');
+                    $msg = 'Uploaded logo is not a valid image or cannot be decoded.';
+                    $this->failure($msg, false, ['logo_file' => $msg]);
                 }
 
                 $width = (int)$imgInfo[0];
                 $height = (int)$imgInfo[1];
                 $maxDimension = 2000;
                 if ($width > $maxDimension || $height > $maxDimension) {
-                    $this->failure('Uploaded logo dimensions exceed the maximum allowed limit of ' . $maxDimension . 'x' . $maxDimension . ' pixels.');
+                    $msg = 'Uploaded logo dimensions exceed the maximum allowed limit of ' . $maxDimension . 'x' . $maxDimension . ' pixels.';
+                    $this->failure($msg, false, ['logo_file' => $msg]);
                 }
 
                 $logosDir = SAVED_QRCODE_DIRECTORY . 'logos/';
@@ -312,7 +386,8 @@ class Qrcode {
                     return $targetPath;
                 }
 
-                $this->failure('Failed to save uploaded logo file.');
+                $msg = 'Failed to save uploaded logo file.';
+                $this->failure($msg, false, ['logo_file' => $msg]);
             }
         }
 
@@ -706,13 +781,51 @@ class Qrcode {
 
         // Punchout Shape and Emblem Compositing
         if ($logoPath !== null && file_exists($logoPath)) {
+            // 1. Resolve, load, validate dimensions (<= 2000px), and decode logo BEFORE drawing punchout
+            $effectiveLogoPath = $logoPath;
+            $isSvg = strtolower(pathinfo($logoPath, PATHINFO_EXTENSION)) === 'svg';
+            if ($isSvg) {
+                $candidatePng = preg_replace('/\.svg$/i', '.png', $logoPath);
+                if (file_exists($candidatePng)) {
+                    $effectiveLogoPath = $candidatePng;
+                } else {
+                    $cachedPng = $this->resolveCachedSvgEmblemPng($logoPath);
+                    if ($cachedPng !== null) {
+                        $effectiveLogoPath = $cachedPng;
+                    }
+                }
+                if ($effectiveLogoPath === $logoPath) {
+                    throw new \RuntimeException('Selected emblem cannot be rendered for raster output.');
+                }
+            }
+
+            $logoData = @file_get_contents($effectiveLogoPath);
+            if ($logoData === false || $logoData === '') {
+                throw new \RuntimeException('Failed to read logo image file.');
+            }
+
+            $imgInfo = @getimagesizefromstring($logoData);
+            if ($imgInfo === false || empty($imgInfo[0]) || empty($imgInfo[1])) {
+                throw new \RuntimeException('Logo image is invalid or unreadable.');
+            }
+
+            $maxLogoDim = 2000;
+            if ((int)$imgInfo[0] > $maxLogoDim || (int)$imgInfo[1] > $maxLogoDim) {
+                throw new \RuntimeException('Logo image dimensions exceed the maximum allowed limit of ' . $maxLogoDim . 'x' . $maxLogoDim . ' pixels.');
+            }
+
+            $logoGd = @imagecreatefromstring($logoData);
+            if ($logoGd === false) {
+                throw new \RuntimeException('Failed to decode logo image for raster output.');
+            }
+
             $logoPixelSize = (int)round($width * $options['logoScale']);
             $logoX = (int)round(($width - $logoPixelSize) / 2.0);
             $logoY = (int)round(($height - $logoPixelSize) / 2.0);
             $punchoutPadding = max(4, (int)round($moduleSize * 0.8));
             $bgAlloc = imagecolorallocate($im, $bg['r'], $bg['g'], $bg['b']);
 
-            // 1. Draw Punchout Background
+            // 2. Draw Punchout Background only after logo validation & decoding succeed
             if ($options['logoShape'] === 'circle') {
                 $radius = ($logoPixelSize / 2.0) + $punchoutPadding;
                 $diam = (int)round($radius * 2.0);
@@ -729,62 +842,199 @@ class Qrcode {
                 $this->drawFilledRoundRect($im, $px, $py, $pdim, $pdim, 8, $bgAlloc);
             }
 
-            // 2. Load and draw emblem
-            $effectiveLogoPath = $logoPath;
-            $isSvg = strtolower(pathinfo($logoPath, PATHINFO_EXTENSION)) === 'svg';
-            if ($isSvg) {
-                $candidatePng = preg_replace('/\.svg$/i', '.png', $logoPath);
-                if (file_exists($candidatePng)) {
-                    $effectiveLogoPath = $candidatePng;
-                } elseif (extension_loaded('imagick') && class_exists(\Imagick::class)) {
-                    try {
-                        $imLogo = new \Imagick();
-                        $imLogo->setBackgroundColor(new \ImagickPixel('transparent'));
-                        $imLogo->readImage($logoPath);
-                        $imLogo->setImageFormat('png32');
-                        $tempPng = sys_get_temp_dir() . '/logo_raster_' . md5($logoPath . filemtime($logoPath)) . '.png';
-                        $imLogo->writeImage($tempPng);
-                        $imLogo->clear();
-                        $imLogo->destroy();
-                        if (file_exists($tempPng)) {
-                            $effectiveLogoPath = $tempPng;
-                        }
-                    } catch (\Throwable $e) {}
-                }
-                if ($effectiveLogoPath === $logoPath) {
-                    throw new \RuntimeException('Selected emblem cannot be rendered for raster output.');
-                }
-            }
-
-            $logoData = @file_get_contents($effectiveLogoPath);
-            if ($logoData !== false) {
-                $imgInfo = @getimagesizefromstring($logoData);
-                if ($imgInfo !== false && !empty($imgInfo[0]) && !empty($imgInfo[1])) {
-                    if ((int)$imgInfo[0] <= 2000 && (int)$imgInfo[1] <= 2000) {
-                        $logoGd = @imagecreatefromstring($logoData);
-                        if ($logoGd !== false) {
-                            imagealphablending($im, true);
-                            imagesavealpha($im, true);
-                            imagecopyresampled(
-                                $im,
-                                $logoGd,
-                                $logoX,
-                                $logoY,
-                                0,
-                                0,
-                                $logoPixelSize,
-                                $logoPixelSize,
-                                imagesx($logoGd),
-                                imagesy($logoGd)
-                            );
-                            imagedestroy($logoGd);
-                        }
-                    }
-                }
-            }
+            // 3. Composite decoded emblem onto QR canvas
+            imagealphablending($im, true);
+            imagesavealpha($im, true);
+            imagecopyresampled(
+                $im,
+                $logoGd,
+                $logoX,
+                $logoY,
+                0,
+                0,
+                $logoPixelSize,
+                $logoPixelSize,
+                imagesx($logoGd),
+                imagesy($logoGd)
+            );
+            imagedestroy($logoGd);
         }
 
         return $im;
+    }
+
+    /**
+     * Resolves an SVG emblem to a cached raster PNG in the temp directory,
+     * reusing existing non-empty cache files and publishing new renders via
+     * a unique sibling temp file and atomic rename().
+     *
+     * @param string $logoPath Path to the source SVG emblem.
+     * @param string|null $cacheDir Optional cache directory (defaults to sys_get_temp_dir()).
+     * @param callable|null $rasterizer Optional callback fn(string $svgPath, string $tmpWritePath): bool
+     *                                  for rasterizing the SVG into the temporary write path.
+     * @return string|null Path to a valid cached PNG file, or null if rasterization is unavailable or fails.
+     */
+    private function resolveCachedSvgEmblemPng(
+        string $logoPath,
+        ?string $cacheDir = null,
+        ?callable $rasterizer = null
+    ): ?string {
+        $dir = $cacheDir ?? sys_get_temp_dir();
+        clearstatcache(true, $logoPath);
+        $mtime = @filemtime($logoPath);
+        $tempPng = rtrim($dir, '/\\') . '/logo_raster_' . md5($logoPath . ($mtime !== false ? (string)$mtime : '')) . '.png';
+
+        clearstatcache(true, $tempPng);
+        $existingSize = is_file($tempPng) ? @filesize($tempPng) : false;
+        if ($existingSize !== false && $existingSize > 0) {
+            return $tempPng;
+        }
+
+        if ($rasterizer === null) {
+            if (!extension_loaded('imagick') || !class_exists(\Imagick::class)) {
+                return null;
+            }
+            $rasterizer = static function (string $svgPath, string $tmpWritePath): bool {
+                $imLogo = new \Imagick();
+                try {
+                    $imLogo->setBackgroundColor(new \ImagickPixel('transparent'));
+                    $imLogo->readImage($svgPath);
+                    $imLogo->setImageFormat('png32');
+                    return $imLogo->writeImage('png32:' . $tmpWritePath);
+                } finally {
+                    $imLogo->clear();
+                    $imLogo->destroy();
+                }
+            };
+        }
+
+        $tmpWritePath = null;
+        try {
+            $tmpWritePath = $tempPng . '.' . bin2hex(random_bytes(8)) . '.tmp';
+            $written = $rasterizer($logoPath, $tmpWritePath);
+            clearstatcache(true, $tmpWritePath);
+            $tmpSize = is_file($tmpWritePath) ? @filesize($tmpWritePath) : false;
+            if ($written !== false && $tmpSize !== false && $tmpSize > 0) {
+                if (@rename($tmpWritePath, $tempPng)) {
+                    clearstatcache(true, $tempPng);
+                    $finalSize = is_file($tempPng) ? @filesize($tempPng) : false;
+                    if ($finalSize !== false && $finalSize > 0) {
+                        return $tempPng;
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // Fall through to cleanup and null return so the caller throws RuntimeException.
+        } finally {
+            if ($tmpWritePath !== null && is_file($tmpWritePath)) {
+                @unlink($tmpWritePath);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Applies custom outer and inner finder-pattern eye colors to non-compact SVG QR output.
+     *
+     * Expects SvgWriter output generated with ['compact' => false] so individual modules are
+     * represented as <use x="..." y="..." xlink:href="#block"/> elements referencing <rect id="block"/>.
+     *
+     * @param string $svgContent Rendered SVG markup.
+     * @param array $options Normalized QR rendering options containing eyeOuter and/or eyeInner.
+     * @return string SVG markup with custom eye block definitions and finder-pattern references.
+     */
+    private function applySvgCustomEyes(string $svgContent, array $options): string {
+        $eyeOuter = !empty($options['eyeOuter']) ? '#' . ltrim((string)$options['eyeOuter'], '#') : '';
+        $eyeInner = !empty($options['eyeInner']) ? '#' . ltrim((string)$options['eyeInner'], '#') : '';
+        if ($eyeOuter === '' && $eyeInner === '') {
+            return $svgContent;
+        }
+
+        if (!preg_match('/<rect\b[^>]*\bid=["\']block["\'][^>]*\/?>/i', $svgContent, $blockMatch)) {
+            return $svgContent;
+        }
+        $blockTag = $blockMatch[0];
+        if (!preg_match('/\bwidth=["\']\s*([\d.]+)\s*["\']/i', $blockTag, $wMatch)) {
+            return $svgContent;
+        }
+        $blockSize = (float)$wMatch[1];
+        if ($blockSize <= 0.0) {
+            return $svgContent;
+        }
+
+        if (!preg_match_all(
+            '/<use\b[^>]*\bx=["\']\s*([-+]?\d+(?:\.\d+)?)\s*["\'][^>]*\by=["\']\s*([-+]?\d+(?:\.\d+)?)\s*["\'][^>]*\b(?:xlink:)?href=["\']#block["\'][^>]*\/?>/i',
+            $svgContent,
+            $useMatches,
+            PREG_SET_ORDER
+        ) || empty($useMatches)) {
+            return $svgContent;
+        }
+
+        $minX = INF;
+        $maxX = -INF;
+        $minY = INF;
+        $maxY = -INF;
+        foreach ($useMatches as $m) {
+            $x = (float)$m[1];
+            $y = (float)$m[2];
+            if ($x < $minX) $minX = $x;
+            if ($x > $maxX) $maxX = $x;
+            if ($y < $minY) $minY = $y;
+            if ($y > $maxY) $maxY = $y;
+        }
+
+        $N = max(21, (int)round(($maxX - $minX) / $blockSize) + 1);
+
+        $extraDefs = '';
+        $cloneBlockDef = function (string $newId, string $fillColor) use ($blockTag): string {
+            $cloned = preg_replace('/\bid=["\']block["\']/i', 'id="' . $newId . '"', $blockTag, 1);
+            if (preg_match('/\bfill=["\'][^"\']*["\']/i', $cloned)) {
+                $cloned = preg_replace('/\bfill=["\'][^"\']*["\']/i', 'fill="' . $fillColor . '"', $cloned, 1);
+            } else {
+                $cloned = preg_replace('/(\/?>)$/', ' fill="' . $fillColor . '"$1', $cloned, 1);
+            }
+            return $cloned;
+        };
+
+        if ($eyeOuter !== '') {
+            $extraDefs .= $cloneBlockDef('block-eye-outer', $eyeOuter);
+        }
+        if ($eyeInner !== '') {
+            $extraDefs .= $cloneBlockDef('block-eye-inner', $eyeInner);
+        }
+
+        $svgContent = preg_replace(
+            '/(<rect\b[^>]*\bid=["\']block["\'][^>]*\/?>)/i',
+            '$1' . $extraDefs,
+            $svgContent,
+            1
+        );
+
+        return preg_replace_callback(
+            '/<use\b[^>]*\b(?:xlink:)?href=["\']#block["\'][^>]*\/?>/i',
+            function (array $match) use ($minX, $minY, $blockSize, $N, $eyeOuter, $eyeInner): string {
+                $tag = $match[0];
+                if (
+                    !preg_match('/\bx=["\']\s*([-+]?\d+(?:\.\d+)?)\s*["\']/i', $tag, $xm) ||
+                    !preg_match('/\by=["\']\s*([-+]?\d+(?:\.\d+)?)\s*["\']/i', $tag, $ym)
+                ) {
+                    return $tag;
+                }
+                $col = (int)round(((float)$xm[1] - $minX) / $blockSize);
+                $row = (int)round(((float)$ym[1] - $minY) / $blockSize);
+                $role = $this->getEyeRole($row, $col, $N);
+                if ($role === 'outer' && $eyeOuter !== '') {
+                    return preg_replace('/(\b(?:xlink:)?href=["\'])#block(["\'])/i', '$1#block-eye-outer$2', $tag, 1);
+                }
+                if ($role === 'inner' && $eyeInner !== '') {
+                    return preg_replace('/(\b(?:xlink:)?href=["\'])#block(["\'])/i', '$1#block-eye-inner$2', $tag, 1);
+                }
+                return $tag;
+            },
+            $svgContent
+        );
     }
 
     /**
@@ -834,16 +1084,19 @@ class Qrcode {
             imagedestroy($rawIm);
         }
 
-        if (!$skipRasterStyling) {
-            $im = $this->applyRasterStyling($im, $options, $logoPath);
-        }
+        try {
+            if (!$skipRasterStyling) {
+                $im = $this->applyRasterStyling($im, $options, $logoPath);
+            }
 
-        $saved = match ($fileExt) {
-            'webp'        => function_exists('imagewebp') ? @imagewebp($im, $filename, 95) : @imagepng($im, $filename, 6),
-            'jpg', 'jpeg' => @imagejpeg($im, $filename, 95),
-            default       => @imagepng($im, $filename, 6)
-        };
-        imagedestroy($im);
+            $saved = match ($fileExt) {
+                'webp'        => function_exists('imagewebp') ? @imagewebp($im, $filename, 95) : @imagepng($im, $filename, 6),
+                'jpg', 'jpeg' => @imagejpeg($im, $filename, 95),
+                default       => @imagepng($im, $filename, 6)
+            };
+        } finally {
+            imagedestroy($im);
+        }
 
         if (!$saved) {
             throw new \RuntimeException("Failed to save final QR image to " . $filename);
@@ -870,7 +1123,8 @@ class Qrcode {
             $format = 'png';
         }
         if (!in_array($format, $allowedFormats, true)) {
-            $this->failure("Invalid image format requested.");
+            $msg = 'Invalid image format requested. Please select PNG, SVG, WebP, or JPEG.';
+            $this->failure($msg, false, ['format' => $msg]);
         }
 
         $fileExt = ($format === 'jpeg') ? 'jpg' : $format;
@@ -919,8 +1173,7 @@ class Qrcode {
                 }
 
                 if ($fileExt === 'svg') {
-                    $options['eyeOuter'] = '';
-                    $options['eyeInner'] = '';
+                    $hasCustomEyes = !empty($options['eyeOuter']) || !empty($options['eyeInner']);
                     $writer = new SvgWriter();
                     $qrCode = new EndroidQrCode(
                         data: $payload,
@@ -945,7 +1198,7 @@ class Qrcode {
                     }
 
                     $writerOptions = [];
-                    if (in_array($options['roundBlock'], ['shrink', 'dots', 'rounded'], true)) {
+                    if (in_array($options['roundBlock'], ['shrink', 'dots', 'rounded'], true) || $hasCustomEyes) {
                         $writerOptions['compact'] = false;
                     }
                     $result = !empty($writerOptions) ? $writer->write($qrCode, $logo, options: $writerOptions) : $writer->write($qrCode, $logo);
@@ -1023,6 +1276,10 @@ class Qrcode {
                         );
                     }
 
+                    if ($hasCustomEyes) {
+                        $svgContent = $this->applySvgCustomEyes($svgContent, $options);
+                    }
+
                     if ($options['logoShape'] === 'circle') {
                         $punchRadius = ($vbW * $options['logoScale'] / 2) + 6;
                         $punchDef = '<circle cx="' . $cx . '" cy="' . $cy . '" r="' . $punchRadius . '" fill="#' . $options['background'] . '"/>';
@@ -1068,10 +1325,10 @@ class Qrcode {
                     $this->saveRasterQrResult($result->getString(), $filename, $fileExt, $skipRasterStyling, $options, $logoPath);
                 }
             } catch (Throwable $e) {
-                $this->failure("Error generating QR code: " . $e->getMessage());
+                $this->failure(self::mapGenerationThrowableToUserMessage($e));
             }
         } else {
-            $this->failure("QR generator dependency is unavailable.");
+            $this->failure("QR generator dependency is unavailable. Please contact an administrator.");
         }
 
         $db = getDbInstance();
@@ -1317,10 +1574,22 @@ class Qrcode {
      * @param bool $async Whether to throw a RuntimeException instead of redirecting.
      * @return void
      */
-    private function failure(string $message, bool $async = false): void {
+    private function failure(string $message, bool $async = false, array $fieldErrors = []): void {
         $this->cleanupUploadedLogo();
         if ($async) {
             throw new \RuntimeException($message, 500);
+        }
+        if ($this->recoveryFormKey !== null && $this->recoveryRedirectUrl !== null && function_exists('flashFormRecovery')) {
+            $generalError = empty($fieldErrors) ? $message : null;
+            flashFormRecovery(
+                $this->recoveryFormKey,
+                $_POST ?? [],
+                $fieldErrors,
+                $this->recoveryActiveTab,
+                $generalError
+            );
+            header('Location: ' . $this->recoveryRedirectUrl);
+            exit();
         }
         withSessionWrite(function () use ($message) {
             $_SESSION['failure'] = $message;

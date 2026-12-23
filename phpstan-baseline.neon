@@ -1,0 +1,1153 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 3
+			path: src/bulk_action.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: src/change_password.php
+
+		-
+			message: '#^Parameter \#1 \$host of class MysqliDb constructor expects string\|null, array\<string, mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/config/config.php
+
+		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 1
+			path: src/config/config.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between non\-falsy\-string and '''' will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: src/config/config.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: src/download.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 6
+			path: src/dynamic_qrcode.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 6
+			path: src/dynamic_qrcodes.php
+
+		-
+			message: '#^Parameter \#3 \$columns of method MysqliDb\:\:get\(\) expects string, array\<int, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/dynamic_qrcodes.php
+
+		-
+			message: '#^Variable \$options might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/forms/filters.php
+
+		-
+			message: '#^Variable \$order_by might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/forms/filters.php
+
+		-
+			message: '#^Variable \$order_dir might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: src/forms/filters.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: src/forms/form_dynamic_add.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: src/forms/form_dynamic_edit.php
+
+		-
+			message: '#^Variable \$dynamic_qrcode might not be defined\.$#'
+			identifier: variable.undefined
+			count: 5
+			path: src/forms/form_dynamic_edit.php
+
+		-
+			message: '#^Variable \$edit might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/forms/form_dynamic_edit.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 4
+			path: src/forms/form_static_add.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: src/forms/form_static_edit.php
+
+		-
+			message: '#^Variable \$edit might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/forms/form_static_edit.php
+
+		-
+			message: '#^Variable \$static_qrcode might not be defined\.$#'
+			identifier: variable.undefined
+			count: 3
+			path: src/forms/form_static_edit.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: src/forms/form_users.php
+
+		-
+			message: '#^Variable \$edit might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/forms/form_users.php
+
+		-
+			message: '#^Variable \$user might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: src/forms/form_users.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 3
+			path: src/forms/qrcode_options.php
+
+		-
+			message: '#^Parameter \#1 \$options of function renderOwnerSelect expects array\{id\?\: string, selected\?\: int\|null, empty_label\?\: string, users\?\: array\<int, array\<string, mixed\>\>\|null, col_class\?\: string, label\?\: string, required\?\: bool, is_super\?\: bool, \.\.\.\}, array\{id\: non\-falsy\-string, selected\: string, empty_label\: ''All'', users\: mixed, col_class\: ''col\-sm\-3 col\-6'', preserve_unavailable\: false\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/forms/qrcode_options.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: src/forms/static/event.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 4
+			path: src/forms/table_dynamic.php
+
+		-
+			message: '#^Variable \$page might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/forms/table_dynamic.php
+
+		-
+			message: '#^Variable \$rows might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/forms/table_dynamic.php
+
+		-
+			message: '#^Variable \$total_pages might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/forms/table_dynamic.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 4
+			path: src/forms/table_static.php
+
+		-
+			message: '#^Variable \$page might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/forms/table_static.php
+
+		-
+			message: '#^Variable \$rows might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/forms/table_static.php
+
+		-
+			message: '#^Variable \$total_pages might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/forms/table_static.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: src/forms/table_users.php
+
+		-
+			message: '#^Variable \$page might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/forms/table_users.php
+
+		-
+			message: '#^Variable \$rows might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/forms/table_users.php
+
+		-
+			message: '#^Variable \$total_pages might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/forms/table_users.php
+
+		-
+			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/helpers/helpers.php
+
+		-
+			message: '#^Call to function is_string\(\) with non\-falsy\-string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/helpers/helpers.php
+
+		-
+			message: '#^Call to function method_exists\(\) with Throwable and ''getCode'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/helpers/helpers.php
+
+		-
+			message: '#^Comparison operation "\<" between 0 and int\<1, max\> is always true\.$#'
+			identifier: smaller.alwaysTrue
+			count: 1
+			path: src/helpers/helpers.php
+
+		-
+			message: '#^Comparison operation "\<\=" between int\<1, 32\> and 32 is always true\.$#'
+			identifier: smallerOrEqual.alwaysTrue
+			count: 1
+			path: src/helpers/helpers.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: src/helpers/helpers.php
+
+		-
+			message: '#^Negated boolean expression is always false\.$#'
+			identifier: booleanNot.alwaysFalse
+			count: 1
+			path: src/helpers/helpers.php
+
+		-
+			message: '#^Offset ''edit_url'' on array\{id\: int\|string, entity\: string, label\?\: string\|null, edit_url\: string, download_url\?\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/helpers/helpers.php
+
+		-
+			message: '#^Offset ''entity'' on array\{id\: int\|string, entity\: string, label\?\: string\|null, edit_url\: string, download_url\?\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/helpers/helpers.php
+
+		-
+			message: '#^Offset ''id'' on array\{id\: int\|string, entity\: string, label\?\: string\|null, edit_url\: string, download_url\?\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/helpers/helpers.php
+
+		-
+			message: '#^Offset ''label'' on array\{label\: string, allow_html\?\: bool, width\?\: string, class\?\: string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/helpers/helpers.php
+
+		-
+			message: '#^Offset ''label'' on array\{value\: string, label\: string, id\?\: string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/helpers/helpers.php
+
+		-
+			message: '#^Offset ''value'' on array\{value\: string, label\: string, id\?\: string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/helpers/helpers.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between int and '''' will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: src/helpers/helpers.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between int and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: src/helpers/helpers.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: src/helpers/helpers.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between array and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: src/helpers/helpers.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between int\<1, max\> and 0 will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: src/helpers/helpers.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/includes/assets.php
+
+		-
+			message: '#^Offset ''depends'' on array\{depends\: list\<string\>, styles\: list\<array\{href\: string, versioned\?\: bool\}\|string\>, scripts\: list\<array\{src\: string, versioned\?\: bool\}\|string\>\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/includes/assets.php
+
+		-
+			message: '#^Offset ''href'' on array\{href\: string, versioned\?\: bool\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/includes/assets.php
+
+		-
+			message: '#^Offset ''scripts'' on array\{depends\: list\<string\>, styles\: list\<array\{href\: string, versioned\?\: bool\}\|string\>, scripts\: list\<array\{src\: string, versioned\?\: bool\}\|string\>\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/includes/assets.php
+
+		-
+			message: '#^Offset ''src'' on array\{src\: string, versioned\?\: bool\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/includes/assets.php
+
+		-
+			message: '#^Offset ''styles'' on array\{depends\: list\<string\>, styles\: list\<array\{href\: string, versioned\?\: bool\}\|string\>, scripts\: list\<array\{src\: string, versioned\?\: bool\}\|string\>\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/includes/assets.php
+
+		-
+			message: '#^Parameter \#2 \$columns of method MysqliDb\:\:getOne\(\) expects string, array\<int, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/includes/auth_validate.php
+
+		-
+			message: '#^Offset ''tag'' on array\{channel\: string, is_nightly\: bool, version\: string, commit\: string, tag\: string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/includes/footer.php
+
+		-
+			message: '#^Offset ''tag'' on array\{channel\: string, is_nightly\: bool, version\: string, commit\: string, tag\: string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/includes/head.php
+
+		-
+			message: '#^Variable \$db might not be defined\.$#'
+			identifier: variable.undefined
+			count: 3
+			path: src/includes/search_order.php
+
+		-
+			message: '#^Constant CURRENT_PAGE not found\.$#'
+			identifier: constant.notFound
+			count: 4
+			path: src/includes/sidebar.php
+
+		-
+			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 2
+			path: src/index.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: src/index.php
+
+		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 1
+			path: src/lib/Database/MigrationManager.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: src/lib/DynamicQrcode/DynamicQrcode.php
+
+		-
+			message: '#^Method DynamicQrcode\:\:debug\(\) is unused\.$#'
+			identifier: method.unused
+			count: 1
+			path: src/lib/DynamicQrcode/DynamicQrcode.php
+
+		-
+			message: '#^Path in require_once\(\) "config/config\.php" is not a file or it does not exist\.$#'
+			identifier: requireOnce.fileNotFound
+			count: 1
+			path: src/lib/DynamicQrcode/DynamicQrcode.php
+
+		-
+			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 5
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Call to function is_array\(\) with non\-falsy\-string will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Call to function is_array\(\) with string\|null will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Call to function is_numeric\(\) with int will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 2
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Call to function is_object\(\) with array\|string will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Call to function is_object\(\) with string will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^If condition is always false\.$#'
+			identifier: if.alwaysFalse
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Invalid array key type array\<string, null\>\.$#'
+			identifier: offsetAccess.invalidOffset
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Left side of \|\| is always true\.$#'
+			identifier: booleanOr.leftAlwaysTrue
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Loose comparison using \=\= between ''DBNULL'' and ''0'' will always evaluate to false\.$#'
+			identifier: equal.alwaysFalse
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Loose comparison using \=\= between ''NULL''\|''string'' and ''array'' will always evaluate to false\.$#'
+			identifier: equal.alwaysFalse
+			count: 2
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Method MysqliDb\:\:_buildInsert\(\) should return bool but empty return statement found\.$#'
+			identifier: return.empty
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Method MysqliDb\:\:_buildInsert\(\) should return bool but returns int\<1, max\>\|string\.$#'
+			identifier: return.type
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Method MysqliDb\:\:_buildQuery\(\) should return bool\|mysqli_stmt but empty return statement found\.$#'
+			identifier: return.empty
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Method MysqliDb\:\:delete\(\) should return bool but empty return statement found\.$#'
+			identifier: return.empty
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Method MysqliDb\:\:getOne\(\) should return array but returns MysqliDb\.$#'
+			identifier: return.type
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Method MysqliDb\:\:getOne\(\) should return array but returns null\.$#'
+			identifier: return.type
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Method MysqliDb\:\:getSubQuery\(\) should return array but returns null\.$#'
+			identifier: return.type
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Method MysqliDb\:\:update\(\) should return bool but empty return statement found\.$#'
+			identifier: return.empty
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Offset ''fieldEnclosure'' on array\{fieldChar\: '';'', lineChar\: "\\n"\|"\\r\\n", linesToIgnore\: 1\} in isset\(\) does not exist\.$#'
+			identifier: isset.offset
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Offset ''lineStarting'' on array\{fieldChar\: '';'', lineChar\: "\\n"\|"\\r\\n", linesToIgnore\: 1\} in isset\(\) does not exist\.$#'
+			identifier: isset.offset
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Offset ''loadDataLocal'' on array\{fieldChar\: '';'', lineChar\: "\\n"\|"\\r\\n", linesToIgnore\: 1\} in isset\(\) does not exist\.$#'
+			identifier: isset.offset
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Offset ''rowTag'' on array\{linesToIgnore\: 0\} in isset\(\) does not exist\.$#'
+			identifier: isset.offset
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^PHPDoc tag @param has invalid value \(\[\[Type\]\] \$query \[\[Description\]\]\)\: Unexpected token "\[", expected type at offset 256 on line 8$#'
+			identifier: phpDoc.parseError
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^PHPDoc tag @param has invalid value \(string Variable value\)\: Unexpected token "Variable", expected variable at offset 99 on line 4$#'
+			identifier: phpDoc.parseError
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Parameter \#1 \$host of class MysqliDb constructor expects string\|null, array\<string, string\|true\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Property MysqliDb\:\:\$_lastInsertId \(int\) does not accept null\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Property MysqliDb\:\:\$_lastInsertId \(int\) does not accept string\|null\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Property MysqliDb\:\:\$_mapKey \(string\) does not accept null\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Property MysqliDb\:\:\$_query \(string\) does not accept null\.$#'
+			identifier: assign.propertyType
+			count: 2
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Property MysqliDb\:\:\$_transaction_in_progress \(bool\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Property MysqliDb\:\:\$_updateColumns \(array\) does not accept null\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Property MysqliDb\:\:\$count \(string\) does not accept default value of type int\.$#'
+			identifier: property.defaultValue
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Property MysqliDb\:\:\$count \(string\) does not accept int\.$#'
+			identifier: assign.propertyType
+			count: 2
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Property MysqliDb\:\:\$count \(string\) does not accept int\<1, max\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Property MysqliDb\:\:\$totalCount \(string\) does not accept default value of type int\.$#'
+			identifier: property.defaultValue
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Property MysqliDb\:\:\$totalCount \(string\) does not accept int\.$#'
+			identifier: assign.propertyType
+			count: 2
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Property MysqliDb\:\:\$totalCount \(string\) does not accept int\<1, max\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Right side of \|\| is always true\.$#'
+			identifier: booleanOr.rightAlwaysTrue
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Static property MysqliDb\:\:\$_instance \(MysqliDb\) in isset\(\) is not nullable\.$#'
+			identifier: isset.property
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between \(int\<min, \-1\>\|int\<1, max\>\|string\) and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Undefined variable\: \$prefix$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 8
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Variable \$caller in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.variable
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Variable \$numRows in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.variable
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Variable \$prefix in isset\(\) is never defined\.$#'
+			identifier: isset.variable
+			count: 1
+			path: src/lib/MysqliDb/MysqliDb.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: src/lib/Qrcode/AbstractQrcodeModel.php
+
+		-
+			message: '#^Path in require_once\(\) "config/config\.php" is not a file or it does not exist\.$#'
+			identifier: requireOnce.fileNotFound
+			count: 1
+			path: src/lib/Qrcode/AbstractQrcodeModel.php
+
+		-
+			message: '#^Call to function is_bool\(\) with int\|string will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 2
+			path: src/lib/Qrcode/Qrcode-endroid.php
+
+		-
+			message: '#^Comparison operation "\>" between float\<0\.1, 0\.9\> and 0 is always true\.$#'
+			identifier: greater.alwaysTrue
+			count: 1
+			path: src/lib/Qrcode/Qrcode-endroid.php
+
+		-
+			message: '#^Path in require_once\(\) "config/config\.php" is not a file or it does not exist\.$#'
+			identifier: requireOnce.fileNotFound
+			count: 1
+			path: src/lib/Qrcode/Qrcode-endroid.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between array and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: src/lib/Qrcode/Qrcode-endroid.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 1
+			path: src/lib/Qrcode/Qrcode-endroid.php
+
+		-
+			message: '#^Variable \$_POST on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: src/lib/Qrcode/Qrcode-endroid.php
+
+		-
+			message: '#^Variable \$useMatches in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 1
+			path: src/lib/Qrcode/Qrcode-endroid.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: src/lib/Qrcode/Qrcode.php
+
+		-
+			message: '#^Method Qrcode\:\:addLogo\(\) is unused\.$#'
+			identifier: method.unused
+			count: 1
+			path: src/lib/Qrcode/Qrcode.php
+
+		-
+			message: '#^Path in require_once\(\) "config/config\.php" is not a file or it does not exist\.$#'
+			identifier: requireOnce.fileNotFound
+			count: 1
+			path: src/lib/Qrcode/Qrcode.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between MysqliDb and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: src/lib/Qrcode/Qrcode.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between array and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: src/lib/Qrcode/Qrcode.php
+
+		-
+			message: '#^Variable \$_POST on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: src/lib/Qrcode/Qrcode.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 3
+			path: src/lib/StaticQrcode/StaticQrcode.php
+
+		-
+			message: '#^Method StaticQrcode\:\:debug\(\) is unused\.$#'
+			identifier: method.unused
+			count: 1
+			path: src/lib/StaticQrcode/StaticQrcode.php
+
+		-
+			message: '#^Method StaticQrcode\:\:requiredFieldsError\(\) is unused\.$#'
+			identifier: method.unused
+			count: 1
+			path: src/lib/StaticQrcode/StaticQrcode.php
+
+		-
+			message: '#^Path in require_once\(\) "config/config\.php" is not a file or it does not exist\.$#'
+			identifier: requireOnce.fileNotFound
+			count: 1
+			path: src/lib/StaticQrcode/StaticQrcode.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between non\-falsy\-string and '''' will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: src/lib/StaticQrcode/StaticQrcode.php
+
+		-
+			message: '#^Variable \$data might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/lib/StaticQrcode/StaticQrcode.php
+
+		-
+			message: '#^Variable \$displayEnd might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/lib/StaticQrcode/StaticQrcode.php
+
+		-
+			message: '#^Variable \$displayStart might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/lib/StaticQrcode/StaticQrcode.php
+
+		-
+			message: '#^Variable \$tmpEnd might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/lib/StaticQrcode/StaticQrcode.php
+
+		-
+			message: '#^Variable \$tmpStart might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/lib/StaticQrcode/StaticQrcode.php
+
+		-
+			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/lib/Users/Users.php
+
+		-
+			message: '#^Offset ''session_version'' on array\{username\: string, type\: ''admin''\|''super''\} in empty\(\) does not exist\.$#'
+			identifier: empty.offset
+			count: 1
+			path: src/lib/Users/Users.php
+
+		-
+			message: '#^Path in require_once\(\) "config/config\.php" is not a file or it does not exist\.$#'
+			identifier: requireOnce.fileNotFound
+			count: 1
+			path: src/lib/Users/Users.php
+
+		-
+			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/logout.php
+
+		-
+			message: '#^Parameter \#2 \$columns of method MysqliDb\:\:getOne\(\) expects string, array\<int, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/logout.php
+
+		-
+			message: '#^Parameter \#2 \$columns of method MysqliDb\:\:getOne\(\) expects string, array\<int, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/read.php
+
+		-
+			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/static_qrcode.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 8
+			path: src/static_qrcode.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 6
+			path: src/static_qrcodes.php
+
+		-
+			message: '#^Parameter \#3 \$columns of method MysqliDb\:\:get\(\) expects string, array\<int, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/static_qrcodes.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 4
+			path: src/user.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 6
+			path: src/users.php
+
+		-
+			message: '#^Parameter \#3 \$columns of method MysqliDb\:\:get\(\) expects string, array\<int, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/users.php
+
+		-
+			message: '#^Comparison operation "\>" between 0 and 0 is always false\.$#'
+			identifier: greater.alwaysFalse
+			count: 1
+			path: tests/AbstractQrcodeModelRbacTest.php
+
+		-
+			message: '#^Call to an undefined method DOMNameSpaceNode\|DOMNode\:\:getAttribute\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: tests/AssetRegistryTest.php
+
+		-
+			message: '#^Call to an undefined method DOMNameSpaceNode\|DOMNode\:\:hasAttribute\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: tests/AssetRegistryTest.php
+
+		-
+			message: '#^Comparison operation "\>" between 0 and 0 is always false\.$#'
+			identifier: greater.alwaysFalse
+			count: 1
+			path: tests/AuthHelpersTest.php
+
+		-
+			message: '#^Comparison operation "\>" between 0 and 0 is always false\.$#'
+			identifier: greater.alwaysFalse
+			count: 1
+			path: tests/BulkActionFeedbackTest.php
+
+		-
+			message: '#^Comparison operation "\>" between 0 and 0 is always false\.$#'
+			identifier: greater.alwaysFalse
+			count: 1
+			path: tests/ErrorPagesTest.php
+
+		-
+			message: '#^Call to an undefined method DOMNameSpaceNode\|DOMNode\:\:getAttribute\(\)\.$#'
+			identifier: method.notFound
+			count: 5
+			path: tests/FormAccessibilityTest.php
+
+		-
+			message: '#^Call to an undefined method DOMNameSpaceNode\|DOMNode\:\:hasAttribute\(\)\.$#'
+			identifier: method.notFound
+			count: 4
+			path: tests/FormAccessibilityTest.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 7
+			path: tests/FormAccessibilityTest.php
+
+		-
+			message: '#^Call to an undefined method DOMNameSpaceNode\|DOMNode\:\:getAttribute\(\)\.$#'
+			identifier: method.notFound
+			count: 5
+			path: tests/FormRecoveryPrgTest.php
+
+		-
+			message: '#^Comparison operation "\>" between 0 and 0 is always false\.$#'
+			identifier: greater.alwaysFalse
+			count: 1
+			path: tests/FormRecoveryPrgTest.php
+
+		-
+			message: '#^Call to an undefined method DOMNameSpaceNode\|DOMNode\:\:getAttribute\(\)\.$#'
+			identifier: method.notFound
+			count: 12
+			path: tests/ListingAccessibilityRenderTest.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 5
+			path: tests/ListingAccessibilityRenderTest.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 6
+			path: tests/NativePickerControlsTest.php
+
+		-
+			message: '#^Comparison operation "\>" between int\<1, max\> and 0 is always true\.$#'
+			identifier: greater.alwaysTrue
+			count: 2
+			path: tests/RasterQrStylingTest.php
+
+		-
+			message: '#^Comparison operation "\>" between 0 and 0 is always false\.$#'
+			identifier: greater.alwaysFalse
+			count: 1
+			path: tests/ReadRedirectFlushTest.php
+
+		-
+			message: '#^Comparison operation "\>" between 0 and 0 is always false\.$#'
+			identifier: greater.alwaysFalse
+			count: 1
+			path: tests/RememberMeCookieValidationTest.php
+
+		-
+			message: '#^Variable \$http_response_header on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: tests/RememberMeCookieValidationTest.php
+
+		-
+			message: '#^Call to an undefined method DOMNameSpaceNode\|DOMNode\:\:getAttribute\(\)\.$#'
+			identifier: method.notFound
+			count: 11
+			path: tests/StaticFormRenderTest.php
+
+		-
+			message: '#^Call to an undefined method DOMNameSpaceNode\|DOMNode\:\:hasAttribute\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: tests/StaticFormRenderTest.php
+
+		-
+			message: '#^Call to an undefined method DOMNode\:\:getAttribute\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: tests/StaticFormRenderTest.php
+
+		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: tests/StaticFormRenderTest.php
+
+		-
+			message: '#^Offset 1 on array\{list\<string\>, list\<non\-empty\-string\>\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: tests/StaticFormRenderTest.php
+
+		-
+			message: '#^Parameter \#1 \$array of function sort contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: tests/StaticFormRenderTest.php
+
+		-
+			message: '#^Comparison operation "\>" between 0 and 0 is always false\.$#'
+			identifier: greater.alwaysFalse
+			count: 1
+			path: tests/StaticPhoneSmsSkypeValidationTest.php
+
+		-
+			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 2
+			path: tests/dashboard_queries_test.php
+
+		-
+			message: '#^Call to function is_array\(\) with array\<mixed\> will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 2
+			path: tests/dashboard_queries_test.php
+
+		-
+			message: '#^Call to function in_array\(\) with arguments ''counter''\|''deferred''\|''fail_fast'', array\{''fail_fast'', ''counter'', ''deferred''\} and true will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: tests/helpers/test_harness.php
+
+		-
+			message: '#^Inner named functions are not supported by PHPStan\. Consider refactoring to an anonymous function, class method, or a top\-level\-defined function\. See issue \#165 \(https\://github\.com/phpstan/phpstan/issues/165\) for more details\.$#'
+			identifier: function.inner
+			count: 1
+			path: tests/helpers/test_harness.php
+
+		-
+			message: '#^Empty array passed to foreach\.$#'
+			identifier: foreach.emptyArray
+			count: 1
+			path: tests/pagination_test.php
+
+		-
+			message: '#^Offset 0 does not exist on array\{\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 2
+			path: tests/pagination_test.php
+
+		-
+			message: '#^Offset 1 does not exist on array\{\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: tests/pagination_test.php
+
+		-
+			message: '#^Parameter \#3 \$columns of method MysqliDb\:\:get\(\) expects string, array given\.$#'
+			identifier: argument.type
+			count: 2
+			path: tests/pagination_test.php
+
+		-
+			message: '#^Comparison operation "\>" between 0 and 0 is always false\.$#'
+			identifier: greater.alwaysFalse
+			count: 1
+			path: tests/svg_emblem_cache_test.php

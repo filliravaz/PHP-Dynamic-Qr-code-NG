@@ -34,19 +34,11 @@ use Endroid\QrCode\ErrorCorrectionLevel;
 use Endroid\QrCode\RoundBlockSizeMode;
 use Endroid\QrCode\Color\Color;
 use Endroid\QrCode\Writer\PngWriter;
+use Endroid\QrCode\Writer\SvgWriter;
 
-$passed = 0;
-$failed = 0;
+require_once __DIR__ . '/helpers/test_harness.php';
 
-function assertTrue(bool $cond, string $message): void {
-    global $passed, $failed;
-    if ($cond) {
-        $passed++;
-    } else {
-        $failed++;
-        fwrite(STDERR, "FAIL: {$message}\n");
-    }
-}
+testHarnessInit('counter', false);
 
 function rgbAt($im, int $x, int $y): array {
     $rgb = imagecolorat($im, $x, $y);
@@ -388,23 +380,77 @@ foreach (['circle', 'square', 'rounded', 'none'] as $logoShape) {
         imagedestroy($base);
     }
 
-    // Oversized >2000px logo should be skipped by dimension guard
+    // Oversized >2000px logo must throw RuntimeException BEFORE carving any center cutout
     $hugeLogoPath = $tmpDir . '/huge_logo.png';
     $hugeIm = imagecreatetruecolor(2001, 50);
     imagefilledrectangle($hugeIm, 0, 0, 2000, 49, imagecolorallocate($hugeIm, 255, 0, 255));
     imagepng($hugeIm, $hugeLogoPath);
     imagedestroy($hugeIm);
 
-    $base = renderBaseQr(300, RoundBlockSizeMode::Margin);
-    $styled = $apply->invoke($qrcode, $base, defaultOptions([
+    $baseControl = renderBaseQr(300, RoundBlockSizeMode::Margin);
+    $styledControl = $apply->invoke($qrcode, $baseControl, defaultOptions([
         'foreground' => '000000',
         'background' => 'ffffff',
         'logoShape' => 'square',
-    ]), $hugeLogoPath);
-    $cx = (int)round(imagesx($styled) / 2);
-    $cy = (int)round(imagesy($styled) / 2);
-    assertTrue(colorDist(rgbAt($styled, $cx, $cy), ['r' => 255, 'g' => 0, 'b' => 255]) > 100, 'Logo exceeding 2000px dimension limit must not be composited');
-    imagedestroy($styled);
+    ]), null);
+
+    $base = renderBaseQr(300, RoundBlockSizeMode::Margin);
+    $hugeThrew = false;
+    try {
+        $apply->invoke($qrcode, $base, defaultOptions([
+            'foreground' => '000000',
+            'background' => 'ffffff',
+            'logoShape' => 'square',
+        ]), $hugeLogoPath);
+    } catch (RuntimeException $e) {
+        $hugeThrew = str_contains($e->getMessage(), 'exceed the maximum allowed limit');
+    }
+    assertTrue($hugeThrew, 'Logo exceeding 2000px dimension limit must throw RuntimeException');
+
+    // Verify no center punchout was carved into $base (pixels must match no-logo styled control)
+    $centerMatchesControl = true;
+    $cx = (int)round(imagesx($base) / 2);
+    $cy = (int)round(imagesy($base) / 2);
+    for ($dy = -20; $dy <= 20; $dy += 4) {
+        for ($dx = -20; $dx <= 20; $dx += 4) {
+            if (colorDist(rgbAt($base, $cx + $dx, $cy + $dy), rgbAt($styledControl, $cx + $dx, $cy + $dy)) !== 0) {
+                $centerMatchesControl = false;
+                break 2;
+            }
+        }
+    }
+    assertTrue($centerMatchesControl, 'Oversized logo failure must not carve an empty center cutout into QR');
+    imagedestroy($base);
+
+    // Corrupt/unreadable logo must also throw RuntimeException BEFORE carving any center cutout
+    $corruptLogoPath = $tmpDir . '/corrupt_logo.png';
+    file_put_contents($corruptLogoPath, 'not-a-valid-png-file');
+
+    $baseCorrupt = renderBaseQr(300, RoundBlockSizeMode::Margin);
+    $corruptThrew = false;
+    try {
+        $apply->invoke($qrcode, $baseCorrupt, defaultOptions([
+            'foreground' => '000000',
+            'background' => 'ffffff',
+            'logoShape' => 'circle',
+        ]), $corruptLogoPath);
+    } catch (RuntimeException $e) {
+        $corruptThrew = str_contains($e->getMessage(), 'invalid or unreadable');
+    }
+    assertTrue($corruptThrew, 'Corrupt logo file must throw RuntimeException');
+
+    $corruptCenterMatches = true;
+    for ($dy = -20; $dy <= 20; $dy += 4) {
+        for ($dx = -20; $dx <= 20; $dx += 4) {
+            if (colorDist(rgbAt($baseCorrupt, $cx + $dx, $cy + $dy), rgbAt($styledControl, $cx + $dx, $cy + $dy)) !== 0) {
+                $corruptCenterMatches = false;
+                break 2;
+            }
+        }
+    }
+    assertTrue($corruptCenterMatches, 'Corrupt logo failure must not carve an empty center cutout into QR');
+    imagedestroy($baseCorrupt);
+    imagedestroy($styledControl);
 }
 
 // 8. Sub-quadratic runtime scaling check (300px vs 2000px)
@@ -582,11 +628,61 @@ foreach (['circle', 'square', 'rounded', 'none'] as $logoShape) {
     assertTrue($corruptGdThrew, 'Corrupt image bytes on GD path should throw RuntimeException');
 }
 
-// Cleanup temporary files
-foreach (glob($tmpDir . '/*') ?: [] as $f) {
-    @unlink($f);
-}
-@rmdir($tmpDir);
+// 10. SVG custom eye coloring (solid, gradient, and dots/rounded modes)
+{
+    $applySvgEyes = new ReflectionMethod(Qrcode::class, 'applySvgCustomEyes');
+    $applySvgEyes->setAccessible(true);
 
-echo "RasterQrStylingTest: {$passed} passed, {$failed} failed.\n";
-exit($failed > 0 ? 1 : 0);
+    $svgWriter = new SvgWriter();
+    $qrObj = new EndroidQrCode(
+        data: 'https://example.com/svg-custom-eyes',
+        encoding: new Encoding('UTF-8'),
+        errorCorrectionLevel: ErrorCorrectionLevel::High,
+        size: 300,
+        margin: 10,
+        roundBlockSizeMode: RoundBlockSizeMode::Margin,
+        foregroundColor: new Color(0, 0, 0),
+        backgroundColor: new Color(255, 255, 255)
+    );
+    $rawSvg = $svgWriter->write($qrObj, null, null, ['compact' => false])->getString();
+
+    // 10a. Solid foreground + custom outer & inner eye colors
+    $styledSvg = $applySvgEyes->invoke($qrcode, $rawSvg, defaultOptions([
+        'eyeOuter' => '0056b3',
+        'eyeInner' => '006e25',
+    ]));
+    assertTrue(str_contains($styledSvg, 'id="block-eye-outer"') && str_contains($styledSvg, 'fill="#0056b3"'), 'SVG custom eyes must define #block-eye-outer with outer eye color');
+    assertTrue(str_contains($styledSvg, 'id="block-eye-inner"') && str_contains($styledSvg, 'fill="#006e25"'), 'SVG custom eyes must define #block-eye-inner with inner eye color');
+    $outerUses = preg_match_all('/xlink:href="#block-eye-outer"/', $styledSvg);
+    $innerUses = preg_match_all('/xlink:href="#block-eye-inner"/', $styledSvg);
+    // 3 finder patterns: each outer ring has 7*7 - 5*5 = 24 dark modules (72 total); each inner 3x3 has 9 dark modules (27 total)
+    assertTrue($outerUses === 72, "SVG custom eyes must color exactly 72 outer ring modules, got {$outerUses}");
+    assertTrue($innerUses === 27, "SVG custom eyes must color exactly 27 inner center modules, got {$innerUses}");
+    assertTrue(preg_match('/xlink:href="#block"/', $styledSvg) === 1, 'SVG custom eyes must preserve body #block modules');
+
+    // 10b. Gradient foreground + custom eye colors (eyes must override url(#qr-grad))
+    $gradSvg = preg_replace('/fill="#000000"/', 'fill="url(#qr-grad)"', $rawSvg, 1);
+    $styledGradSvg = $applySvgEyes->invoke($qrcode, $gradSvg, defaultOptions([
+        'gradientType' => 'linear',
+        'eyeOuter' => 'cc0000',
+        'eyeInner' => '008800',
+    ]));
+    assertTrue(str_contains($styledGradSvg, 'id="block-eye-outer"') && str_contains($styledGradSvg, 'fill="#cc0000"'), 'SVG custom eyes with gradient must set solid #cc0000 on #block-eye-outer');
+    assertTrue(str_contains($styledGradSvg, 'id="block-eye-inner"') && str_contains($styledGradSvg, 'fill="#008800"'), 'SVG custom eyes with gradient must set solid #008800 on #block-eye-inner');
+    assertTrue(str_contains($styledGradSvg, 'fill="url(#qr-grad)"'), 'SVG custom eyes with gradient must preserve body gradient fill');
+
+    // 10c. Dots/rounded blocks + custom eye colors (rx/ry preserved on eye defs)
+    $dotsSvg = preg_replace('/(<rect id="block"[^>]*)\/>/', '$1 rx="6" ry="6"/>', $rawSvg, 1);
+    $styledDotsSvg = $applySvgEyes->invoke($qrcode, $dotsSvg, defaultOptions([
+        'roundBlock' => 'dots',
+        'eyeOuter' => '112233',
+        'eyeInner' => '445566',
+    ]));
+    assertTrue((bool)preg_match('/<rect id="block-eye-outer"[^>]*rx="6"[^>]*fill="#112233"|<rect id="block-eye-outer"[^>]*fill="#112233"[^>]*rx="6"/', $styledDotsSvg), 'SVG dots mode must preserve rx/ry on #block-eye-outer');
+    assertTrue((bool)preg_match('/<rect id="block-eye-inner"[^>]*rx="6"[^>]*fill="#445566"|<rect id="block-eye-inner"[^>]*fill="#445566"[^>]*rx="6"/', $styledDotsSvg), 'SVG dots mode must preserve rx/ry on #block-eye-inner');
+}
+
+// Cleanup temporary files
+removeDirectoryRecursive($tmpDir);
+
+finishCounterTests('RasterQrStylingTest');

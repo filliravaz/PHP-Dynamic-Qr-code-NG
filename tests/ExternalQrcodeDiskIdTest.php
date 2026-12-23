@@ -10,50 +10,9 @@
 declare(strict_types=1);
 
 $repoRoot = dirname(__DIR__);
-$passed = 0;
-$failed = 0;
+require_once __DIR__ . '/helpers/test_harness.php';
 
-function assertTrue(bool $condition, string $message): void {
-    global $passed, $failed;
-    if ($condition) {
-        $passed++;
-        echo "  [PASS] {$message}\n";
-    } else {
-        $failed++;
-        fwrite(STDERR, "  [FAIL] {$message}\n");
-    }
-}
-
-function assertSame(mixed $expected, mixed $actual, string $message): void {
-    $ok = ($expected === $actual);
-    if (!$ok) {
-        $message .= ' (expected: ' . var_export($expected, true) . ', actual: ' . var_export($actual, true) . ')';
-    }
-    assertTrue($ok, $message);
-}
-
-function removeDirectoryRecursive(string $dir): void {
-    if (!is_dir($dir)) {
-        return;
-    }
-    @chmod($dir, 0755);
-    $items = scandir($dir);
-    if ($items !== false) {
-        foreach ($items as $item) {
-            if ($item === '.' || $item === '..') {
-                continue;
-            }
-            $path = $dir . DIRECTORY_SEPARATOR . $item;
-            if (is_dir($path)) {
-                removeDirectoryRecursive($path);
-            } else {
-                @chmod($path, 0644);
-                @unlink($path);
-            }
-        }
-    }
-    @rmdir($dir);
-}
+testHarnessInit('counter', true);
 
 /**
  * Spawns an isolated PHP subprocess with a stubbed config/config.php, mock DB,
@@ -296,7 +255,7 @@ PHP
 );
 
 assertSame(0, $res3['exitCode'], 'Subprocess exited cleanly');
-assertSame('Failed to create QR code.', $res3['payload']['session']['failure'] ?? null, 'Failure flash message set on DB insert error');
+assertSame('Failed to create QR code.', $res3['payload']['session']['form_recovery_dynamic_add']['general_error'] ?? null, 'Failure flash message set on DB insert error');
 assertSame(['tenant_probe.png'], $res3['payload']['files'] ?? [], 'Newly written file unlinked; only pre-existing file remains');
 removeDirectoryRecursive($tmpDir3);
 
@@ -351,9 +310,8 @@ PHP
 );
 
 assertSame(0, $res5['exitCode'], 'Subprocess exited cleanly');
-assertSame('Failed to save QR code image.', $res5['payload']['session']['failure'] ?? null, 'Explicit failure when file_put_contents returns false');
+assertSame('Failed to save QR code image.', $res5['payload']['session']['form_recovery_dynamic_add']['general_error'] ?? null, 'Explicit failure when file_put_contents returns false');
 assertSame(0, count($res5['payload']['inserts'] ?? []), 'No DB insert attempted when file write fails');
 removeDirectoryRecursive($tmpDir5);
 
-echo "\nResults: {$passed} passed, {$failed} failed.\n";
-exit($failed > 0 ? 1 : 0);
+finishCounterTests("\nResults");

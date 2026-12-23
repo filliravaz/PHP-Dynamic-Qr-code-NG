@@ -75,21 +75,37 @@ class Users
     public function addUser(array $input_data): void
     {
         $allowedTypes = ['super', 'admin'];
+        $fieldErrors = [];
+
         if (empty($input_data['type']) || !in_array($input_data['type'], $allowedTypes, true)) {
-            $this->failure('Invalid user type.');
+            $fieldErrors['type'] = 'Please select a valid user type (Super admin or Admin).';
         }
 
         $username = trim((string)($input_data['username'] ?? ''));
-        if (!preg_match('/^[a-zA-Z0-9_\-\.]{3,50}$/', $username)) {
-            $this->failure('Username must be 3-50 characters and contain only letters, digits, dots, hyphens, and underscores.');
+        if ($username === '') {
+            $fieldErrors['username'] = 'Username is required.';
+        } elseif (!preg_match('/^[a-zA-Z0-9_\-\.]{3,50}$/', $username)) {
+            $fieldErrors['username'] = 'Username must be 3-50 characters and contain only letters, digits, dots, hyphens, and underscores.';
         }
 
         $password = (string)($input_data['password'] ?? '');
         if (strlen($password) < 8) {
-            $this->failure('Password must be at least 8 characters long.');
+            $fieldErrors['password'] = 'Password must be at least 8 characters long.';
         }
 
         $db = getDbInstance();
+
+        if (!isset($fieldErrors['username'])) {
+            $db->where('username', $username);
+            $db->get('users');
+            if ($db->count >= 1) {
+                $fieldErrors['username'] = 'Username already exists. Please choose a different username.';
+            }
+        }
+
+        if (!empty($fieldErrors)) {
+            $this->failureToForm('user_add', 'user.php', $input_data, $fieldErrors);
+        }
 
         $data_to_db["username"] = $username;
         $data_to_db['password'] = password_hash($password, PASSWORD_DEFAULT);
@@ -98,20 +114,13 @@ class Users
         $data_to_db["must_change_password"] = 1;
         $data_to_db["session_version"] = 1;
 
-        $db->where('username', $data_to_db['username']);
-        $db->get('users');
-
-        if ($db->count >= 1) {
-            $this->failure('Username already exists');
-        }
-
         $last_id = $db->insert('users', $data_to_db);
 
         if ($last_id) {
             $this->success('User added successfully');
         } else {
             error_log('Failed to add User: ' . $db->getLastError());
-            $this->failure('Failed to add User.');
+            $this->failureToForm('user_add', 'user.php', $input_data, [], 'Failed to add user. Please try again.');
         }
     }
     
@@ -130,27 +139,26 @@ class Users
             'id' => $userId,
             'edit' => 'true',
         ]);
-        $location = 'Location: user.php?' . $queryString;
+        $editRedirect = 'user.php?' . $queryString;
 
         $allowedTypes = ['super', 'admin'];
+        $fieldErrors = [];
         if (empty($input_data['type']) || !in_array($input_data['type'], $allowedTypes, true)) {
-            $this->failure('Invalid user type.', $location);
+            $fieldErrors['type'] = 'Please select a valid user type (Super admin or Admin).';
         }
 
         $username = trim((string)($input_data['username'] ?? ''));
-        if (!preg_match('/^[a-zA-Z0-9_\-\.]{3,50}$/', $username)) {
-            $this->failure('Username must be 3-50 characters and contain only letters, digits, dots, hyphens, and underscores.', $location);
+        if ($username === '') {
+            $fieldErrors['username'] = 'Username is required.';
+        } elseif (!preg_match('/^[a-zA-Z0-9_\-\.]{3,50}$/', $username)) {
+            $fieldErrors['username'] = 'Username must be 3-50 characters and contain only letters, digits, dots, hyphens, and underscores.';
+        }
+
+        if (!empty($input_data['password']) && strlen((string)$input_data['password']) < 8) {
+            $fieldErrors['password'] = 'Password must be at least 8 characters long.';
         }
 
         $db = getDbInstance();
-
-        $db->where('username', $username);
-        $db->where('id', $userId, '!=');
-        $row = $db->getOne('users');
-
-        if (!empty($row['username'])) {
-            $this->failure('Username already exists', $location);
-        }
 
         $db->where('id', $userId);
         $currentUser = $db->getOne('users');
@@ -158,12 +166,25 @@ class Users
             $this->failure('User not found.');
         }
 
+        if (!isset($fieldErrors['username'])) {
+            $db->where('username', $username);
+            $db->where('id', $userId, '!=');
+            $row = $db->getOne('users');
+            if (!empty($row['username'])) {
+                $fieldErrors['username'] = 'Username already exists. Please choose a different username.';
+            }
+        }
+
         // SEC-04: Prevent self-demotion
-        $isDemotingSuper = (($currentUser['type'] ?? '') === 'super' && $input_data['type'] !== 'super');
+        $isDemotingSuper = (!isset($fieldErrors['type']) && ($currentUser['type'] ?? '') === 'super' && $input_data['type'] !== 'super');
         if ($isDemotingSuper) {
             if (isset($_SESSION['user_id']) && (int)$_SESSION['user_id'] === $userId) {
-                $this->failure('You cannot demote your own account.', $location);
+                $fieldErrors['type'] = 'You cannot demote your own account.';
             }
+        }
+
+        if (!empty($fieldErrors)) {
+            $this->failureToForm('user_edit', $editRedirect, $input_data, $fieldErrors);
         }
 
         $data_to_db["username"] = $username;
@@ -188,7 +209,7 @@ class Users
         if (!empty($input_data['password'])) {
             $newPassword = (string)$input_data['password'];
             if (strlen($newPassword) < 8) {
-                $this->failure('Password must be at least 8 characters long.', $location);
+                $this->failureToForm('user_edit', $editRedirect, $input_data, ['password' => 'Password must be at least 8 characters long.']);
             }
 
             $isSamePassword = (!empty($currentUser['password']) && password_verify($newPassword, $currentUser['password']));
@@ -222,7 +243,7 @@ class Users
             $superCount = $db->getValue('users', 'count(*)');
             if ($superCount === null || (int)$superCount <= 1) {
                 $db->rollback();
-                $this->failure('Cannot demote the last superadmin account.', $location);
+                $this->failureToForm('user_edit', $editRedirect, $input_data, ['type' => 'Cannot demote the last superadmin account.']);
             }
         }
 
@@ -242,7 +263,7 @@ class Users
                 $db->rollback();
             }
             error_log('Failed to update User: ' . $db->getLastError());
-            $this->failure('Failed to update User.');
+            $this->failureToForm('user_edit', $editRedirect, $input_data, [], 'Failed to update user. Please try again.');
         }
     }
     
@@ -309,6 +330,28 @@ class Users
         }
     }
     
+    /**
+     * Flash PRG form recovery payload (passwords automatically stripped) and redirect to user form.
+     *
+     * @param string                $formKey      Logical form key ('user_add' or 'user_edit').
+     * @param string                $redirectUrl  Target form URL.
+     * @param array<string, mixed>  $oldInput     Submitted form input to preserve.
+     * @param array<string, string> $fieldErrors  Field-level validation errors.
+     * @param string|null           $generalError Optional general error message.
+     * @return never
+     */
+    private function failureToForm(
+        string $formKey,
+        string $redirectUrl,
+        array $oldInput,
+        array $fieldErrors = [],
+        ?string $generalError = null
+    ): void {
+        flashFormRecovery($formKey, $oldInput, $fieldErrors, null, $generalError, false);
+        header('Location: ' . $redirectUrl);
+        exit();
+    }
+
     /**
      * Set failure flash message and redirect.
      *

@@ -1,9 +1,7 @@
 FROM php:8.5-apache@sha256:256c25149bca6639f538ece3c5dda90684409227dec546b87ca174950569b8f1
 
-# Download script to install PHP extensions and dependencies
-ADD https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/
-
-RUN chmod +x /usr/local/bin/install-php-extensions
+# Copy digest-pinned script to install PHP extensions and dependencies
+COPY --from=mlocati/php-extension-installer@sha256:584fcc217b94a10187367552f6571cd8680ee4bf22bd752f1087a7d55e35e7de /usr/bin/install-php-extensions /usr/local/bin/
 
 RUN DEBIAN_FRONTEND=noninteractive apt-get update -q \
     && DEBIAN_FRONTEND=noninteractive apt-get upgrade -qq -y \
@@ -34,7 +32,7 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update -q \
     " \
     && install-php-extensions $PHP_EXTENSIONS \
     && rm -f /usr/local/etc/php/conf.d/*pdo_sqlite*.ini \
-    && a2enmod rewrite headers \
+    && a2enmod rewrite headers deflate expires \
     && sed -ri -e 's!AllowOverride None!AllowOverride All!g' /etc/apache2/apache2.conf \
     && echo "LimitRequestBody 10485760" > /etc/apache2/conf-available/limits.conf \
     && a2enconf limits \

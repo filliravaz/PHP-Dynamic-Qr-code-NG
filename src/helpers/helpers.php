@@ -135,6 +135,271 @@ function consumeFlashMessages(array $keys = ['success', 'failure', 'info']): arr
 }
 
 /**
+ * Strip sensitive and non-scalar values before storing form recovery input in PHP session.
+ *
+ * Never persists passwords, CSRF tokens, or raw uploaded file binaries.
+ *
+ * @param array<string, mixed> $input Raw submitted form input (e.g. $_POST).
+ * @return array<string, string> Sanitized scalar values safe for session recovery.
+ */
+if (!function_exists('sanitizeFormRecoveryInput')) {
+function sanitizeFormRecoveryInput(array $input): array {
+	$sanitized = [];
+	$blockedKeys = [
+		'password',
+		'current_password',
+		'new_password',
+		'confirm_password',
+		'csrf_token',
+		'max_file_size',
+		'logo_file',
+	];
+
+	foreach ($input as $key => $value) {
+		if (!is_string($key) || $key === '') {
+			continue;
+		}
+		$lowerKey = strtolower($key);
+		if (
+			in_array($lowerKey, $blockedKeys, true) ||
+			strpos($lowerKey, 'password') !== false ||
+			strpos($lowerKey, 'csrf') !== false
+		) {
+			continue;
+		}
+		if (!is_scalar($value)) {
+			continue;
+		}
+		$strVal = (string)$value;
+		if (strlen($strVal) > 16384) {
+			$strVal = substr($strVal, 0, 16384);
+		}
+		$sanitized[$key] = $strVal;
+	}
+
+	return $sanitized;
+}
+}
+
+/**
+ * Persist a one-time PRG form recovery payload in PHP session using withSessionWrite().
+ *
+ * @param string                    $formKey            Logical form identifier (e.g. 'static_add', 'dynamic_add', 'user_add').
+ * @param array<string, mixed>      $oldInput           Submitted input to restore (sensitive keys are stripped automatically).
+ * @param array<string, string>     $fieldErrors        Map of field name => plain-language error message.
+ * @param string|null               $activeTab          Optional active tab slug (e.g. 'vcard', 'event', 'sepa').
+ * @param string|null               $generalError       Optional top-level general error message.
+ * @param bool|null                 $logoReattachNotice Explicit logo re-attach notice flag; auto-detected from $_FILES when null.
+ * @return void
+ */
+if (!function_exists('flashFormRecovery')) {
+function flashFormRecovery(
+	string $formKey,
+	array $oldInput = [],
+	array $fieldErrors = [],
+	?string $activeTab = null,
+	?string $generalError = null,
+	?bool $logoReattachNotice = null
+): void {
+	$cleanErrors = [];
+	foreach ($fieldErrors as $field => $message) {
+		if (!is_string($field) || $field === '') {
+			continue;
+		}
+		$trimmed = trim((string)$message);
+		if ($trimmed !== '') {
+			$cleanErrors[$field] = $trimmed;
+		}
+	}
+
+	$cleanGeneral = ($generalError !== null && trim($generalError) !== '') ? trim($generalError) : null;
+	$cleanTab = ($activeTab !== null && trim($activeTab) !== '') ? trim($activeTab) : null;
+
+	if ($logoReattachNotice === null) {
+		$logoReattachNotice = (
+			!isset($cleanErrors['logo_file']) &&
+			isset($_FILES['logo_file']) &&
+			is_array($_FILES['logo_file']) &&
+			isset($_FILES['logo_file']['error']) &&
+			(int)$_FILES['logo_file']['error'] !== UPLOAD_ERR_NO_FILE
+		);
+	}
+
+	$payload = [
+		'old_input' => sanitizeFormRecoveryInput($oldInput),
+		'field_errors' => $cleanErrors,
+		'active_tab' => $cleanTab,
+		'general_error' => $cleanGeneral,
+		'logo_reattach_notice' => (bool)$logoReattachNotice,
+	];
+
+	$sessionKey = 'form_recovery_' . preg_replace('/[^a-zA-Z0-9_]/', '_', $formKey);
+	withSessionWrite(function () use ($sessionKey, $payload): void {
+		$_SESSION[$sessionKey] = $payload;
+	});
+}
+}
+
+/**
+ * Consume and immediately clear a one-time PRG form recovery payload using consumeFlashMessages().
+ *
+ * @param string $formKey Logical form identifier matching flashFormRecovery().
+ * @return array{
+ *     old_input: array<string, string>,
+ *     field_errors: array<string, string>,
+ *     active_tab: ?string,
+ *     general_error: ?string,
+ *     logo_reattach_notice: bool
+ * }
+ */
+if (!function_exists('consumeFormRecovery')) {
+function consumeFormRecovery(string $formKey): array {
+	$default = [
+		'old_input' => [],
+		'field_errors' => [],
+		'active_tab' => null,
+		'general_error' => null,
+		'logo_reattach_notice' => false,
+	];
+
+	$sessionKey = 'form_recovery_' . preg_replace('/[^a-zA-Z0-9_]/', '_', $formKey);
+	$extracted = consumeFlashMessages([$sessionKey]);
+	if (!isset($extracted[$sessionKey]) || !is_array($extracted[$sessionKey])) {
+		return $default;
+	}
+
+	$raw = $extracted[$sessionKey];
+	return [
+		'old_input' => isset($raw['old_input']) && is_array($raw['old_input']) ? sanitizeFormRecoveryInput($raw['old_input']) : [],
+		'field_errors' => isset($raw['field_errors']) && is_array($raw['field_errors']) ? $raw['field_errors'] : [],
+		'active_tab' => isset($raw['active_tab']) && is_string($raw['active_tab']) && $raw['active_tab'] !== '' ? $raw['active_tab'] : null,
+		'general_error' => isset($raw['general_error']) && is_string($raw['general_error']) && trim($raw['general_error']) !== '' ? trim($raw['general_error']) : null,
+		'logo_reattach_notice' => !empty($raw['logo_reattach_notice']),
+	];
+}
+}
+
+/**
+ * Store or retrieve the active request's consumed form recovery payload for form rendering helpers.
+ *
+ * @param array<string, mixed>|null $recovery Pass an array to set, or null to read without modifying.
+ * @return array{
+ *     old_input: array<string, string>,
+ *     field_errors: array<string, string>,
+ *     active_tab: ?string,
+ *     general_error: ?string,
+ *     logo_reattach_notice: bool
+ * }
+ */
+if (!function_exists('activeFormRecovery')) {
+function activeFormRecovery(?array $recovery = null): array {
+	static $current = [
+		'old_input' => [],
+		'field_errors' => [],
+		'active_tab' => null,
+		'general_error' => null,
+		'logo_reattach_notice' => false,
+	];
+
+	if ($recovery !== null) {
+		$current = [
+			'old_input' => isset($recovery['old_input']) && is_array($recovery['old_input']) ? $recovery['old_input'] : [],
+			'field_errors' => isset($recovery['field_errors']) && is_array($recovery['field_errors']) ? $recovery['field_errors'] : [],
+			'active_tab' => isset($recovery['active_tab']) && is_string($recovery['active_tab']) ? $recovery['active_tab'] : null,
+			'general_error' => isset($recovery['general_error']) && is_string($recovery['general_error']) ? $recovery['general_error'] : null,
+			'logo_reattach_notice' => !empty($recovery['logo_reattach_notice']),
+		];
+	}
+
+	return $current;
+}
+}
+
+if (!function_exists('setActiveFormRecovery')) {
+function setActiveFormRecovery(array $recovery): void {
+	activeFormRecovery($recovery);
+}
+}
+
+if (!function_exists('resetActiveFormRecovery')) {
+function resetActiveFormRecovery(): void {
+	activeFormRecovery([
+		'old_input' => [],
+		'field_errors' => [],
+		'active_tab' => null,
+		'general_error' => null,
+		'logo_reattach_notice' => false,
+	]);
+}
+}
+
+if (!function_exists('oldInputValue')) {
+function oldInputValue(string $field, string $default = ''): string {
+	$recovery = activeFormRecovery();
+	if (array_key_exists($field, $recovery['old_input'])) {
+		return (string)$recovery['old_input'][$field];
+	}
+	return $default;
+}
+}
+
+if (!function_exists('getActiveFieldErrors')) {
+function getActiveFieldErrors(): array {
+	return activeFormRecovery()['field_errors'];
+}
+}
+
+if (!function_exists('hasActiveFieldError')) {
+function hasActiveFieldError(string $field): bool {
+	$errors = getActiveFieldErrors();
+	return isset($errors[$field]) && trim((string)$errors[$field]) !== '';
+}
+}
+
+if (!function_exists('getFormLogoReattachNoticeText')) {
+function getFormLogoReattachNoticeText(): string {
+	return 'Custom logo file could not be restored after redirect; please re-select a PNG, JPG, or WebP file under 5MB.';
+}
+}
+
+if (!function_exists('renderActiveFormRecoveryAlert')) {
+function renderActiveFormRecoveryAlert(string $actionPhrase = 'submitting the form'): string {
+	$recovery = activeFormRecovery();
+	if ($recovery === null) {
+		return '';
+	}
+
+	$messages = [];
+	if (!empty($recovery['general_error']) && is_string($recovery['general_error'])) {
+		$messages[] = $recovery['general_error'];
+	}
+	if (!empty($recovery['field_errors']) && is_array($recovery['field_errors'])) {
+		foreach ($recovery['field_errors'] as $msg) {
+			if (is_string($msg) && trim($msg) !== '') {
+				$messages[] = $msg;
+			}
+		}
+	}
+	if (!empty($recovery['logo_reattach_notice']) && empty($recovery['field_errors']['logo_file'])) {
+		$messages[] = getFormLogoReattachNoticeText();
+	}
+
+	if (empty($messages)) {
+		return '';
+	}
+
+	$count = count($messages);
+	$heading = 'Please fix ' . $count . ($count === 1 ? ' issue' : ' issues') . ' before ' . $actionPhrase;
+
+	return renderErrorSummaryAlert($messages, [], [], [
+		'heading' => $heading,
+		'dismissible' => true,
+		'class' => 'mb-3',
+	]);
+}
+}
+
+/**
  * Regenerate CSRF token in session and immediately release the session lock.
  */
 function regenerateCsrfToken() {
@@ -321,18 +586,46 @@ function isHttpsRequest() {
  * Clear Auth Cookie
  */
 function clearAuthCookie() {
-	$isSecure = isHttpsRequest();
-	$clearOptions = [
-		'expires' => time() - 3600,
-		'path' => '/',
-		'secure' => $isSecure,
-		'httponly' => true,
-		'samesite' => 'Lax'
-	];
+	if (!function_exists('getAuthCookieOptions')) {
+		require_once __DIR__ . '/auth_helpers.php';
+	}
+	$clearOptions = getAuthCookieOptions(time() - 3600);
 	unset($_COOKIE['series_id']);
 	unset($_COOKIE['remember_token']);
 	setcookie('series_id', '', $clearOptions);
 	setcookie('remember_token', '', $clearOptions);
+}
+
+/**
+ * Validate a remember-me cookie token (`series_id` or `remember_token`).
+ *
+ * Strictly requires a non-empty string containing only ASCII alphanumeric characters
+ * within the allowed length bounds. Returns null for arrays, booleans, empty strings,
+ * or malformed values so callers never pass boolean false (which MysqliDb binds as int 0)
+ * into database queries.
+ *
+ * Supports both current hex tokens (32-char series_id / 64-char remember_token from
+ * bin2hex(random_bytes(...))) and legacy pre-rotation alphanumeric tokens.
+ *
+ * @param mixed $value Raw cookie value (e.g. from $_COOKIE).
+ * @param int $minLength Minimum allowed token length.
+ * @param int $maxLength Maximum allowed token length.
+ * @return ?string The validated token string, or null if invalid.
+ */
+if (!function_exists('validateRememberMeCookieToken')) {
+function validateRememberMeCookieToken($value, int $minLength = 16, int $maxLength = 60): ?string {
+	if (!is_string($value)) {
+		return null;
+	}
+	$len = strlen($value);
+	if ($len < $minLength || $len > $maxLength) {
+		return null;
+	}
+	if (preg_match('/\A[A-Za-z0-9]+\z/', $value) !== 1) {
+		return null;
+	}
+	return $value;
+}
 }
 
 /**
@@ -1111,14 +1404,33 @@ function renderFormInput(string $scope, string $field, string $labelText, array 
     $labelClass = isset($options['label_class']) ? (string)$options['label_class'] : '';
     $labelAllowHtml = !empty($options['label_allow_html']);
 
+    $fieldErrors = getActiveFieldErrors();
+    $errorKey = isset($fieldErrors[$name]) ? $name : (isset($fieldErrors[$id]) ? $id : $name);
+    $hasError = isset($fieldErrors[$errorKey]) && trim((string)$fieldErrors[$errorKey]) !== '';
+    if ($hasError && strpos(' ' . $class . ' ', ' is-invalid ') === false) {
+        $class = trim($class . ' is-invalid');
+    }
+
     $attrs = [
         'type="' . htmlspecialchars($type, ENT_QUOTES, 'UTF-8') . '"',
         'id="' . htmlspecialchars($id, ENT_QUOTES, 'UTF-8') . '"',
         'name="' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '"',
     ];
 
-    if (array_key_exists('value', $options) && $options['value'] !== null) {
-        $attrs[] = 'value="' . htmlspecialchars((string)$options['value'], ENT_QUOTES, 'UTF-8') . '"';
+    $valueToRender = null;
+    if (strtolower($type) !== 'password') {
+        $oldInput = activeFormRecovery()['old_input'];
+        if (array_key_exists($name, $oldInput)) {
+            $valueToRender = (string)$oldInput[$name];
+        } elseif (array_key_exists('value', $options) && $options['value'] !== null) {
+            $valueToRender = (string)$options['value'];
+        }
+    } elseif (array_key_exists('value', $options) && $options['value'] !== null) {
+        $valueToRender = (string)$options['value'];
+    }
+
+    if ($valueToRender !== null) {
+        $attrs[] = 'value="' . htmlspecialchars($valueToRender, ENT_QUOTES, 'UTF-8') . '"';
     }
 
     if (array_key_exists('placeholder', $options) && $options['placeholder'] !== null) {
@@ -1138,8 +1450,11 @@ function renderFormInput(string $scope, string $field, string $labelText, array 
         $attrs[] = 'maxlength="' . htmlspecialchars((string)$options['maxlength'], ENT_QUOTES, 'UTF-8') . '"';
     }
 
-    if (!empty($options['required'])) {
+    $isRequired = !empty($options['required']);
+    if ($isRequired) {
         $attrs[] = 'required="required"';
+        $attrs[] = 'aria-required="true"';
+        $labelText = preg_replace('/\s*\*$/', '', $labelText);
     }
 
     if (isset($options['pattern']) && $options['pattern'] !== '') {
@@ -1148,6 +1463,11 @@ function renderFormInput(string $scope, string $field, string $labelText, array 
 
     if (isset($options['title']) && $options['title'] !== '') {
         $attrs[] = 'title="' . htmlspecialchars((string)$options['title'], ENT_QUOTES, 'UTF-8') . '"';
+    }
+
+    $validationAttrs = trim(renderFieldValidationAttrs($id, $fieldErrors, $errorKey));
+    if ($validationAttrs !== '') {
+        $attrs[] = $validationAttrs;
     }
 
     $inputHtml = '<input ' . implode(' ', $attrs) . '>';
@@ -1180,7 +1500,8 @@ function renderFormInput(string $scope, string $field, string $labelText, array 
         $controlHtml = $inputHtml;
     }
 
-    return renderFormLabel($id, $labelText, $labelClass, $labelAllowHtml) . "\n" . $controlHtml;
+    $feedbackHtml = renderFieldErrorFeedback($id, $fieldErrors, $errorKey);
+    return renderFormLabel($id, $labelText, $labelClass, $labelAllowHtml, $isRequired) . "\n" . $controlHtml . ($feedbackHtml !== '' ? "\n" . $feedbackHtml : '');
 }
 
 /**
@@ -1204,20 +1525,27 @@ function renderPhoneFieldPair(string $scope, array $options = []): string {
         ? (string)$options['col_class']
         : 'col-6 col-md-3';
     $countryLabel = isset($options['country_label']) && $options['country_label'] !== ''
-        ? (string)$options['country_label']
-        : 'Country Code *';
+        ? preg_replace('/\s*\*$/', '', (string)$options['country_label'])
+        : 'Country Code';
     $phoneLabel = isset($options['phone_label']) && $options['phone_label'] !== ''
-        ? (string)$options['phone_label']
-        : 'Phone number *';
+        ? preg_replace('/\s*\*$/', '', (string)$options['phone_label'])
+        : 'Phone number';
 
     $escapedColClass = htmlspecialchars($colClass, ENT_QUOTES, 'UTF-8');
     $countryCodeId = formScopedId($scope, 'country_code');
     $countryAutocomplete = validateWcagAutocomplete('tel-country-code');
+    $selectedCountryCode = oldInputValue('country_code', '');
+    $selectedCountryAttr = $selectedCountryCode !== ''
+        ? ' data-selected-value="' . htmlspecialchars($selectedCountryCode, ENT_QUOTES, 'UTF-8') . '"'
+        : '';
+    $fallbackCountryOption = $selectedCountryCode !== ''
+        ? '<option value="' . htmlspecialchars($selectedCountryCode, ENT_QUOTES, 'UTF-8') . '" selected>' . htmlspecialchars($selectedCountryCode, ENT_QUOTES, 'UTF-8') . '</option>'
+        : '';
 
     $countryColumn = '<div class="' . $escapedColClass . '">' . "\n"
         . '    <div class="form-group">' . "\n"
-        . '        ' . renderFormLabel($countryCodeId, $countryLabel) . "\n"
-        . '        <select id="' . htmlspecialchars($countryCodeId, ENT_QUOTES, 'UTF-8') . '" name="country_code" class="form-control" data-country-code-select="1" autocomplete="' . htmlspecialchars($countryAutocomplete, ENT_QUOTES, 'UTF-8') . '"></select>' . "\n"
+        . '        ' . renderFormLabel($countryCodeId, $countryLabel, '', false, true) . "\n"
+        . '        <select id="' . htmlspecialchars($countryCodeId, ENT_QUOTES, 'UTF-8') . '" name="country_code" class="form-control" data-country-code-select="1"' . $selectedCountryAttr . ' autocomplete="' . htmlspecialchars($countryAutocomplete, ENT_QUOTES, 'UTF-8') . '" required="required" aria-required="true">' . $fallbackCountryOption . '</select>' . "\n"
         . '    </div>' . "\n"
         . '</div>';
 
@@ -1226,6 +1554,7 @@ function renderPhoneFieldPair(string $scope, array $options = []): string {
         'value' => '',
         'placeholder' => '',
         'autocomplete' => 'tel-national',
+        'required' => true,
     ]);
 
     $phoneColumn = '<div class="' . $escapedColClass . '">' . "\n"
@@ -1265,6 +1594,10 @@ function renderRadioGroup(string $legendText, string $name, array $options, ?str
 
     $wrapperClass = $inline ? 'form-check form-check-inline' : 'form-check';
     $escapedName = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
+    $fieldErrors = getActiveFieldErrors();
+    $hasError = isset($fieldErrors[$name]) && trim((string)$fieldErrors[$name]) !== '';
+    $inputInvalidClass = $hasError ? ' is-invalid' : '';
+    $validationAttrs = renderFieldValidationAttrs($name, $fieldErrors, $name);
 
     foreach ($options as $option) {
         $val = (string)($option['value'] ?? '');
@@ -1277,12 +1610,17 @@ function renderRadioGroup(string $legendText, string $name, array $options, ?str
         $requiredAttr = $required ? ' required="required" aria-required="true"' : '';
 
         $html .= '        <div class="' . $wrapperClass . '">' . "\n";
-        $html .= '            <input class="form-check-input" type="radio" name="' . $escapedName . '" value="'
+        $html .= '            <input class="form-check-input' . $inputInvalidClass . '" type="radio" name="' . $escapedName . '" value="'
             . htmlspecialchars($val, ENT_QUOTES, 'UTF-8') . '" id="'
-            . htmlspecialchars($id, ENT_QUOTES, 'UTF-8') . '"' . $checkedAttr . $requiredAttr . '/>' . "\n";
+            . htmlspecialchars($id, ENT_QUOTES, 'UTF-8') . '"' . $checkedAttr . $requiredAttr . $validationAttrs . '/>' . "\n";
         $html .= '            <label class="form-check-label" for="' . htmlspecialchars($id, ENT_QUOTES, 'UTF-8') . '">'
             . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</label>' . "\n";
         $html .= '        </div>' . "\n";
+    }
+
+    $feedbackHtml = renderFieldErrorFeedback($name, $fieldErrors, $name);
+    if ($feedbackHtml !== '') {
+        $html .= '        ' . $feedbackHtml . "\n";
     }
 
     $html .= '    </div>' . "\n";
@@ -1693,9 +2031,11 @@ function renderErrorSummaryAlert(array $generalErrors, array $fieldErrors = [], 
         }
     }
 
-    $heading = $totalCount === 1
-        ? 'Please fix the following error:'
-        : sprintf('Please fix the following %d errors:', $totalCount);
+    $heading = isset($options['heading']) && trim((string)$options['heading']) !== ''
+        ? trim((string)$options['heading'])
+        : ($totalCount === 1
+            ? 'Please fix the following error:'
+            : sprintf('Please fix the following %d errors:', $totalCount));
 
     $html = '<div class="' . implode(' ', $classes) . '" role="alert">';
     if ($dismissible) {
@@ -1741,4 +2081,207 @@ function getBulkZipCompressionMethod(string $extension): int {
     }
 
     return ZipArchive::CM_DEFLATE;
+}
+
+/**
+ * Resolve the optional site-wide home or support link configured via ERROR_SUPPORT_URL
+ * and ERROR_SUPPORT_LABEL for public QR scan error pages.
+ *
+ * Accepts only safe http/https URLs (validated via isSafeRedirectUrl()) or valid mailto: addresses.
+ *
+ * @param string|null $urlOverride   Optional URL override (useful for testing).
+ * @param string|null $labelOverride Optional label override (useful for testing).
+ * @return array{url: string, label: string, external: bool}|null
+ */
+if (!function_exists('getErrorSupportLink')) {
+function getErrorSupportLink(?string $urlOverride = null, ?string $labelOverride = null): ?array {
+    if ($urlOverride !== null) {
+        $rawUrl = trim($urlOverride);
+    } elseif (defined('ERROR_SUPPORT_URL') && is_string(ERROR_SUPPORT_URL) && trim(ERROR_SUPPORT_URL) !== '') {
+        $rawUrl = trim(ERROR_SUPPORT_URL);
+    } else {
+        $envUrl = getenv('ERROR_SUPPORT_URL');
+        $rawUrl = is_string($envUrl) ? trim($envUrl) : '';
+    }
+
+    if ($rawUrl === '') {
+        return null;
+    }
+
+    $isExternal = false;
+    if (isSafeRedirectUrl($rawUrl)) {
+        $isExternal = true;
+    } elseif (preg_match('/^mailto:/i', $rawUrl) && !preg_match('/[\x00-\x20\x7f]/', $rawUrl)) {
+        $afterScheme = substr($rawUrl, 7);
+        $emailPart = explode('?', $afterScheme, 2)[0];
+        if (!filter_var($emailPart, FILTER_VALIDATE_EMAIL)) {
+            return null;
+        }
+    } else {
+        return null;
+    }
+
+    if ($labelOverride !== null) {
+        $rawLabel = trim($labelOverride);
+    } elseif (defined('ERROR_SUPPORT_LABEL') && is_string(ERROR_SUPPORT_LABEL) && trim(ERROR_SUPPORT_LABEL) !== '') {
+        $rawLabel = trim(ERROR_SUPPORT_LABEL);
+    } else {
+        $envLabel = getenv('ERROR_SUPPORT_LABEL');
+        $rawLabel = is_string($envLabel) ? trim($envLabel) : '';
+    }
+
+    $label = $rawLabel !== ''
+        ? $rawLabel
+        : (stripos($rawUrl, 'mailto:') === 0 ? 'Contact Support' : 'Visit Website');
+
+    return [
+        'url' => $rawUrl,
+        'label' => $label,
+        'external' => $isExternal,
+    ];
+}
+}
+
+/**
+ * Return a safe relative URL for reloading the current request on a "Try Again" button.
+ *
+ * Rejects absolute URLs, protocol-relative URLs, backslashes, and control characters.
+ *
+ * @param string $fallback Relative fallback URL when REQUEST_URI is unavailable or unsafe.
+ * @return string Safe relative URL.
+ */
+if (!function_exists('getSafeRetryUrl')) {
+function getSafeRetryUrl(string $fallback = 'read.php'): string {
+    $uri = $_SERVER['REQUEST_URI'] ?? '';
+    if (!is_string($uri) || $uri === '' || preg_match('/[\x00-\x1f\x7f\\\\]/', $uri)) {
+        return $fallback;
+    }
+    if (!str_starts_with($uri, '/') || str_starts_with($uri, '//')) {
+        return $fallback;
+    }
+
+    $parts = parse_url($uri);
+    if ($parts === false || isset($parts['scheme']) || isset($parts['host']) || empty($parts['path'])) {
+        return $fallback;
+    }
+    if (!str_starts_with($parts['path'], '/') || str_starts_with($parts['path'], '//')) {
+        return $fallback;
+    }
+
+    $safe = $parts['path'];
+    if (isset($parts['query']) && $parts['query'] !== '') {
+        $safe .= '?' . $parts['query'];
+    }
+
+    return $safe;
+}
+}
+
+/**
+ * Render the standalone responsive HTML5 error page markup without sending headers or exiting.
+ *
+ * @param int                 $statusCode HTTP status code (e.g. 400, 403, 404, 405).
+ * @param string              $title      Plain-language heading.
+ * @param string              $message    Short, user-friendly explanation.
+ * @param array<string,mixed> $options    Optional template settings:
+ *                                        - icon: 'link_off'|'not_found'|'alert'
+ *                                        - variant: 'warning'|'danger'|'info'
+ *                                        - status_text: short caption suffix (e.g. 'Disabled link')
+ *                                        - page_title: custom HTML <title>
+ *                                        - action_label: primary button text
+ *                                        - action_url: primary button href
+ *                                        - secondary_label: secondary button text
+ *                                        - secondary_url: secondary button href
+ *                                        - secondary_external: bool
+ *                                        - include_support_link: bool (append configured ERROR_SUPPORT_URL)
+ * @return string Complete HTML5 document.
+ */
+if (!function_exists('renderErrorPageHtml')) {
+function renderErrorPageHtml(int $statusCode, string $title, string $message, array $options = []): string {
+    $icon = isset($options['icon']) && in_array($options['icon'], ['link_off', 'not_found', 'alert'], true)
+        ? (string)$options['icon']
+        : 'alert';
+
+    $defaultVariant = $icon === 'link_off' ? 'warning' : ($icon === 'not_found' ? 'info' : 'danger');
+    $variant = isset($options['variant']) && in_array($options['variant'], ['warning', 'danger', 'info'], true)
+        ? (string)$options['variant']
+        : $defaultVariant;
+
+    $badgeMap = [
+        'warning' => 'error-badge--warning',
+        'danger'  => 'error-badge--danger',
+        'info'    => 'error-badge--info',
+    ];
+
+    $errorStatusCode = $statusCode;
+    $errorTitle = $title;
+    $errorMessage = $message;
+    $statusText = isset($options['status_text']) ? trim((string)$options['status_text']) : '';
+    $errorStatusCaption = $statusText !== ''
+        ? sprintf('Status %d · %s', $statusCode, $statusText)
+        : sprintf('Status %d', $statusCode);
+    $errorBadgeClass = $badgeMap[$variant];
+    $errorIcon = $icon;
+    $errorActionLabel = isset($options['action_label']) ? trim((string)$options['action_label']) : '';
+    $errorActionUrl = isset($options['action_url']) ? trim((string)$options['action_url']) : '';
+
+    $errorSecondaryLabel = isset($options['secondary_label']) ? trim((string)$options['secondary_label']) : null;
+    $errorSecondaryUrl = isset($options['secondary_url']) ? trim((string)$options['secondary_url']) : null;
+    $errorSecondaryExternal = !empty($options['secondary_external']);
+
+    if (($errorSecondaryUrl === null || $errorSecondaryUrl === '') && !empty($options['include_support_link'])) {
+        $supportLink = getErrorSupportLink();
+        if ($supportLink !== null) {
+            $errorSecondaryLabel = $supportLink['label'];
+            $errorSecondaryUrl = $supportLink['url'];
+            $errorSecondaryExternal = $supportLink['external'];
+        }
+    }
+
+    $errorPageTitle = isset($options['page_title']) && trim((string)$options['page_title']) !== ''
+        ? trim((string)$options['page_title'])
+        : 'QR Code Generator — ' . ($statusText !== '' ? $statusText : $title);
+    $errorCssHref = 'dist/css/error-page.css';
+
+    $templatePath = (defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__)) . '/includes/error_page.php';
+
+    ob_start();
+    include $templatePath;
+    return (string)ob_get_clean();
+}
+}
+
+/**
+ * Send HTTP error status headers, render the shared responsive HTML5 error page, and exit.
+ *
+ * @param int                 $statusCode HTTP status code (e.g. 400, 403, 404, 405).
+ * @param string              $title      Plain-language heading.
+ * @param string              $message    Short, user-friendly explanation.
+ * @param array<string,mixed> $options    Options passed to renderErrorPageHtml(), plus:
+ *                                        - headers: list<string> extra HTTP headers to send
+ *                                        - exit: bool (default true) whether to terminate execution
+ * @return void
+ */
+if (!function_exists('renderErrorPage')) {
+function renderErrorPage(int $statusCode, string $title, string $message, array $options = []): void {
+    http_response_code($statusCode);
+
+    if (!headers_sent()) {
+        header('Content-Type: text/html; charset=UTF-8');
+        header('Cache-Control: no-store, private');
+        if (!empty($options['headers']) && is_array($options['headers'])) {
+            foreach ($options['headers'] as $headerLine) {
+                if (is_string($headerLine) && trim($headerLine) !== '') {
+                    header($headerLine);
+                }
+            }
+        }
+    }
+
+    echo renderErrorPageHtml($statusCode, $title, $message, $options);
+
+    if (!array_key_exists('exit', $options) || $options['exit'] !== false) {
+        exit;
+    }
+}
 }

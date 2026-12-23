@@ -23,48 +23,38 @@ if (!function_exists('getPageAssetRegistry')) {
             'core' => [
                 'depends' => [],
                 'styles' => [
-                    'plugins/fontawesome-free/css/all.min.css',
-                    'dist/css/adminlte.min.css',
+                    ['href' => 'plugins/fontawesome-free/css/all.min.css', 'versioned' => true],
+                    ['href' => 'dist/css/alt/adminlte.core.min.css', 'versioned' => true],
+                    ['href' => 'dist/css/alt/adminlte.components.min.css', 'versioned' => true],
                     'https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700',
-                    'dist/css/custom.css',
+                    ['href' => 'dist/css/custom.css', 'versioned' => true],
                 ],
                 'scripts' => [
-                    'plugins/jquery/jquery.min.js',
-                    'plugins/bootstrap/js/bootstrap.bundle.min.js',
-                    'dist/js/adminlte.min.js',
+                    ['src' => 'plugins/jquery/jquery.min.js', 'versioned' => true],
+                    ['src' => 'plugins/bootstrap/js/bootstrap.bundle.min.js', 'versioned' => true],
+                    ['src' => 'dist/js/adminlte.min.js', 'versioned' => true],
                     ['src' => 'dist/js/custom.js', 'versioned' => true],
                 ],
+            ],
+            'extra-components' => [
+                'depends' => ['core'],
+                'styles' => [
+                    ['href' => 'dist/css/alt/adminlte.extra-components.min.css', 'versioned' => true],
+                ],
+                'scripts' => [],
+            ],
+            'auth-pages' => [
+                'depends' => ['core'],
+                'styles' => [
+                    ['href' => 'dist/css/alt/adminlte.pages.min.css', 'versioned' => true],
+                ],
+                'scripts' => [],
             ],
             'validation' => [
                 'depends' => ['core'],
                 'styles' => [],
                 'scripts' => [
-                    'plugins/jquery-validation/jquery.validate.min.js',
-                ],
-            ],
-            'colorpicker' => [
-                'depends' => ['core'],
-                'styles' => [
-                    'plugins/bootstrap-colorpicker/css/bootstrap-colorpicker.min.css',
-                ],
-                'scripts' => [
-                    'plugins/bootstrap-colorpicker/js/bootstrap-colorpicker.min.js',
-                ],
-            ],
-            'moment' => [
-                'depends' => ['core'],
-                'styles' => [],
-                'scripts' => [
-                    'plugins/moment/moment.min.js',
-                ],
-            ],
-            'daterangepicker' => [
-                'depends' => ['core', 'moment'],
-                'styles' => [
-                    'plugins/daterangepicker/daterangepicker.css',
-                ],
-                'scripts' => [
-                    'plugins/daterangepicker/daterangepicker.js',
+                    ['src' => 'plugins/jquery-validation/jquery.validate.min.js', 'versioned' => true],
                 ],
             ],
         ];
@@ -156,6 +146,18 @@ if (!function_exists('resolvePageAssets')) {
                 }
             }
         }
+
+        // Ensure dist/css/custom.css always loads last so application overrides win the cascade.
+        $orderedStyles = [];
+        $deferredStyles = [];
+        foreach ($styles as $href) {
+            if ((string)parse_url($href, PHP_URL_PATH) === 'dist/css/custom.css') {
+                $deferredStyles[] = $href;
+            } else {
+                $orderedStyles[] = $href;
+            }
+        }
+        $styles = array_merge($orderedStyles, $deferredStyles);
 
         return [
             'styles' => $styles,

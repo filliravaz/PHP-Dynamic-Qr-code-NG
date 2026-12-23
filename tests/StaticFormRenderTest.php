@@ -19,25 +19,13 @@
 
 declare(strict_types=1);
 
-$repoRoot = dirname(__DIR__);
-$srcDir = $repoRoot . '/src';
+require_once __DIR__ . '/helpers/test_harness.php';
 
-if (!defined('BASE_PATH')) {
-    define('BASE_PATH', $srcDir);
-}
+testHarnessInit('deferred');
+$srcDir = bootstrapTestBasePath();
+defineTestCsrfTokenStub('test_csrf_token_12345');
 
-if (!function_exists('getCsrfToken')) {
-    function getCsrfToken(): string
-    {
-        return 'test_csrf_token_12345';
-    }
-}
-
-$phpErrors = [];
-set_error_handler(function (int $severity, string $message, string $file, int $line) use (&$phpErrors): bool {
-    $phpErrors[] = sprintf('[%d] %s in %s:%d', $severity, $message, $file, $line);
-    return true;
-});
+startPhpErrorCapture();
 
 $_SESSION = [
     'type' => 'super',
@@ -52,21 +40,14 @@ ob_start();
 include BASE_PATH . '/forms/form_static_add.php';
 $html = ob_get_clean();
 
-restore_error_handler();
+$phpErrors = stopPhpErrorCapture();
 
-$failures = [];
-$assert = function (bool $condition, string $message) use (&$failures): void {
-    if (!$condition) {
-        $failures[] = $message;
-    }
-};
-
-$assert(count($phpErrors) === 0, 'Expected 0 PHP warnings/notices, got: ' . implode('; ', $phpErrors));
-$assert(is_string($html) && strlen($html) > 0, 'Rendered HTML must be non-empty');
+assertTrue(count($phpErrors) === 0, 'Expected 0 PHP warnings/notices, got: ' . implode('; ', $phpErrors));
+assertTrue(is_string($html) && strlen($html) > 0, 'Rendered HTML must be non-empty');
 
 // 0. Initial HTML payload size under 50 KB (51,200 bytes)
 $initialPayloadBytes = strlen($html);
-$assert(
+assertTrue(
     $initialPayloadBytes < 51200,
     "Expected initial form_static_add.php HTML payload under 51,200 bytes (50 KB), got {$initialPayloadBytes} bytes"
 );
@@ -78,42 +59,42 @@ $xpath = new DOMXPath($dom);
 
 // 1. Exactly 1 #static_form
 $forms = $xpath->query('//form[@id="static_form"]');
-$assert($forms->length === 1, 'Expected 1 #static_form, found ' . $forms->length);
+assertTrue($forms->length === 1, 'Expected 1 #static_form, found ' . $forms->length);
 if ($forms->length === 1) {
     $action = $forms->item(0)->getAttribute('action');
-    $assert($action === 'static_qrcode.php?type=text', 'Expected default form action "static_qrcode.php?type=text", got "' . $action . '"');
+    assertTrue($action === 'static_qrcode.php?type=text', 'Expected default form action "static_qrcode.php?type=text", got "' . $action . '"');
 }
 
 $allForms = $xpath->query('//form');
-$assert($allForms->length === 1, 'Expected 1 total <form> element, found ' . $allForms->length);
+assertTrue($allForms->length === 1, 'Expected 1 total <form> element, found ' . $allForms->length);
 
 // 2. Exactly 1 csrf_token input
 $csrfInputs = $xpath->query('//input[@name="csrf_token"]');
-$assert($csrfInputs->length === 1, 'Expected 1 csrf_token input, found ' . $csrfInputs->length);
+assertTrue($csrfInputs->length === 1, 'Expected 1 csrf_token input, found ' . $csrfInputs->length);
 
 // 3. Exactly 5 .my-colorpicker2 containers
 $colorpickers = $xpath->query('//*[contains(concat(" ", normalize-space(@class), " "), " my-colorpicker2 ")]');
-$assert($colorpickers->length === 5, 'Expected 5 .my-colorpicker2 containers, found ' . $colorpickers->length);
+assertTrue($colorpickers->length === 5, 'Expected 5 .my-colorpicker2 containers, found ' . $colorpickers->length);
 
 // 4. Exactly 13 preset logo <img> tags
 $presetImgs = $xpath->query('//img');
-$assert($presetImgs->length === 13, 'Expected 13 preset <img> tags, found ' . $presetImgs->length);
+assertTrue($presetImgs->length === 13, 'Expected 13 preset <img> tags, found ' . $presetImgs->length);
 
 // 5. Exactly 1 #country-code-options <template> with options inside
 $templates = $xpath->query('//template[@id="country-code-options"]');
-$assert($templates->length === 1, 'Expected 1 #country-code-options template, found ' . $templates->length);
+assertTrue($templates->length === 1, 'Expected 1 #country-code-options template, found ' . $templates->length);
 if ($templates->length === 1) {
     $templateOptions = $xpath->query('.//option', $templates->item(0));
-    $assert($templateOptions->length > 100, 'Expected >100 country code <option> elements in #country-code-options, found ' . $templateOptions->length);
+    assertTrue($templateOptions->length > 100, 'Expected >100 country code <option> elements in #country-code-options, found ' . $templateOptions->length);
 }
 
 // 6. 0 data-country-code-select selects in initial render (phone, sms, whatsapp are lazy-loaded)
 $ccSelects = $xpath->query('//select[@data-country-code-select="1"]');
-$assert($ccSelects->length === 0, 'Expected 0 select[data-country-code-select="1"] elements in initial render, found ' . $ccSelects->length);
+assertTrue($ccSelects->length === 0, 'Expected 0 select[data-country-code-select="1"] elements in initial render, found ' . $ccSelects->length);
 
 // 7. 1 loaded & enabled pane fieldset (#text) and 21 unloaded empty disabled pane fieldsets
 $paneFieldsets = $xpath->query('//div[contains(concat(" ", normalize-space(@class), " "), " tab-content ")]/div[contains(concat(" ", normalize-space(@class), " "), " tab-pane ")]/fieldset');
-$assert($paneFieldsets->length === 22, 'Expected 22 pane <fieldset> elements, found ' . $paneFieldsets->length);
+assertTrue($paneFieldsets->length === 22, 'Expected 22 pane <fieldset> elements, found ' . $paneFieldsets->length);
 $enabledCount = 0;
 $disabledCount = 0;
 $loadedCount = 0;
@@ -125,15 +106,15 @@ foreach ($paneFieldsets as $fs) {
     $isDisabled = $fs->hasAttribute('disabled');
     $childElements = $xpath->query('./*', $fs);
     if ($paneId === 'text') {
-        $assert(!$isDisabled, 'Expected #text pane <fieldset> to be enabled by default');
-        $assert($dataLoaded === 'true', 'Expected #text pane to have data-loaded="true", got "' . $dataLoaded . '"');
-        $assert($childElements->length > 0, 'Expected #text pane <fieldset> to contain form fields');
+        assertTrue(!$isDisabled, 'Expected #text pane <fieldset> to be enabled by default');
+        assertTrue($dataLoaded === 'true', 'Expected #text pane to have data-loaded="true", got "' . $dataLoaded . '"');
+        assertTrue($childElements->length > 0, 'Expected #text pane <fieldset> to contain form fields');
         $textareas = $xpath->query('.//textarea[@name="text"]', $fs);
-        $assert($textareas->length === 1, 'Expected #text pane to contain textarea[name="text"]');
+        assertTrue($textareas->length === 1, 'Expected #text pane to contain textarea[name="text"]');
     } else {
-        $assert($isDisabled, 'Expected #' . $paneId . ' pane <fieldset> to be disabled by default');
-        $assert($dataLoaded === 'false', 'Expected #' . $paneId . ' pane to have data-loaded="false", got "' . $dataLoaded . '"');
-        $assert($childElements->length === 0, 'Expected #' . $paneId . ' pane <fieldset> to be empty on initial render, found ' . $childElements->length . ' child elements');
+        assertTrue($isDisabled, 'Expected #' . $paneId . ' pane <fieldset> to be disabled by default');
+        assertTrue($dataLoaded === 'false', 'Expected #' . $paneId . ' pane to have data-loaded="false", got "' . $dataLoaded . '"');
+        assertTrue($childElements->length === 0, 'Expected #' . $paneId . ' pane <fieldset> to be empty on initial render, found ' . $childElements->length . ' child elements');
     }
     if ($isDisabled) {
         $disabledCount++;
@@ -146,16 +127,16 @@ foreach ($paneFieldsets as $fs) {
         $unloadedCount++;
     }
 }
-$assert($enabledCount === 1 && $disabledCount === 21, "Expected 1 enabled and 21 disabled fieldsets, got {$enabledCount} enabled and {$disabledCount} disabled");
-$assert($loadedCount === 1 && $unloadedCount === 21, "Expected 1 loaded and 21 unloaded panes, got {$loadedCount} loaded and {$unloadedCount} unloaded");
+assertTrue($enabledCount === 1 && $disabledCount === 21, "Expected 1 enabled and 21 disabled fieldsets, got {$enabledCount} enabled and {$disabledCount} disabled");
+assertTrue($loadedCount === 1 && $unloadedCount === 21, "Expected 1 loaded and 21 unloaded panes, got {$loadedCount} loaded and {$unloadedCount} unloaded");
 
 // 8. 0 inline <script> tags in form_static_add.php
 $scripts = $xpath->query('//script');
-$assert($scripts->length === 0, 'Expected 0 <script> tags inside form_static_add.php, found ' . $scripts->length);
+assertTrue($scripts->length === 0, 'Expected 0 <script> tags inside form_static_add.php, found ' . $scripts->length);
 
 // 9. Verify data-qr-type mappings against $typeFields and $staticPartialMap in src/static_qrcode.php
 $staticQrcodeSource = file_get_contents($srcDir . '/static_qrcode.php');
-$assert(
+assertTrue(
     preg_match('/\$typeFields\s*=\s*\[(.*?)\];/s', $staticQrcodeSource, $matches) === 1,
     'Could not parse $typeFields array from src/static_qrcode.php'
 );
@@ -164,9 +145,9 @@ if (!empty($matches[1])) {
     preg_match_all("/'([a-z0-9_]+)'\s*=>/i", $matches[1], $keyMatches);
     $expectedTypes = $keyMatches[1] ?? [];
 }
-$assert(count($expectedTypes) === 22, 'Expected 22 types in $typeFields, parsed ' . count($expectedTypes));
+assertTrue(count($expectedTypes) === 22, 'Expected 22 types in $typeFields, parsed ' . count($expectedTypes));
 
-$assert(
+assertTrue(
     preg_match('/\$staticPartialMap\s*=\s*\[(.*?)\];/s', $staticQrcodeSource, $partialMapMatches) === 1,
     'Could not parse $staticPartialMap array from src/static_qrcode.php'
 );
@@ -177,20 +158,20 @@ if (!empty($partialMapMatches[1])) {
         $partialMap[$pair[1]] = $pair[2];
     }
 }
-$assert(count($partialMap) === 22, 'Expected 22 entries in $staticPartialMap, parsed ' . count($partialMap));
-$assert(($partialMap['2fa'] ?? '') === '2fa.php', 'Expected $staticPartialMap["2fa"] to map to "2fa.php"');
+assertTrue(count($partialMap) === 22, 'Expected 22 entries in $staticPartialMap, parsed ' . count($partialMap));
+assertTrue(($partialMap['2fa'] ?? '') === '2fa.php', 'Expected $staticPartialMap["2fa"] to map to "2fa.php"');
 
 $partialMapKeys = array_keys($partialMap);
 sort($partialMapKeys);
 $sortedExpectedTypes = $expectedTypes;
 sort($sortedExpectedTypes);
-$assert(
+assertTrue(
     $partialMapKeys === $sortedExpectedTypes,
     'Keys in $staticPartialMap do not match $typeFields keys.'
 );
 
 $tabLinks = $xpath->query('//ul[@role="tablist"]//a[@data-toggle="pill"]');
-$assert($tabLinks->length === 22, 'Expected 22 tab links, found ' . $tabLinks->length);
+assertTrue($tabLinks->length === 22, 'Expected 22 tab links, found ' . $tabLinks->length);
 
 $actualTypes = [];
 $twofaMappedCorrectly = false;
@@ -198,23 +179,23 @@ foreach ($tabLinks as $link) {
     $id = $link->getAttribute('id');
     $href = $link->getAttribute('href');
     $qrType = $link->getAttribute('data-qr-type');
-    $assert($qrType !== '', "Tab link #{$id} is missing data-qr-type");
+    assertTrue($qrType !== '', "Tab link #{$id} is missing data-qr-type");
     $actualTypes[] = $qrType;
 
     // Verify href target pane exists
     $paneId = ltrim($href, '#');
     $paneNodes = $xpath->query('//div[@id="' . $paneId . '"]');
-    $assert($paneNodes->length === 1, "Tab link #{$id} points to missing pane #{$paneId}");
+    assertTrue($paneNodes->length === 1, "Tab link #{$id} points to missing pane #{$paneId}");
 
     if ($id === 'tab-twofa' && $href === '#twofa' && $qrType === '2fa') {
         $twofaMappedCorrectly = true;
     }
 }
 
-$assert($twofaMappedCorrectly, 'Expected #tab-twofa (href="#twofa") to map to data-qr-type="2fa"');
+assertTrue($twofaMappedCorrectly, 'Expected #tab-twofa (href="#twofa") to map to data-qr-type="2fa"');
 
 sort($actualTypes);
-$assert(
+assertTrue(
     $sortedExpectedTypes === $actualTypes,
     'Tab data-qr-type values do not match $typeFields keys. Expected: ' . implode(',', $sortedExpectedTypes) . '; Actual: ' . implode(',', $actualTypes)
 );
@@ -223,23 +204,19 @@ $assert(
 $allPartialsHtml = '';
 foreach ($partialMap as $type => $filename) {
     $partialPath = BASE_PATH . '/forms/static/' . $filename;
-    $assert(is_file($partialPath), "Missing partial file for type '{$type}': {$partialPath}");
+    assertTrue(is_file($partialPath), "Missing partial file for type '{$type}': {$partialPath}");
     if (!is_file($partialPath)) {
         continue;
     }
 
-    $partialErrors = [];
-    set_error_handler(function (int $severity, string $message, string $file, int $line) use (&$partialErrors): bool {
-        $partialErrors[] = sprintf('[%d] %s in %s:%d', $severity, $message, $file, $line);
-        return true;
-    });
+    startPhpErrorCapture();
     ob_start();
     include $partialPath;
     $partialHtml = ob_get_clean();
-    restore_error_handler();
+    $partialErrors = stopPhpErrorCapture();
 
-    $assert(count($partialErrors) === 0, "Expected 0 PHP warnings/notices for partial '{$type}', got: " . implode('; ', $partialErrors));
-    $assert(is_string($partialHtml) && trim($partialHtml) !== '', "Rendered partial '{$type}' must be non-empty");
+    assertTrue(count($partialErrors) === 0, "Expected 0 PHP warnings/notices for partial '{$type}', got: " . implode('; ', $partialErrors));
+    assertTrue(is_string($partialHtml) && trim($partialHtml) !== '', "Rendered partial '{$type}' must be non-empty");
     $allPartialsHtml .= "\n" . $partialHtml;
 
     $pDom = new DOMDocument();
@@ -247,30 +224,30 @@ foreach ($partialMap as $type => $filename) {
     $pXpath = new DOMXPath($pDom);
 
     $pScripts = $pXpath->query('//script');
-    $assert($pScripts->length === 0, "Expected 0 <script> tags in partial '{$type}', found " . $pScripts->length);
+    assertTrue($pScripts->length === 0, "Expected 0 <script> tags in partial '{$type}', found " . $pScripts->length);
 
     $pControls = $pXpath->query('//input | //textarea | //select');
-    $assert($pControls->length > 0, "Expected at least 1 form control in partial '{$type}'");
+    assertTrue($pControls->length > 0, "Expected at least 1 form control in partial '{$type}'");
 
     if (in_array($type, ['phone', 'sms', 'whatsapp'], true)) {
         $pCcSelects = $pXpath->query('//select[@data-country-code-select="1"]');
-        $assert($pCcSelects->length === 1, "Expected 1 select[data-country-code-select=\"1\"] in partial '{$type}', found " . $pCcSelects->length);
+        assertTrue($pCcSelects->length === 1, "Expected 1 select[data-country-code-select=\"1\"] in partial '{$type}', found " . $pCcSelects->length);
         if ($pCcSelects->length === 1) {
             $pCcOpts = $pXpath->query('.//option', $pCcSelects->item(0));
-            $assert($pCcOpts->length === 0, "Expected country_code select in partial '{$type}' to start empty, found " . $pCcOpts->length . ' options');
+            assertTrue($pCcOpts->length === 0, "Expected country_code select in partial '{$type}' to start empty, found " . $pCcOpts->length . ' options');
         }
     } elseif ($type === 'event') {
-        $assert($pXpath->query('//input[@id="start"]')->length === 1, 'Expected #start input in event partial');
-        $assert($pXpath->query('//input[@id="end"]')->length === 1, 'Expected #end input in event partial');
+        assertTrue($pXpath->query('//input[@id="start"]')->length === 1, 'Expected #start input in event partial');
+        assertTrue($pXpath->query('//input[@id="end"]')->length === 1, 'Expected #end input in event partial');
         $tzOpts = $pXpath->query('//select[@name="timezone"]//option');
-        $assert($tzOpts->length > 100, 'Expected >100 timezone options in event partial, found ' . $tzOpts->length);
+        assertTrue($tzOpts->length > 100, 'Expected >100 timezone options in event partial, found ' . $tzOpts->length);
     } elseif ($type === 'paypal') {
-        $assert($pXpath->query('//select[@id="paypal_currency"]')->length === 1, 'Expected #paypal_currency select in paypal partial');
-        $assert($pXpath->query('//input[@id="paypal_amount"]')->length === 1, 'Expected #paypal_amount input in paypal partial');
-        $assert($pXpath->query('//input[@id="paypal_shipping"]')->length === 1, 'Expected #paypal_shipping input in paypal partial');
+        assertTrue($pXpath->query('//select[@id="paypal_currency"]')->length === 1, 'Expected #paypal_currency select in paypal partial');
+        assertTrue($pXpath->query('//input[@id="paypal_amount"]')->length === 1, 'Expected #paypal_amount input in paypal partial');
+        assertTrue($pXpath->query('//input[@id="paypal_shipping"]')->length === 1, 'Expected #paypal_shipping input in paypal partial');
     } elseif ($type === '2fa') {
         foreach (['algorithms', 'secret', 'label', 'issuer'] as $fieldName) {
-            $assert(
+            assertTrue(
                 $pXpath->query('//*[@name="' . $fieldName . '"]')->length === 1,
                 "Expected control with name=\"{$fieldName}\" in 2fa partial"
             );
@@ -283,43 +260,43 @@ $allPartialsDom->loadHTML('<?xml encoding="utf-8" ?>' . $allPartialsHtml, LIBXML
 $allPartialsXpath = new DOMXPath($allPartialsDom);
 
 // 12. Verify partial handler response headers are configured in src/static_qrcode.php
-$assert(
+assertTrue(
     strpos($staticQrcodeSource, "header('Content-Type: text/html; charset=UTF-8');") !== false,
     'Expected partial handler to send Content-Type: text/html; charset=UTF-8'
 );
-$assert(
+assertTrue(
     strpos($staticQrcodeSource, "header('X-Static-Tab-Partial: 1');") !== false,
     'Expected partial handler to send X-Static-Tab-Partial: 1'
 );
-$assert(
+assertTrue(
     strpos($staticQrcodeSource, "header('Cache-Control: private, max-age=300');") !== false,
     'Expected partial handler to send Cache-Control: private, max-age=300'
 );
 
 // 13. Verify ARIA tablist semantics, decorative icon hiding, and roving tabindex
 $tablists = $xpath->query('//ul[@role="tablist"]');
-$assert($tablists->length === 1, 'Expected 1 <ul role="tablist">, found ' . $tablists->length);
+assertTrue($tablists->length === 1, 'Expected 1 <ul role="tablist">, found ' . $tablists->length);
 if ($tablists->length === 1) {
     $tablistLabel = $tablists->item(0)->getAttribute('aria-label');
-    $assert(
+    assertTrue(
         $tablistLabel === 'Static QR code types',
         'Expected <ul role="tablist"> to have aria-label="Static QR code types", got "' . $tablistLabel . '"'
     );
 }
 
 $tabItems = $xpath->query('//ul[@role="tablist"]/li[contains(concat(" ", normalize-space(@class), " "), " nav-item ")]');
-$assert($tabItems->length === 22, 'Expected 22 <li class="nav-item"> elements in tablist, found ' . $tabItems->length);
+assertTrue($tabItems->length === 22, 'Expected 22 <li class="nav-item"> elements in tablist, found ' . $tabItems->length);
 foreach ($tabItems as $idx => $li) {
-    $assert(
+    assertTrue(
         $li->getAttribute('role') === 'presentation',
         'Expected tablist <li class="nav-item"> #' . ($idx + 1) . ' to have role="presentation"'
     );
 }
 
 $tabIcons = $xpath->query('//ul[@role="tablist"]//a[@role="tab"]//i');
-$assert($tabIcons->length === 22, 'Expected 22 <i> icons inside tab links, found ' . $tabIcons->length);
+assertTrue($tabIcons->length === 22, 'Expected 22 <i> icons inside tab links, found ' . $tabIcons->length);
 foreach ($tabIcons as $idx => $icon) {
-    $assert(
+    assertTrue(
         $icon->getAttribute('aria-hidden') === 'true',
         'Expected tab icon #' . ($idx + 1) . ' to have aria-hidden="true"'
     );
@@ -330,11 +307,11 @@ foreach ($tabLinks as $link) {
     $tabindex = $link->getAttribute('tabindex');
     $selected = $link->getAttribute('aria-selected');
     if ($id === 'tab-text') {
-        $assert($tabindex === '0', 'Expected #tab-text to have tabindex="0", got "' . $tabindex . '"');
-        $assert($selected === 'true', 'Expected #tab-text to have aria-selected="true", got "' . $selected . '"');
+        assertTrue($tabindex === '0', 'Expected #tab-text to have tabindex="0", got "' . $tabindex . '"');
+        assertTrue($selected === 'true', 'Expected #tab-text to have aria-selected="true", got "' . $selected . '"');
     } else {
-        $assert($tabindex === '-1', "Expected #{$id} to have tabindex=\"-1\", got \"{$tabindex}\"");
-        $assert($selected === 'false', "Expected #{$id} to have aria-selected=\"false\", got \"{$selected}\"");
+        assertTrue($tabindex === '-1', "Expected #{$id} to have tabindex=\"-1\", got \"{$tabindex}\"");
+        assertTrue($selected === 'false', "Expected #{$id} to have aria-selected=\"false\", got \"{$selected}\"");
     }
 }
 
@@ -343,16 +320,16 @@ $tabContentNodes = $xpath->query('//form[@id="static_form"]//div[contains(concat
 $fgInputs = $xpath->query('//form[@id="static_form"]//input[@name="foreground"]');
 $filenameInputs = $xpath->query('//form[@id="static_form"]//input[@name="filename"]');
 $submitButtons = $xpath->query('//form[@id="static_form"]//button[@type="submit"]');
-$assert($tabContentNodes->length === 1, 'Expected 1 .tab-content inside #static_form');
-$assert($fgInputs->length === 1, 'Expected 1 foreground input inside #static_form');
-$assert($filenameInputs->length === 1, 'Expected 1 filename input inside #static_form');
-$assert($submitButtons->length === 1, 'Expected 1 submit button inside #static_form');
+assertTrue($tabContentNodes->length === 1, 'Expected 1 .tab-content inside #static_form');
+assertTrue($fgInputs->length === 1, 'Expected 1 foreground input inside #static_form');
+assertTrue($filenameInputs->length === 1, 'Expected 1 filename input inside #static_form');
+assertTrue($submitButtons->length === 1, 'Expected 1 submit button inside #static_form');
 
 $tabContentPos = strpos($html, '<div class="tab-content">');
 $fgPos = strpos($html, 'name="foreground"');
 $filenamePos = strpos($html, 'name="filename"');
 $submitPos = strpos($html, 'type="submit"');
-$assert(
+assertTrue(
     $tabContentPos !== false && $fgPos !== false && $filenamePos !== false && $submitPos !== false
     && $tabContentPos < $fgPos && $fgPos < $filenamePos && $filenamePos < $submitPos,
     'Expected DOM order inside #static_form: .tab-content -> shared QR options (foreground, filename) -> submit button'
@@ -403,23 +380,23 @@ $expectedAutocompleteById = [
 
 foreach ($expectedAutocompleteById as $controlId => $expectedToken) {
     $nodes = $allPartialsXpath->query('//*[@id="' . $controlId . '"]');
-    $assert($nodes->length === 1, "Expected 1 control with id #{$controlId}, found " . $nodes->length);
+    assertTrue($nodes->length === 1, "Expected 1 control with id #{$controlId}, found " . $nodes->length);
     if ($nodes->length === 1) {
         /** @var DOMElement $el */
         $el = $nodes->item(0);
         $actualToken = $el->getAttribute('autocomplete');
-        $assert(
+        assertTrue(
             $actualToken === $expectedToken,
             "Control #{$controlId} expected autocomplete=\"{$expectedToken}\", got \"{$actualToken}\""
         );
         try {
             $normalized = validateWcagAutocomplete($actualToken);
-            $assert(
+            assertTrue(
                 $normalized === $expectedToken,
                 "Control #{$controlId} autocomplete token \"{$actualToken}\" failed WCAG normalization check"
             );
         } catch (InvalidArgumentException $e) {
-            $assert(false, "Control #{$controlId} autocomplete token \"{$actualToken}\" rejected by WCAG allowlist: " . $e->getMessage());
+            assertTrue(false, "Control #{$controlId} autocomplete token \"{$actualToken}\" rejected by WCAG allowlist: " . $e->getMessage());
         }
     }
 }
@@ -431,7 +408,7 @@ $handlerMatched = preg_match(
     $staticQrcodeSource,
     $handlerMatch
 );
-$assert($handlerMatched === 1, 'Could not extract partial handler block from src/static_qrcode.php');
+assertTrue($handlerMatched === 1, 'Could not extract partial handler block from src/static_qrcode.php');
 
 if ($handlerMatched === 1) {
     $handlerCode = $handlerMatch[1];
@@ -460,7 +437,7 @@ if ($handlerMatched === 1) {
 
     foreach (['text', 'phone', 'sms', 'whatsapp', 'event', 'paypal', '2fa'] as $validType) {
         $res = $runPartialRequest($validType);
-        $assert(
+        assertTrue(
             $res['status'] === 200 && trim((string)$res['body']) !== '',
             "Expected HTTP 200 and non-empty body for valid partial '{$validType}', got status {$res['status']}"
         );
@@ -469,7 +446,7 @@ if ($handlerMatched === 1) {
     foreach (['unknown', '../config', '', 'text.php', ['text'], null] as $invalidType) {
         $label = is_scalar($invalidType) ? (string)$invalidType : gettype($invalidType);
         $res = $runPartialRequest($invalidType);
-        $assert(
+        assertTrue(
             $res['status'] === 400,
             "Expected HTTP 400 for invalid partial '{$label}', got status {$res['status']}"
         );
@@ -489,12 +466,12 @@ $expectedTelInputIds = [
 
 foreach ($expectedTelInputIds as $telId) {
     $nodes = $allPartialsXpath->query('//input[@id="' . $telId . '"]');
-    $assert($nodes->length === 1, "Expected 1 <input> with id #{$telId}, found " . $nodes->length);
+    assertTrue($nodes->length === 1, "Expected 1 <input> with id #{$telId}, found " . $nodes->length);
     if ($nodes->length === 1) {
         /** @var DOMElement $el */
         $el = $nodes->item(0);
         $typeAttr = $el->getAttribute('type');
-        $assert($typeAttr === 'tel', "Phone input #{$telId} expected type=\"tel\", got \"{$typeAttr}\"");
+        assertTrue($typeAttr === 'tel', "Phone input #{$telId} expected type=\"tel\", got \"{$typeAttr}\"");
     }
 }
 
@@ -514,11 +491,11 @@ $nonPersonalFieldIds = [
 
 foreach ($nonPersonalFieldIds as $fieldId) {
     $nodes = $allPartialsXpath->query('//*[@id="' . $fieldId . '"]');
-    $assert($nodes->length === 1, "Expected 1 non-personal control with id #{$fieldId}, found " . $nodes->length);
+    assertTrue($nodes->length === 1, "Expected 1 non-personal control with id #{$fieldId}, found " . $nodes->length);
     if ($nodes->length === 1) {
         /** @var DOMElement $el */
         $el = $nodes->item(0);
-        $assert(
+        assertTrue(
             !$el->hasAttribute('autocomplete'),
             "Non-personal control #{$fieldId} must not have an autocomplete attribute, got \"" . $el->getAttribute('autocomplete') . "\""
         );
@@ -528,12 +505,12 @@ foreach ($nonPersonalFieldIds as $fieldId) {
 // 16. Verify preserved names, validation attributes, and input-group prepend addons
 $skypeNodes = $allPartialsXpath->query('//input[@id="skype_username"]');
 if ($skypeNodes->length === 1) {
-    $assert($skypeNodes->item(0)->getAttribute('name') === 'skype_username', 'Expected #skype_username to preserve name="skype_username"');
+    assertTrue($skypeNodes->item(0)->getAttribute('name') === 'skype_username', 'Expected #skype_username to preserve name="skype_username"');
 }
 
 foreach (['telegram_username', 'social_username'] as $handleId) {
     $prependSpans = $allPartialsXpath->query('//div[contains(concat(" ", normalize-space(@class), " "), " input-group ")][.//input[@id="' . $handleId . '"]]//div[contains(concat(" ", normalize-space(@class), " "), " input-group-prepend ")]/span[contains(concat(" ", normalize-space(@class), " "), " input-group-text ")]');
-    $assert($prependSpans->length === 1 && trim($prependSpans->item(0)->textContent) === '@', "Expected #{$handleId} to render Bootstrap input-group-prepend '@' addon");
+    assertTrue($prependSpans->length === 1 && trim($prependSpans->item(0)->textContent) === '@', "Expected #{$handleId} to render Bootstrap input-group-prepend '@' addon");
 }
 
 // 17. Verify renderFormInput rejects invalid autocomplete tokens via WCAG 2.2 allowlist
@@ -544,18 +521,10 @@ foreach (['not-a-wcag-token', 'home name', 'section-bad! username', 'shipping bi
     } catch (InvalidArgumentException $e) {
         $threw = true;
     }
-    $assert($threw, "Expected renderFormInput to reject invalid autocomplete token \"{$invalidToken}\"");
+    assertTrue($threw, "Expected renderFormInput to reject invalid autocomplete token \"{$invalidToken}\"");
 }
-if (count($failures) > 0) {
-    fwrite(STDERR, "FAILED (" . count($failures) . " assertion failures):\n");
-    foreach ($failures as $failure) {
-        fwrite(STDERR, "  - {$failure}\n");
-    }
-    exit(1);
-}
-
-echo sprintf(
-    "PASS: All static QR form & lazy-partial regression assertions passed (initial payload: %d bytes / %.2f KB, 22 types, 1 loaded pane, 21 empty disabled panes).\n",
+finishDeferredTests(sprintf(
+    'PASS: All static QR form & lazy-partial regression assertions passed (initial payload: %d bytes / %.2f KB, 22 types, 1 loaded pane, 21 empty disabled panes).',
     $initialPayloadBytes,
     $initialPayloadBytes / 1024
-);
+));

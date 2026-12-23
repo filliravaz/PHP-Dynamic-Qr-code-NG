@@ -1,0 +1,230 @@
+:root {
+    --error-canvas-bg: #f4f6f9;
+    --error-card-bg: #ffffff;
+    --error-card-border: #d5dbe5;
+    --error-divider: #e4e9f2;
+    --error-heading: #121c28;
+    --error-body: #434c59;
+    --error-muted: #596068;
+
+    /* WCAG 2.2 AA palette aligned with src/dist/css/custom.css */
+    --color-primary-bg: #0062cc;
+    --color-primary-bg-hover: #004ea2;
+    --color-on-primary: #ffffff;
+    --color-link-text: #0062cc;
+    --color-link-text-hover: #004ea2;
+    --color-danger-bg: #c82333;
+    --color-warning-alert-bg: #fff3cd;
+    --color-warning-alert-text: #533f03;
+    --focus-ring-color: #005fcc;
+
+    /* Status badge palettes */
+    --badge-warning-bg: #ffecd1;
+    --badge-warning-fg: #7a4100;
+    --badge-danger-bg: #fde8ea;
+    --badge-danger-fg: #b01c2b;
+    --badge-info-bg: #e7f0fb;
+    --badge-info-fg: #0056b3;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+}
+
+body.error-page {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1.25rem;
+    background-color: var(--error-canvas-bg);
+    color: var(--error-heading);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+}
+
+.error-shell {
+    width: 100%;
+    max-width: 24rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.error-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.625rem;
+    margin-bottom: 1.5rem;
+}
+
+.error-brand-icon {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.5rem;
+    background-color: var(--error-card-bg);
+    border: 1px solid var(--error-card-border);
+    box-shadow: 0 1px 2px rgba(18, 28, 40, 0.06);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-primary-bg);
+    flex-shrink: 0;
+}
+
+.error-brand-icon svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    display: block;
+}
+
+.error-brand-name {
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--error-heading);
+}
+
+.error-card {
+    width: 100%;
+    background-color: var(--error-card-bg);
+    border: 1px solid var(--error-card-border);
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 3px rgba(18, 28, 40, 0.06);
+    padding: 2rem 1.5rem;
+    text-align: center;
+}
+
+.error-badge {
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 9999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 1.25rem;
+}
+
+.error-badge svg {
+    width: 1.625rem;
+    height: 1.625rem;
+    display: block;
+}
+
+.error-badge--warning {
+    background-color: var(--badge-warning-bg);
+    color: var(--badge-warning-fg);
+}
+
+.error-badge--danger {
+    background-color: var(--badge-danger-bg);
+    color: var(--badge-danger-fg);
+}
+
+.error-badge--info {
+    background-color: var(--badge-info-bg);
+    color: var(--badge-info-fg);
+}
+
+.error-title {
+    margin: 0 0 0.75rem;
+    font-size: 1.25rem;
+    line-height: 1.35;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--error-heading);
+    overflow-wrap: break-word;
+}
+
+.error-message {
+    margin: 0 0 1.5rem;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--error-body);
+    overflow-wrap: break-word;
+}
+
+.error-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.error-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.625rem 1.25rem;
+    border-radius: 0.5rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.error-btn-primary {
+    background-color: var(--color-primary-bg);
+    color: var(--color-on-primary);
+    border: 1px solid transparent;
+    box-shadow: 0 1px 2px rgba(0, 98, 204, 0.18);
+}
+
+.error-btn-primary:hover {
+    background-color: var(--color-primary-bg-hover);
+    color: var(--color-on-primary);
+}
+
+.error-btn-secondary {
+    background-color: transparent;
+    color: var(--color-link-text);
+    border: 1px solid var(--error-card-border);
+}
+
+.error-btn-secondary:hover {
+    background-color: #f0f5fc;
+    border-color: var(--color-link-text);
+    color: var(--color-link-text-hover);
+}
+
+.error-btn:focus-visible {
+    outline: 3px solid var(--focus-ring-color);
+    outline-offset: 2px;
+}
+
+.error-divider {
+    border: 0;
+    border-top: 1px solid var(--error-divider);
+    margin: 1.5rem 0 1.25rem;
+}
+
+.error-status {
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1.33;
+    font-weight: 500;
+    color: var(--error-muted);
+}
+
+@media (max-width: 360px) {
+    body.error-page {
+        padding: 1.25rem 0.875rem;
+    }
+
+    .error-card {
+        padding: 1.5rem 1.125rem;
+    }
+}

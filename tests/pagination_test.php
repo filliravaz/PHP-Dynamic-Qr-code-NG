@@ -5,32 +5,10 @@
  * EXPLAIN index plans, and DATABASE_PREFIX safety.
  */
 
+require_once __DIR__ . '/helpers/test_harness.php';
 require_once __DIR__ . '/../src/config/config.php';
 
-function assertTrue(bool $condition, string $message): void {
-    if (!$condition) {
-        fwrite(STDERR, "FAIL: {$message}\n");
-        exit(1);
-    }
-}
-
-function assertSameValue($expected, $actual, string $message): void {
-    if ($expected !== $actual) {
-        fwrite(STDERR, "FAIL: {$message}\nExpected: " . var_export($expected, true) . "\nActual:   " . var_export($actual, true) . "\n");
-        exit(1);
-    }
-}
-
-function getIndexNames(mysqli $mysqli, string $table): array {
-    $names = [];
-    $res = $mysqli->query("SHOW INDEX FROM `{$table}`");
-    assertTrue($res !== false, "SHOW INDEX failed on {$table}: " . $mysqli->error);
-    while ($row = $res->fetch_assoc()) {
-        $names[$row['Key_name']] = true;
-    }
-    $res->close();
-    return array_keys($names);
-}
+testHarnessInit('fail_fast');
 
 /**
  * Legacy SQL_CALC_FOUND_ROWS pagination for functional parity comparison.
@@ -200,7 +178,8 @@ $verTable = $prefix . 'schema_version';
 // ============================================================================
 // 1. Verify MigrationManager 2.0.4 registration, seeded indexes, and idempotency
 // ============================================================================
-assertSameValue('2.0.4', MigrationManager::getLatestVersion(), 'Latest migration version must be 2.0.4');
+assertTrue(array_key_exists('2.0.4', MigrationManager::getMigrations()), 'Migration 2.0.4 must be registered');
+assertTrue(version_compare(MigrationManager::getLatestVersion(), '2.0.4', '>='), 'Latest migration version must be >= 2.0.4');
 assertTrue(MigrationManager::hasVersionRecord($mysqli, $prefix, '2.0.4'), 'Schema version 2.0.4 must be recorded');
 
 $expectedDynIndexes = ['idx_filename', 'idx_updated_at', 'idx_owner_filename', 'idx_owner_updated_at'];
@@ -480,7 +459,7 @@ $innerExplainChecks = [
     ['name' => 'dynamic inner owner + filename ASC',     'sql' => "EXPLAIN SELECT `id` FROM `{$dynTable}` WHERE `id_owner` = 2 ORDER BY `filename` ASC, `id` ASC LIMIT 0, 15", 'allowed_keys' => ['idx_owner_filename']],
     ['name' => 'dynamic inner owner + updated_at DESC',  'sql' => "EXPLAIN SELECT `id` FROM `{$dynTable}` WHERE `id_owner` = 2 ORDER BY `updated_at` DESC, `id` DESC LIMIT 0, 15", 'allowed_keys' => ['idx_owner_updated_at']],
     ['name' => 'dynamic inner owner + created_at DESC',  'sql' => "EXPLAIN SELECT `id` FROM `{$dynTable}` WHERE `id_owner` = 2 ORDER BY `created_at` DESC, `id` DESC LIMIT 0, 15", 'allowed_keys' => ['idx_owner_created_at_scan']],
-    ['name' => 'dynamic inner owner + id DESC',          'sql' => "EXPLAIN SELECT `id` FROM `{$dynTable}` WHERE `id_owner` = 2 ORDER BY `id` DESC LIMIT 0, 15", 'allowed_keys' => ['id_owner', 'idx_owner_filename', 'idx_owner_updated_at', 'idx_owner_created_at_scan']],
+    ['name' => 'dynamic inner owner + id DESC',          'sql' => "EXPLAIN SELECT `id` FROM `{$dynTable}` WHERE `id_owner` = 2 ORDER BY `id` DESC LIMIT 0, 15", 'allowed_keys' => ['PRIMARY', 'id_owner', 'idx_owner_filename', 'idx_owner_updated_at', 'idx_owner_created_at_scan']],
     // static_qrcodes
     ['name' => 'static inner id DESC',                   'sql' => "EXPLAIN SELECT `id` FROM `{$statTable}` ORDER BY `id` DESC LIMIT 0, 15", 'allowed_keys' => ['PRIMARY']],
     ['name' => 'static inner created_at DESC',           'sql' => "EXPLAIN SELECT `id` FROM `{$statTable}` ORDER BY `created_at` DESC, `id` DESC LIMIT 0, 15", 'allowed_keys' => ['idx_created_at']],

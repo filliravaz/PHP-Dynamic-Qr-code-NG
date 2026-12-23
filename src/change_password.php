@@ -93,6 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 getCsrfToken();
 releaseSessionLock();
 $pageTitle = 'Change Password';
+$pageAssets = ['auth-pages'];
 ?>
 <!DOCTYPE html>
 <html lang="en">

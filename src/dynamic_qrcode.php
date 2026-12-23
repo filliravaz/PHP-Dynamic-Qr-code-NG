@@ -48,36 +48,21 @@ if($_SERVER["REQUEST_METHOD"] === "POST") {
         }
         $dynamic_qrcode_instance->deleteQrcode($_POST["del_id"]);
     } else if(isset($_POST["edit"])) {
-        if(
-            isset($_POST["identifier"]) &&
-            isset($_POST["filename"]) &&
-            isset($_POST["link"]) &&
-            isset($_POST["state"]) &&
-            isset($_POST["id_owner"]) &&
-            isset($_POST["id"])
-        ) {
-            if (!is_scalar($_POST["id"])) {
-                withSessionWrite(function () {
-                    $_SESSION['failure'] = "Qrcode not found";
-                });
-                header('Location: dynamic_qrcodes.php');
-                exit();
-            }
-            $dynamic_qrcode_instance->editQrcode($_POST);
+        if (!isset($_POST["id"]) || !is_scalar($_POST["id"])) {
+            withSessionWrite(function () {
+                $_SESSION['failure'] = "Qrcode not found";
+            });
+            header('Location: dynamic_qrcodes.php');
+            exit();
         }
+        $dynamic_qrcode_instance->editQrcode($_POST);
     } else {
-        if(
-            isset($_POST["foreground"]) &&
-            isset($_POST["background"]) &&
-            isset($_POST["link"]) &&
-            isset($_POST["filename"]) &&
-            isset($_POST["format"]) &&
-            isset($_POST["id_owner"])
-        )
-            $dynamic_qrcode_instance->addQrcode($_POST);
+        $dynamic_qrcode_instance->addQrcode($_POST);
     }
 }
 getCsrfToken();
+$formRecovery = consumeFormRecovery($edit ? 'dynamic_edit' : 'dynamic_add');
+setActiveFormRecovery($formRecovery);
 $flashMessages = consumeFlashMessages();
 releaseSessionLock();
 $pageTitle = $edit ? 'Edit Dynamic QR Code' : 'Add Dynamic QR Code';
