@@ -662,16 +662,19 @@ class StaticQrcode extends AbstractQrcodeModel {
      */
     public function cryptoQrcode($currency, $address, $amount = '', $message = '')
     {
-        $currency = strtolower(trim($currency));
-        $address = trim($address);
-        $amount = trim($amount);
-        $message = trim($message);
+        $currency = strtolower(trim((string)$currency));
+        $address = trim((string)$address);
+        $amount = trim((string)$amount);
+        $message = trim((string)$message);
 
         if (!empty($address)) {
             switch ($currency) {
                 case 'ethereum':
                 case 'eth':
-                    $data = 'ethereum:' . $address;
+                    if (!preg_match('/^0x[a-fA-F0-9]{40}$/', $address)) {
+                        $this->failure('Invalid Ethereum wallet address.');
+                    }
+                    $data = 'ethereum:' . rawurlencode($address);
                     $params = [];
                     if (!empty($amount)) {
                         $cleanAmount = str_replace(',', '.', $amount);
@@ -689,7 +692,10 @@ class StaticQrcode extends AbstractQrcodeModel {
 
                 case 'solana':
                 case 'sol':
-                    $data = 'solana:' . $address;
+                    if (!preg_match('/^[1-9A-HJ-NP-Za-km-z]{32,44}$/', $address)) {
+                        $this->failure('Invalid Solana wallet address.');
+                    }
+                    $data = 'solana:' . rawurlencode($address);
                     $params = [];
                     if (!empty($amount)) {
                         $cleanAmount = str_replace(',', '.', $amount);
@@ -704,7 +710,10 @@ class StaticQrcode extends AbstractQrcodeModel {
 
                 case 'monero':
                 case 'xmr':
-                    $data = 'monero:' . $address;
+                    if (!preg_match('/^[48][0-9AB][1-9A-HJ-NP-Za-km-z]{93,104}$/', $address)) {
+                        $this->failure('Invalid Monero wallet address.');
+                    }
+                    $data = 'monero:' . rawurlencode($address);
                     $params = [];
                     if (!empty($amount)) {
                         $cleanAmount = str_replace(',', '.', $amount);
@@ -718,7 +727,7 @@ class StaticQrcode extends AbstractQrcodeModel {
                     break;
 
                 default:
-                    $data = $address;
+                    $this->failure('Invalid cryptocurrency selected.');
                     break;
             }
 
