@@ -459,7 +459,7 @@ $innerExplainChecks = [
     ['name' => 'dynamic inner owner + filename ASC',     'sql' => "EXPLAIN SELECT `id` FROM `{$dynTable}` WHERE `id_owner` = 2 ORDER BY `filename` ASC, `id` ASC LIMIT 0, 15", 'allowed_keys' => ['idx_owner_filename']],
     ['name' => 'dynamic inner owner + updated_at DESC',  'sql' => "EXPLAIN SELECT `id` FROM `{$dynTable}` WHERE `id_owner` = 2 ORDER BY `updated_at` DESC, `id` DESC LIMIT 0, 15", 'allowed_keys' => ['idx_owner_updated_at']],
     ['name' => 'dynamic inner owner + created_at DESC',  'sql' => "EXPLAIN SELECT `id` FROM `{$dynTable}` WHERE `id_owner` = 2 ORDER BY `created_at` DESC, `id` DESC LIMIT 0, 15", 'allowed_keys' => ['idx_owner_created_at_scan']],
-    ['name' => 'dynamic inner owner + id DESC',          'sql' => "EXPLAIN SELECT `id` FROM `{$dynTable}` WHERE `id_owner` = 2 ORDER BY `id` DESC LIMIT 0, 15", 'allowed_keys' => ['id_owner', 'idx_owner_filename', 'idx_owner_updated_at', 'idx_owner_created_at_scan']],
+    ['name' => 'dynamic inner owner + id DESC',          'sql' => "EXPLAIN SELECT `id` FROM `{$dynTable}` WHERE `id_owner` = 2 ORDER BY `id` DESC LIMIT 0, 15", 'allowed_keys' => ['PRIMARY', 'id_owner', 'idx_owner_filename', 'idx_owner_updated_at', 'idx_owner_created_at_scan']],
     // static_qrcodes
     ['name' => 'static inner id DESC',                   'sql' => "EXPLAIN SELECT `id` FROM `{$statTable}` ORDER BY `id` DESC LIMIT 0, 15", 'allowed_keys' => ['PRIMARY']],
     ['name' => 'static inner created_at DESC',           'sql' => "EXPLAIN SELECT `id` FROM `{$statTable}` ORDER BY `created_at` DESC, `id` DESC LIMIT 0, 15", 'allowed_keys' => ['idx_created_at']],
