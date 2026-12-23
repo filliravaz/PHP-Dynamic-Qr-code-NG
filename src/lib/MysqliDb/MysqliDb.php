@@ -2649,8 +2649,21 @@ class MysqliDb
             $sub->get($table, null, '1');
             $subQuery = $sub->getSubQuery();
 
-            $this->reset();
-            $this->defConnectionName = $state['defConnectionName'];
+            $this->_restoreQueryState(array(
+                '_where' => array(),
+                '_having' => array(),
+                '_join' => array(),
+                '_joinAnd' => array(),
+                '_orderBy' => array(),
+                '_groupBy' => array(),
+                '_queryOptions' => array(),
+                'returnType' => 'array',
+                '_nestJoin' => false,
+                '_forUpdate' => false,
+                '_lockInShareMode' => false,
+                '_mapKey' => null,
+                'defConnectionName' => $state['defConnectionName'],
+            ));
             $bindParams = !empty($subQuery['params']) ? $subQuery['params'] : null;
             $countRow = $this->rawQueryOne(
                 'SELECT COUNT(*) AS cnt FROM (' . $subQuery['query'] . ') AS _paginate_count',
@@ -2663,7 +2676,6 @@ class MysqliDb
 
         // Step 2: Short-circuit page fetch when there are no rows for the requested page
         if ($totalCount === 0 || $offset >= $totalCount) {
-            $this->reset();
             $this->count = 0;
             $this->totalCount = $totalCount;
             $this->totalPages = $totalPages;
