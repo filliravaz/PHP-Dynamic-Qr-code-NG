@@ -4,21 +4,10 @@
  * MigrationManager 2.0.2 idempotency, and covering index usage via EXPLAIN.
  */
 
+require_once __DIR__ . '/helpers/test_harness.php';
 require_once __DIR__ . '/../src/config/config.php';
 
-function assertTrue(bool $condition, string $message): void {
-    if (!$condition) {
-        fwrite(STDERR, "FAIL: {$message}\n");
-        exit(1);
-    }
-}
-
-function assertSameValue($expected, $actual, string $message): void {
-    if ($expected !== $actual) {
-        fwrite(STDERR, "FAIL: {$message}\nExpected: " . var_export($expected, true) . "\nActual:   " . var_export($actual, true) . "\n");
-        exit(1);
-    }
-}
+testHarnessInit('fail_fast');
 
 function fetchDashboardNew(MysqliDb $db, bool $isSuper, int $ownerId, array $chartDates, string $rangeStart, string $rangeEnd): array {
     if (!$isSuper) {
@@ -151,17 +140,6 @@ function fetchDashboardLegacy(MysqliDb $db, bool $isSuper, int $ownerId, array $
         'scan_by_day' => $scanByDay,
         'static_by_day' => $staticByDay,
     ];
-}
-
-function getIndexNames(mysqli $mysqli, string $table): array {
-    $names = [];
-    $res = $mysqli->query("SHOW INDEX FROM `{$table}`");
-    assertTrue($res !== false, "SHOW INDEX failed on {$table}: " . $mysqli->error);
-    while ($row = $res->fetch_assoc()) {
-        $names[$row['Key_name']] = true;
-    }
-    $res->close();
-    return array_keys($names);
 }
 
 $db = getDbInstance();

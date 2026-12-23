@@ -11,22 +11,11 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/helpers/test_harness.php';
 require_once __DIR__ . '/../src/config/config.php';
 require_once __DIR__ . '/../src/helpers/helpers.php';
 
-function assertTrue(bool $condition, string $message): void {
-    if (!$condition) {
-        fwrite(STDERR, "FAIL: {$message}\n");
-        exit(1);
-    }
-}
-
-function assertSameValue($expected, $actual, string $message): void {
-    if ($expected !== $actual) {
-        fwrite(STDERR, "FAIL: {$message}\nExpected: " . var_export($expected, true) . "\nActual:   " . var_export($actual, true) . "\n");
-        exit(1);
-    }
-}
+testHarnessInit('fail_fast');
 
 /**
  * @return array<string, array{non_unique: int, columns: list<string>}>
@@ -281,12 +270,5 @@ try {
     dropPrefixedCoreTables($mysqli, $initPrefix);
     $mysqli->query("DELETE FROM `{$usersTable}` WHERE `username` LIKE 'm203_user_%' OR `username` IN ('dup_series_a', 'dup_series_b')");
     $mysqli->query("DELETE FROM `{$laTable}`");
-    if (is_dir($tempMarkerDir)) {
-        foreach (scandir($tempMarkerDir) ?: [] as $f) {
-            if ($f !== '.' && $f !== '..') {
-                @unlink($tempMarkerDir . DIRECTORY_SEPARATOR . $f);
-            }
-        }
-        @rmdir($tempMarkerDir);
-    }
+    removeDirectoryRecursive($tempMarkerDir);
 }

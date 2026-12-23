@@ -13,86 +13,10 @@
 declare(strict_types=1);
 
 $repoRoot = dirname(__DIR__);
+require_once __DIR__ . '/helpers/test_harness.php';
 require_once $repoRoot . '/src/lib/Database/MigrationManager.php';
 
-$passed = 0;
-$failed = 0;
-
-function assertTrue(bool $condition, string $message): void {
-    global $passed, $failed;
-    if ($condition) {
-        $passed++;
-        echo "  [PASS] {$message}\n";
-    } else {
-        $failed++;
-        fwrite(STDERR, "  [FAIL] {$message}\n");
-    }
-}
-
-function assertSame(mixed $expected, mixed $actual, string $message): void {
-    $ok = ($expected === $actual);
-    if (!$ok) {
-        $message .= ' (expected: ' . var_export($expected, true) . ', actual: ' . var_export($actual, true) . ')';
-    }
-    assertTrue($ok, $message);
-}
-
-/**
- * Run a small PHP snippet in a fresh subprocess with custom environment variables.
- *
- * @param array<string, string> $envOverrides
- * @return array{exitCode: int, stdout: string, stderr: string}
- */
-function runPhpSubprocess(string $code, array $envOverrides = []): array {
-    $descriptors = [
-        0 => ['pipe', 'r'],
-        1 => ['pipe', 'w'],
-        2 => ['pipe', 'w'],
-    ];
-
-    $env = array_merge($_ENV, getenv() ?: [], $envOverrides);
-    $cmd = escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code);
-    $proc = proc_open($cmd, $descriptors, $pipes, dirname(__DIR__), $env);
-    if (!is_resource($proc)) {
-        throw new \RuntimeException('Failed to spawn PHP subprocess.');
-    }
-
-    fclose($pipes[0]);
-    $stdout = stream_get_contents($pipes[1]);
-    $stderr = stream_get_contents($pipes[2]);
-    fclose($pipes[1]);
-    fclose($pipes[2]);
-    $exitCode = proc_close($proc);
-
-    return [
-        'exitCode' => $exitCode,
-        'stdout' => $stdout !== false ? $stdout : '',
-        'stderr' => $stderr !== false ? $stderr : '',
-    ];
-}
-
-function removeDirectoryRecursive(string $dir): void {
-    if (!is_dir($dir)) {
-        return;
-    }
-    @chmod($dir, 0755);
-    $items = scandir($dir);
-    if ($items !== false) {
-        foreach ($items as $item) {
-            if ($item === '.' || $item === '..') {
-                continue;
-            }
-            $path = $dir . DIRECTORY_SEPARATOR . $item;
-            if (is_dir($path)) {
-                removeDirectoryRecursive($path);
-            } else {
-                @chmod($path, 0644);
-                @unlink($path);
-            }
-        }
-    }
-    @rmdir($dir);
-}
+testHarnessInit('counter', true);
 
 // ============================================================================
 // PART 1: Unit Tests (No DB required)
@@ -624,5 +548,4 @@ if ($rootConn->connect_errno) {
     }
 }
 
-echo "\nSummary: {$passed} passed, {$failed} failed.\n";
-exit($failed > 0 ? 1 : 0);
+finishCounterTests("\nSummary");
