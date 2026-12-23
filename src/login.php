@@ -30,69 +30,21 @@ if (isset($_COOKIE['series_id']) && isset($_COOKIE['remember_token']))
             $expires = strtotime($row['expires']);
 
             if (time() > $expires) {
-                clearAuthCookie();
-                header('Location: login.php');
-                exit;
+                clearRememberMeAndRedirectToLogin();
             }
 
             // SEC-04: Rotate remember-me token on each automatic login
-            $new_series_id = bin2hex(random_bytes(16));
-            $new_remember_token = bin2hex(random_bytes(32));
-            $encrypted_remember_token = password_hash($new_remember_token, PASSWORD_DEFAULT);
-            $expiry_time = date('Y-m-d H:i:s', strtotime(' + 30 days'));
-            $expires = strtotime($expiry_time);
-
-            $isSecure = isHttpsRequest();
-            $cookieOptions = [
-                'expires' => $expires,
-                'path' => '/',
-                'secure' => $isSecure,
-                'httponly' => true,
-                'samesite' => 'Lax'
-            ];
-
-            setcookie('series_id', $new_series_id, $cookieOptions);
-            setcookie('remember_token', $new_remember_token, $cookieOptions);
-
-            $db->where('id', (int)$row['id']);
-            $db->update('users', [
-                'series_id' => $new_series_id,
-                'remember_token' => $encrypted_remember_token,
-                'expires' => $expiry_time
-            ]);
-
-            $mustChangePassword = !empty($row['must_change_password']);
-            withSessionWrite(function () use ($row, $mustChangePassword) {
-                session_regenerate_id(true);
-                $_SESSION['user_logged_in'] = TRUE;
-                $_SESSION['user_id'] = (int)$row['id'];
-                $_SESSION['type'] = $row['type'];
-                $_SESSION['session_version'] = (int)($row['session_version'] ?? 1);
-                if ($mustChangePassword) {
-                    $_SESSION['must_change_password'] = true;
-                }
-            });
-
-			if ($mustChangePassword) {
-				header('Location: change_password.php');
-				exit;
-			}
-
-			header('Location: index.php');
-			exit;
+            issueRememberMeToken($db, (int)$row['id']);
+            completeUserLogin($row);
 		}
 		else
 		{
-			clearAuthCookie();
-			header('Location: login.php');
-			exit;
+			clearRememberMeAndRedirectToLogin();
 		}
 	}
 	else
 	{
-		clearAuthCookie();
-		header('Location: login.php');
-		exit;
+		clearRememberMeAndRedirectToLogin();
 	}
 }
 getCsrfToken();
