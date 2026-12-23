@@ -513,8 +513,96 @@ a.text-muted:focus,
 }
 
 .bulk-action-wrapper {
-    padding: 10px 0;
+    padding: 0 0 12px 0;
 }
+
+.bulk-action-bar {
+    background-color: #ffffff;
+    border: 1px solid #dee2e6;
+    border-radius: 0.25rem;
+    padding: 0.625rem 1rem;
+    gap: 0.75rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.dark-mode .bulk-action-bar {
+    background-color: #343a40;
+    border-color: #4b545c;
+    color: #f8f9fa;
+}
+
+.bulk-selected-count {
+    font-size: 0.9375rem;
+    color: #212529;
+}
+
+.dark-mode .bulk-selected-count {
+    color: #f8f9fa;
+}
+
+.bulk-clear-btn {
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.bulk-clear-btn:hover,
+.bulk-clear-btn:focus {
+    text-decoration: underline;
+}
+
+.bulk-delete-preview {
+    background-color: #f8f9fa;
+    border-color: #dee2e6 !important;
+}
+
+.dark-mode .bulk-delete-preview {
+    background-color: #2c3136;
+    border-color: #4b545c !important;
+    color: #f8f9fa;
+}
+
+.bulk-delete-preview-item + .bulk-delete-preview-item {
+    margin-top: 0.3rem;
+}
+
+.bulk-delete-preview-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: var(--color-danger-bg);
+    display: inline-block;
+    flex-shrink: 0;
+    margin-right: 0.5rem;
+}
+
+.bulk-delete-preview-name {
+    font-weight: 600;
+    font-size: 0.875rem;
+    word-break: break-word;
+}
+
+#err-msg .alert-warning,
+.dark-mode #err-msg .alert-warning {
+    background-color: var(--color-warning-alert-bg);
+    border-color: var(--color-warning-alert-border);
+    color: var(--color-warning-alert-text);
+}
+
+#err-msg .alert-warning .close,
+.dark-mode #err-msg .alert-warning .close {
+    color: var(--color-warning-alert-text);
+    opacity: 0.85;
+    text-shadow: none;
+}
+
+#err-msg .alert-warning .close:hover,
+#err-msg .alert-warning .close:focus,
+.dark-mode #err-msg .alert-warning .close:hover,
+.dark-mode #err-msg .alert-warning .close:focus {
+    color: var(--color-warning-alert-text);
+    opacity: 1;
+}
+
 #err-msg {
     color: var(--color-error-text);
 }
@@ -921,6 +1009,7 @@ summary:focus-visible,
 .dropdown-item:focus-visible,
 .page-link:focus-visible,
 #delete-modal:focus-visible,
+#bulk-delete-modal:focus-visible,
 .custom-control-input:focus-visible ~ .custom-control-label::before,
 .custom-file-input:focus-visible ~ .custom-file-label {
     outline: var(--focus-ring-width) solid var(--focus-ring-color) !important;
@@ -961,6 +1050,7 @@ summary:focus-visible,
     .dropdown-item:focus-visible,
     .page-link:focus-visible,
     #delete-modal:focus-visible,
+    #bulk-delete-modal:focus-visible,
     .custom-control-input:focus-visible ~ .custom-control-label::before,
     .custom-file-input:focus-visible ~ .custom-file-label {
         outline: var(--focus-ring-width) solid Highlight !important;
