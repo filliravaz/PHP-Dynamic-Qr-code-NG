@@ -116,11 +116,15 @@
                 default: throw new Error("bad maskPattern:" + maskPattern);
             }
         },
+        _ecPolyCache: Object.create(null),
         getErrorCorrectPolynomial: function (errorCorrectLength) {
+            var cached = QRUtil._ecPolyCache[errorCorrectLength];
+            if (cached) return cached;
             var a = new QRPolynomial([1], 0);
             for (var i = 0; i < errorCorrectLength; i++) {
                 a = a.multiply(new QRPolynomial([1, QRMath.gexp(i)], 0));
             }
+            QRUtil._ecPolyCache[errorCorrectLength] = a;
             return a;
         },
         getLengthInBits: function (mode, type) {
@@ -134,20 +138,25 @@
         },
         getLostPoint: function (qrCode) {
             var moduleCount = qrCode.getModuleCount();
+            var buffer = qrCode.moduleBuffer;
             var lostPoint = 0;
-            for (var row = 0; row < moduleCount; row++) {
-                for (var col = 0; col < moduleCount; col++) {
-                    var sameCount = 0;
-                    var dark = qrCode.isDark(row, col);
-                    for (var r = -1; r <= 1; r++) {
-                        if (row + r < 0 || moduleCount <= row + r) continue;
-                        for (var c = -1; c <= 1; c++) {
-                            if (col + c < 0 || moduleCount <= col + c) continue;
-                            if (r === 0 && c === 0) continue;
-                            if (dark === qrCode.isDark(row + r, col + c)) sameCount++;
-                        }
-                    }
-                    if (sameCount > 5) lostPoint += (3 + sameCount - 5);
+            var last = moduleCount - 1;
+            // Border cells have at most 5 neighbors and can never satisfy sameCount > 5.
+            // All buffer entries are 0 or 1, so a 3-column sliding sum counts dark neighbors in O(1).
+            for (var row = 1; row < last; row++) {
+                var rowOffset = row * moduleCount;
+                var prevRow = rowOffset - moduleCount;
+                var nextRow = rowOffset + moduleCount;
+                var cLeft = buffer[prevRow] + buffer[rowOffset] + buffer[nextRow];
+                var cMid = buffer[prevRow + 1] + buffer[rowOffset + 1] + buffer[nextRow + 1];
+                for (var col = 1; col < last; col++) {
+                    var cRight = buffer[prevRow + col + 1] + buffer[rowOffset + col + 1] + buffer[nextRow + col + 1];
+                    var dark = buffer[rowOffset + col];
+                    var ones = cLeft + cMid + cRight - dark;
+                    var sameCount = dark ? ones : (8 - ones);
+                    if (sameCount > 5) lostPoint += (sameCount - 2);
+                    cLeft = cMid;
+                    cMid = cRight;
                 }
             }
             return lostPoint;
@@ -191,12 +200,26 @@
             return new QRPolynomial(num, 0);
         },
         mod: function (e) {
-            if (this.getLength() - e.getLength() < 0) return this;
-            var ratio = QRMath.glog(this.get(0)) - QRMath.glog(e.get(0));
-            var num = new Array(this.getLength());
-            for (var i = 0; i < this.getLength(); i++) num[i] = this.get(i);
-            for (var i = 0; i < e.getLength(); i++) num[i] ^= QRMath.gexp(QRMath.glog(e.get(i)) + ratio);
-            return new QRPolynomial(num, 0).mod(e);
+            var len = this.num.length;
+            var eLen = e.num.length;
+            if (len < eLen) return this;
+            var num = new Array(len);
+            for (var i = 0; i < len; i++) num[i] = this.num[i] || 0;
+            var eNum = e.num;
+            var eLog0 = QRMath.glog(eNum[0]);
+            var eLogs = new Array(eLen);
+            for (var j = 0; j < eLen; j++) eLogs[j] = QRMath.glog(eNum[j]);
+            var offset = 0;
+            while (len - offset >= eLen) {
+                if (num[offset] !== 0) {
+                    var ratio = QRMath.glog(num[offset]) - eLog0;
+                    for (var k = 0; k < eLen; k++) {
+                        num[offset + k] ^= QRMath.gexp(eLogs[k] + ratio);
+                    }
+                }
+                offset++;
+            }
+            return new QRPolynomial(num.slice(offset), 0);
         }
     };
 
@@ -274,7 +297,8 @@
     function QRCodeModel(typeNumber, errorCorrectLevel) {
         this.typeNumber = typeNumber;
         this.errorCorrectLevel = errorCorrectLevel;
-        this.modules = null;
+        this.moduleBuffer = null;
+        this.isFunction = null;
         this.moduleCount = 0;
         this.dataCache = null;
         this.dataList = [];
@@ -289,57 +313,93 @@
             if (row < 0 || this.moduleCount <= row || col < 0 || this.moduleCount <= col) {
                 throw new Error(row + "," + col);
             }
-            return this.modules[row][col];
+            return this.moduleBuffer[row * this.moduleCount + col] === 1;
         },
         getModuleCount: function () {
             return this.moduleCount;
         },
         make: function () {
             if (this.typeNumber < 1) {
+                var dataCount = this.dataList.length;
+                var basePayloadBits = 0;
+                for (var d = 0; d < dataCount; d++) {
+                    basePayloadBits += 4 + (this.dataList[d].getLength() * 8);
+                }
                 var typeNumber = 1;
                 for (typeNumber = 1; typeNumber < 40; typeNumber++) {
-                    var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, this.errorCorrectLevel);
-                    var buffer = new QRBitBuffer();
-                    var totalDataCount = 0;
-                    for (var i = 0; i < rsBlocks.length; i++) totalDataCount += rsBlocks[i].dataCount;
-                    for (var i = 0; i < this.dataList.length; i++) {
-                        var data = this.dataList[i];
-                        buffer.put(data.mode, 4);
-                        buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber));
-                        data.write(buffer);
+                    var rsBlockTable = QRRSBlock.getRsBlockTable(typeNumber, this.errorCorrectLevel);
+                    if (rsBlockTable === undefined) {
+                        throw new Error("bad rs block @ typeNumber:" + typeNumber);
                     }
-                    if (buffer.length <= totalDataCount * 8) break;
+                    var totalDataCount = 0;
+                    for (var i = 0; i < rsBlockTable.length; i += 3) {
+                        totalDataCount += rsBlockTable[i] * rsBlockTable[i + 2];
+                    }
+                    var totalBits = basePayloadBits;
+                    for (var j = 0; j < dataCount; j++) {
+                        totalBits += QRUtil.getLengthInBits(this.dataList[j].mode, typeNumber);
+                    }
+                    if (totalBits <= totalDataCount * 8) break;
                 }
                 this.typeNumber = typeNumber;
             }
-            this.makeImpl(false, this.getBestMaskPattern());
-        },
-        makeImpl: function (test, maskPattern) {
-            this.moduleCount = this.typeNumber * 4 + 17;
-            this.modules = new Array(this.moduleCount);
-            for (var row = 0; row < this.moduleCount; row++) {
-                this.modules[row] = new Array(this.moduleCount);
-                for (var col = 0; col < this.moduleCount; col++) this.modules[row][col] = null;
+            this.setupBaseMatrix();
+            if (this.dataCache === null) {
+                this.dataCache = QRCodeModel.createData(this.typeNumber, this.errorCorrectLevel, this.dataList);
             }
+            var bestMask = this.getBestMaskPattern();
+            this.setupTypeInfo(false, bestMask);
+            if (this.typeNumber >= 7) this.setupTypeNumber(false);
+            if (bestMask !== 7) {
+                this.mapData(this.dataCache, bestMask);
+            }
+        },
+        setupBaseMatrix: function () {
+            var count = this.typeNumber * 4 + 17;
+            var total = count * count;
+            this.moduleCount = count;
+            this.moduleBuffer = new Uint8Array(total);
+            this.moduleBuffer.fill(2);
             this.setupPositionProbePattern(0, 0);
-            this.setupPositionProbePattern(this.moduleCount - 7, 0);
-            this.setupPositionProbePattern(0, this.moduleCount - 7);
+            this.setupPositionProbePattern(count - 7, 0);
+            this.setupPositionProbePattern(0, count - 7);
             this.setupPositionAdjustPattern();
             this.setupTimingPattern();
+            this.setupTypeInfo(true, 0);
+            if (this.typeNumber >= 7) this.setupTypeNumber(true);
+            var isFunction = new Uint8Array(total);
+            for (var idx = 0; idx < total; idx++) {
+                if (this.moduleBuffer[idx] !== 2) {
+                    isFunction[idx] = 1;
+                }
+            }
+            this.isFunction = isFunction;
+        },
+        makeImpl: function (test, maskPattern) {
+            if (!this.moduleBuffer || this.moduleCount !== this.typeNumber * 4 + 17) {
+                this.setupBaseMatrix();
+            }
             this.setupTypeInfo(test, maskPattern);
             if (this.typeNumber >= 7) this.setupTypeNumber(test);
-            if (this.dataCache === null) this.dataCache = QRCodeModel.createData(this.typeNumber, this.errorCorrectLevel, this.dataList);
+            if (this.dataCache === null) {
+                this.dataCache = QRCodeModel.createData(this.typeNumber, this.errorCorrectLevel, this.dataList);
+            }
             this.mapData(this.dataCache, maskPattern);
         },
         setupPositionProbePattern: function (row, col) {
+            var count = this.moduleCount;
+            var buffer = this.moduleBuffer;
             for (var r = -1; r <= 7; r++) {
-                if (row + r <= -1 || this.moduleCount <= row + r) continue;
+                var rr = row + r;
+                if (rr <= -1 || count <= rr) continue;
+                var rowOffset = rr * count;
                 for (var c = -1; c <= 7; c++) {
-                    if (col + c <= -1 || this.moduleCount <= col + c) continue;
+                    var cc = col + c;
+                    if (cc <= -1 || count <= cc) continue;
                     if ((0 <= r && r <= 6 && (c === 0 || c === 6)) || (0 <= c && c <= 6 && (r === 0 || r === 6)) || (2 <= r && r <= 4 && 2 <= c && c <= 4)) {
-                        this.modules[row + r][col + c] = true;
+                        buffer[rowOffset + cc] = 1;
                     } else {
-                        this.modules[row + r][col + c] = false;
+                        buffer[rowOffset + cc] = 0;
                     }
                 }
             }
@@ -348,7 +408,7 @@
             var minLostPoint = 0;
             var pattern = 0;
             for (var i = 0; i < 8; i++) {
-                this.makeImpl(true, i);
+                this.mapData(this.dataCache, i);
                 var lostPoint = QRUtil.getLostPoint(this);
                 if (i === 0 || minLostPoint > lostPoint) {
                     minLostPoint = lostPoint;
@@ -358,29 +418,37 @@
             return pattern;
         },
         setupTimingPattern: function () {
-            for (var r = 8; r < this.moduleCount - 8; r++) {
-                if (this.modules[r][6] !== null) continue;
-                this.modules[r][6] = (r % 2 === 0);
+            var count = this.moduleCount;
+            var buffer = this.moduleBuffer;
+            for (var r = 8; r < count - 8; r++) {
+                var idx = r * count + 6;
+                if (buffer[idx] !== 2) continue;
+                buffer[idx] = (r % 2 === 0) ? 1 : 0;
             }
-            for (var c = 8; c < this.moduleCount - 8; c++) {
-                if (this.modules[6][c] !== null) continue;
-                this.modules[6][c] = (c % 2 === 0);
+            var row6Offset = 6 * count;
+            for (var c = 8; c < count - 8; c++) {
+                var idx2 = row6Offset + c;
+                if (buffer[idx2] !== 2) continue;
+                buffer[idx2] = (c % 2 === 0) ? 1 : 0;
             }
         },
         setupPositionAdjustPattern: function () {
             var pos = QRUtil.getPatternPosition(this.typeNumber);
             if (!pos) return;
+            var count = this.moduleCount;
+            var buffer = this.moduleBuffer;
             for (var i = 0; i < pos.length; i++) {
                 for (var j = 0; j < pos.length; j++) {
                     var row = pos[i];
                     var col = pos[j];
-                    if (this.modules[row][col] !== null) continue;
+                    if (buffer[row * count + col] !== 2) continue;
                     for (var r = -2; r <= 2; r++) {
+                        var rowOffset = (row + r) * count;
                         for (var c = -2; c <= 2; c++) {
                             if (Math.abs(r) === 2 || Math.abs(c) === 2 || (r === 0 && c === 0)) {
-                                this.modules[row + r][col + c] = true;
+                                buffer[rowOffset + col + c] = 1;
                             } else {
-                                this.modules[row + r][col + c] = false;
+                                buffer[rowOffset + col + c] = 0;
                             }
                         }
                     }
@@ -389,44 +457,67 @@
         },
         setupTypeNumber: function (test) {
             var bits = QRUtil.getBCHTypeNumber(this.typeNumber);
+            var count = this.moduleCount;
+            var buffer = this.moduleBuffer;
             for (var i = 0; i < 18; i++) {
-                var mod = (!test && ((bits >> i) & 1) === 1);
-                this.modules[Math.floor(i / 3)][i % 3 + this.moduleCount - 8 - 3] = mod;
-                this.modules[i % 3 + this.moduleCount - 8 - 3][Math.floor(i / 3)] = mod;
+                var mod = (!test && ((bits >> i) & 1) === 1) ? 1 : 0;
+                var r1 = Math.floor(i / 3);
+                var c1 = i % 3 + count - 8 - 3;
+                buffer[r1 * count + c1] = mod;
+                buffer[c1 * count + r1] = mod;
             }
         },
         setupTypeInfo: function (test, maskPattern) {
             var data = (this.errorCorrectLevel << 3) | maskPattern;
             var bits = QRUtil.getBCHTypeInfo(data);
+            var count = this.moduleCount;
+            var buffer = this.moduleBuffer;
             for (var i = 0; i < 15; i++) {
-                var mod = (!test && ((bits >> i) & 1) === 1);
-                if (i < 6) this.modules[i][8] = mod;
-                else if (i < 8) this.modules[i + 1][8] = mod;
-                else this.modules[this.moduleCount - 15 + i][8] = mod;
+                var mod = (!test && ((bits >> i) & 1) === 1) ? 1 : 0;
+                if (i < 6) buffer[i * count + 8] = mod;
+                else if (i < 8) buffer[(i + 1) * count + 8] = mod;
+                else buffer[(count - 15 + i) * count + 8] = mod;
 
-                if (i < 8) this.modules[8][this.moduleCount - i - 1] = mod;
-                else if (i < 9) this.modules[8][15 - i - 1 + 1] = mod;
-                else this.modules[8][15 - i - 1] = mod;
+                if (i < 8) buffer[8 * count + (count - i - 1)] = mod;
+                else if (i < 9) buffer[8 * count + (15 - i - 1 + 1)] = mod;
+                else buffer[8 * count + (15 - i - 1)] = mod;
             }
-            this.modules[this.moduleCount - 8][8] = !test;
+            buffer[(count - 8) * count + 8] = test ? 0 : 1;
         },
         mapData: function (data, maskPattern) {
+            var count = this.moduleCount;
+            var buffer = this.moduleBuffer;
+            var isFunction = this.isFunction;
+            var dataLen = data.length;
             var inc = -1;
-            var row = this.moduleCount - 1;
+            var row = count - 1;
             var bitIndex = 7;
             var byteIndex = 0;
-            for (var col = this.moduleCount - 1; col > 0; col -= 2) {
+            for (var col = count - 1; col > 0; col -= 2) {
                 if (col === 6) col--;
                 while (true) {
+                    var rowOffset = row * count;
                     for (var c = 0; c < 2; c++) {
-                        if (this.modules[row][col - c] === null) {
-                            var dark = false;
-                            if (byteIndex < data.length) {
-                                dark = (((data[byteIndex] >>> bitIndex) & 1) === 1);
+                        var cc = col - c;
+                        var idx = rowOffset + cc;
+                        if (isFunction[idx] === 0) {
+                            var dark = 0;
+                            if (byteIndex < dataLen) {
+                                dark = (data[byteIndex] >>> bitIndex) & 1;
                             }
-                            var mask = QRUtil.getMask(maskPattern, row, col - c);
-                            if (mask) dark = !dark;
-                            this.modules[row][col - c] = dark;
+                            var mask = false;
+                            switch (maskPattern) {
+                                case 0: mask = ((row + cc) & 1) === 0; break;
+                                case 1: mask = (row & 1) === 0; break;
+                                case 2: mask = (cc % 3) === 0; break;
+                                case 3: mask = ((row + cc) % 3) === 0; break;
+                                case 4: mask = ((((row >> 1) + ((cc / 3) | 0)) & 1) === 0); break;
+                                case 5: mask = (((row * cc) & 1) + ((row * cc) % 3)) === 0; break;
+                                case 6: mask = ((((row * cc) & 1) + ((row * cc) % 3)) & 1) === 0; break;
+                                case 7: mask = ((((row * cc) % 3) + ((row + cc) & 1)) & 1) === 0; break;
+                                default: throw new Error("bad maskPattern:" + maskPattern);
+                            }
+                            buffer[idx] = mask ? (dark ^ 1) : dark;
                             bitIndex--;
                             if (bitIndex === -1) {
                                 byteIndex++;
@@ -435,7 +526,7 @@
                         }
                     }
                     row += inc;
-                    if (row < 0 || this.moduleCount <= row) {
+                    if (row < 0 || count <= row) {
                         row -= inc;
                         inc = -inc;
                         break;
@@ -966,48 +1057,93 @@
             }
         }
 
-        // Draw Modules with Eye Role Coloring
-        for (var row = 0; row < moduleCount; row++) {
-            for (var col = 0; col < moduleCount; col++) {
-                if (qr.isDark(row, col)) {
-                    var x = margin + col * moduleSize;
-                    var y = margin + row * moduleSize;
+        // Draw Modules with Batched Paths Grouped by Fill Style
+        var roundBlock = data.roundBlock;
+        var isDots = (roundBlock === 'shrink' || roundBlock === 'dots');
+        var isRounded = (roundBlock === 'rounded');
+        var isEnlarge = (roundBlock === 'enlarge');
+        var useRoundRect = isRounded && typeof ctx.roundRect === 'function';
+        var useBatchedRect = !isDots && !useRoundRect && typeof ctx.rect === 'function';
+        var halfModule = moduleSize / 2;
+        var dotRadius = moduleSize * 0.42;
+        var twoPi = Math.PI * 2;
+        var roundedRad = Math.max(2, Math.round(moduleSize * 0.28));
+        var roundedSize = moduleSize - 0.6;
+        var enlargeSize = moduleSize + 0.6;
 
-                    if (data.customEyesEnabled) {
-                        var eyeRole = getModuleEyeRole(row, col, moduleCount);
-                        if (eyeRole === 'outer' && data.eyeOuter) {
-                            ctx.fillStyle = data.eyeOuter;
-                        } else if (eyeRole === 'inner' && data.eyeInner) {
-                            ctx.fillStyle = data.eyeInner;
-                        } else {
-                            ctx.fillStyle = bodyFillStyle;
-                        }
-                    } else {
-                        ctx.fillStyle = bodyFillStyle;
+        function drawModuleBatch(fillStyle, coords) {
+            if (coords.length === 0) return;
+            ctx.fillStyle = fillStyle;
+            if (isDots) {
+                ctx.beginPath();
+                for (var i = 0; i < coords.length; i += 2) {
+                    var cx = coords[i] + halfModule;
+                    var cy = coords[i + 1] + halfModule;
+                    ctx.moveTo(cx + dotRadius, cy);
+                    ctx.arc(cx, cy, dotRadius, 0, twoPi);
+                }
+                ctx.fill();
+            } else if (useRoundRect) {
+                ctx.beginPath();
+                for (var i = 0; i < coords.length; i += 2) {
+                    ctx.roundRect(coords[i] + 0.3, coords[i + 1] + 0.3, roundedSize, roundedSize, roundedRad);
+                }
+                ctx.fill();
+            } else if (useBatchedRect) {
+                ctx.beginPath();
+                if (isEnlarge) {
+                    for (var i = 0; i < coords.length; i += 2) {
+                        ctx.rect(coords[i] - 0.3, coords[i + 1] - 0.3, enlargeSize, enlargeSize);
                     }
-
-                    if (data.roundBlock === 'shrink' || data.roundBlock === 'dots') {
-                        var dotRadius = moduleSize * 0.42;
-                        ctx.beginPath();
-                        ctx.arc(x + moduleSize / 2, y + moduleSize / 2, dotRadius, 0, Math.PI * 2);
-                        ctx.fill();
-                    } else if (data.roundBlock === 'rounded') {
-                        var rad = Math.max(2, Math.round(moduleSize * 0.28));
-                        if (ctx.roundRect) {
-                            ctx.beginPath();
-                            ctx.roundRect(x + 0.3, y + 0.3, moduleSize - 0.6, moduleSize - 0.6, rad);
-                            ctx.fill();
-                        } else {
-                            ctx.fillRect(x, y, moduleSize, moduleSize);
-                        }
-                    } else if (data.roundBlock === 'enlarge') {
-                        ctx.fillRect(x - 0.3, y - 0.3, moduleSize + 0.6, moduleSize + 0.6);
-                    } else {
-                        // Margin / crisp / standard square
-                        ctx.fillRect(x, y, moduleSize, moduleSize);
+                } else {
+                    for (var i = 0; i < coords.length; i += 2) {
+                        ctx.rect(coords[i], coords[i + 1], moduleSize, moduleSize);
                     }
                 }
+                ctx.fill();
+            } else if (isEnlarge) {
+                for (var i = 0; i < coords.length; i += 2) {
+                    ctx.fillRect(coords[i] - 0.3, coords[i + 1] - 0.3, enlargeSize, enlargeSize);
+                }
+            } else {
+                for (var i = 0; i < coords.length; i += 2) {
+                    ctx.fillRect(coords[i], coords[i + 1], moduleSize, moduleSize);
+                }
             }
+        }
+
+        var hasCustomEyes = data.customEyesEnabled && (data.eyeOuter || data.eyeInner);
+        var bodyCoords = [];
+        var eyeOuterCoords = hasCustomEyes ? [] : null;
+        var eyeInnerCoords = hasCustomEyes ? [] : null;
+        var moduleBuffer = qr.moduleBuffer;
+
+        for (var row = 0; row < moduleCount; row++) {
+            var y = margin + row * moduleSize;
+            var rowOffset = row * moduleCount;
+            for (var col = 0; col < moduleCount; col++) {
+                var dark = moduleBuffer ? (moduleBuffer[rowOffset + col] === 1) : qr.isDark(row, col);
+                if (!dark) continue;
+                var x = margin + col * moduleSize;
+                if (hasCustomEyes) {
+                    var eyeRole = getModuleEyeRole(row, col, moduleCount);
+                    if (eyeRole === 'outer' && data.eyeOuter) {
+                        eyeOuterCoords.push(x, y);
+                    } else if (eyeRole === 'inner' && data.eyeInner) {
+                        eyeInnerCoords.push(x, y);
+                    } else {
+                        bodyCoords.push(x, y);
+                    }
+                } else {
+                    bodyCoords.push(x, y);
+                }
+            }
+        }
+
+        drawModuleBatch(bodyFillStyle, bodyCoords);
+        if (hasCustomEyes) {
+            if (data.eyeOuter) drawModuleBatch(data.eyeOuter, eyeOuterCoords);
+            if (data.eyeInner) drawModuleBatch(data.eyeInner, eyeInnerCoords);
         }
 
         // Draw Center Emblem / Logo if active
