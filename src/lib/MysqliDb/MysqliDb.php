@@ -2649,7 +2649,10 @@ class MysqliDb
             $sub->get($table, null, '1');
             $subQuery = $sub->getSubQuery();
 
+            $prevTrace = $this->traceEnabled;
+            $this->traceEnabled = false;
             $this->reset();
+            $this->traceEnabled = $prevTrace;
             $this->defConnectionName = $state['defConnectionName'];
             $bindParams = !empty($subQuery['params']) ? $subQuery['params'] : null;
             $countRow = $this->rawQueryOne(
@@ -2663,7 +2666,6 @@ class MysqliDb
 
         // Step 2: Short-circuit page fetch when there are no rows for the requested page
         if ($totalCount === 0 || $offset >= $totalCount) {
-            $this->reset();
             $this->count = 0;
             $this->totalCount = $totalCount;
             $this->totalPages = $totalPages;
