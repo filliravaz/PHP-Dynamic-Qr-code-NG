@@ -86,15 +86,58 @@ class StaticQrcode extends AbstractQrcodeModel {
     }
     
     /**
+     * Validate and normalize country code and phone number for TEL: and SMSTO: URIs.
+     *
+     * @param string|int|null $country_code Optional country calling code (e.g. "1" or "+1").
+     * @param string|int|null $phone_number Phone number containing digits and optional formatting separators.
+     * @return string Normalized phone string containing only an optional leading '+' and ASCII digits.
+     */
+    private function normalizeAndValidatePhone($country_code, $phone_number): string
+    {
+        $rawCountryCode = (string)($country_code ?? '');
+        $rawPhoneNumber = (string)($phone_number ?? '');
+
+        if (preg_match('/[\x00-\x1F\x7F]/', $rawCountryCode) || preg_match('/[\x00-\x1F\x7F]/', $rawPhoneNumber)) {
+            $this->failure('Invalid phone number or country code.');
+        }
+
+        $cleanCountryCode = trim($rawCountryCode, ' ');
+        $cleanPhoneNumber = trim($rawPhoneNumber, ' ');
+
+        if ($cleanCountryCode !== '' && !preg_match('/^\+?[0-9]{1,7}$/D', $cleanCountryCode)) {
+            $this->failure('Invalid country code.');
+        }
+
+        $phonePattern = ($cleanCountryCode !== '') ? '/^[0-9 ()-]+$/D' : '/^\+?[0-9 ()-]+$/D';
+        if (!preg_match($phonePattern, $cleanPhoneNumber)) {
+            $this->failure('Invalid phone number.');
+        }
+
+        $normalizedPhoneNumber = str_replace([' ', '-', '(', ')'], '', $cleanPhoneNumber);
+        if (!preg_match('/^\+?[0-9]+$/D', $normalizedPhoneNumber)) {
+            $this->failure('Invalid phone number.');
+        }
+
+        $normalized = $cleanCountryCode . $normalizedPhoneNumber;
+
+        if (!preg_match('/^\+?[0-9]{1,20}$/D', $normalized)) {
+            $this->failure('Invalid phone number.');
+        }
+
+        return $normalized;
+    }
+
+    /**
      * create a qr code of type "phone"
      * @int country code -> required
      * @string phone number -> required
      */
     public function phoneQrcode($country_code, $phone_number)
     {
-        if($phone_number != NULL){
-            $this->sData = 'TEL:'.$country_code.$phone_number;  
-            $this->sContent = '<strong>Phone number:</strong> ' . htmlspecialchars($country_code . $phone_number, ENT_QUOTES, 'UTF-8');
+        if($phone_number !== null && trim((string)$phone_number, ' ') !== ''){
+            $normalizedPhone = $this->normalizeAndValidatePhone($country_code, $phone_number);
+            $this->sData = 'TEL:' . $normalizedPhone;
+            $this->sContent = '<strong>Phone number:</strong> ' . htmlspecialchars($normalizedPhone, ENT_QUOTES, 'UTF-8');
 
             $this->addQrcode("phone");
         }
@@ -110,10 +153,15 @@ class StaticQrcode extends AbstractQrcodeModel {
      */
     public function smsQrcode($country_code, $phone_number, $message)
     {
-        if($phone_number != NULL && $message != NULL){
-            $this->sData = 'SMSTO:'.$country_code.$phone_number.':'.$message;  
-            $this->sContent = '<strong>Phone number:</strong> ' . htmlspecialchars($country_code . $phone_number, ENT_QUOTES, 'UTF-8') . '<br>' .
-                              '<strong>Message:</strong> ' . htmlspecialchars($message, ENT_QUOTES, 'UTF-8');
+        if($phone_number !== null && trim((string)$phone_number, ' ') !== '' && $message !== null && (string)$message !== ''){
+            $normalizedPhone = $this->normalizeAndValidatePhone($country_code, $phone_number);
+            $messageStr = (string)$message;
+            if (strpos($messageStr, "\0") !== false) {
+                $this->failure('Invalid SMS message.');
+            }
+            $this->sData = 'SMSTO:' . $normalizedPhone . ':' . $messageStr;
+            $this->sContent = '<strong>Phone number:</strong> ' . htmlspecialchars($normalizedPhone, ENT_QUOTES, 'UTF-8') . '<br>' .
+                              '<strong>Message:</strong> ' . htmlspecialchars($messageStr, ENT_QUOTES, 'UTF-8');
 
             $this->addQrcode("sms");
         }
@@ -146,9 +194,17 @@ class StaticQrcode extends AbstractQrcodeModel {
      */
     public function skypeQrcode($skype_username)
     {
-        if($skype_username != NULL){
-            $this->sData = 'skype:'.$skype_username.'?call';
-            $this->sContent = '<strong>Skype username:</strong> ' . htmlspecialchars($skype_username, ENT_QUOTES, 'UTF-8');
+        if($skype_username !== null && trim((string)$skype_username, ' ') !== ''){
+            $rawUsername = (string)$skype_username;
+            if (preg_match('/[\x00-\x1F\x7F]/', $rawUsername)) {
+                $this->failure('Invalid Skype username.');
+            }
+            $cleanUsername = trim($rawUsername, ' ');
+            if (!preg_match('/^(?:live:)?[a-zA-Z0-9._,@-]+$/D', $cleanUsername)) {
+                $this->failure('Invalid Skype username.');
+            }
+            $this->sData = 'skype:' . rawurlencode($cleanUsername) . '?call';
+            $this->sContent = '<strong>Skype username:</strong> ' . htmlspecialchars($cleanUsername, ENT_QUOTES, 'UTF-8');
 
             $this->addQrcode("skype");
         }
