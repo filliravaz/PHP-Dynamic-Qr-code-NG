@@ -736,20 +736,11 @@ class Qrcode {
                 $candidatePng = preg_replace('/\.svg$/i', '.png', $logoPath);
                 if (file_exists($candidatePng)) {
                     $effectiveLogoPath = $candidatePng;
-                } elseif (extension_loaded('imagick') && class_exists(\Imagick::class)) {
-                    try {
-                        $imLogo = new \Imagick();
-                        $imLogo->setBackgroundColor(new \ImagickPixel('transparent'));
-                        $imLogo->readImage($logoPath);
-                        $imLogo->setImageFormat('png32');
-                        $tempPng = sys_get_temp_dir() . '/logo_raster_' . md5($logoPath . filemtime($logoPath)) . '.png';
-                        $imLogo->writeImage($tempPng);
-                        $imLogo->clear();
-                        $imLogo->destroy();
-                        if (file_exists($tempPng)) {
-                            $effectiveLogoPath = $tempPng;
-                        }
-                    } catch (\Throwable $e) {}
+                } else {
+                    $cachedPng = $this->resolveCachedSvgEmblemPng($logoPath);
+                    if ($cachedPng !== null) {
+                        $effectiveLogoPath = $cachedPng;
+                    }
                 }
                 if ($effectiveLogoPath === $logoPath) {
                     throw new \RuntimeException('Selected emblem cannot be rendered for raster output.');
@@ -785,6 +776,77 @@ class Qrcode {
         }
 
         return $im;
+    }
+
+    /**
+     * Resolves an SVG emblem to a cached raster PNG in the temp directory,
+     * reusing existing non-empty cache files and publishing new renders via
+     * a unique sibling temp file and atomic rename().
+     *
+     * @param string $logoPath Path to the source SVG emblem.
+     * @param string|null $cacheDir Optional cache directory (defaults to sys_get_temp_dir()).
+     * @param callable|null $rasterizer Optional callback fn(string $svgPath, string $tmpWritePath): bool
+     *                                  for rasterizing the SVG into the temporary write path.
+     * @return string|null Path to a valid cached PNG file, or null if rasterization is unavailable or fails.
+     */
+    private function resolveCachedSvgEmblemPng(
+        string $logoPath,
+        ?string $cacheDir = null,
+        ?callable $rasterizer = null
+    ): ?string {
+        $dir = $cacheDir ?? sys_get_temp_dir();
+        clearstatcache(true, $logoPath);
+        $mtime = @filemtime($logoPath);
+        $tempPng = rtrim($dir, '/\\') . '/logo_raster_' . md5($logoPath . ($mtime !== false ? (string)$mtime : '')) . '.png';
+
+        clearstatcache(true, $tempPng);
+        $existingSize = is_file($tempPng) ? @filesize($tempPng) : false;
+        if ($existingSize !== false && $existingSize > 0) {
+            return $tempPng;
+        }
+
+        if ($rasterizer === null) {
+            if (!extension_loaded('imagick') || !class_exists(\Imagick::class)) {
+                return null;
+            }
+            $rasterizer = static function (string $svgPath, string $tmpWritePath): bool {
+                $imLogo = new \Imagick();
+                try {
+                    $imLogo->setBackgroundColor(new \ImagickPixel('transparent'));
+                    $imLogo->readImage($svgPath);
+                    $imLogo->setImageFormat('png32');
+                    return $imLogo->writeImage('png32:' . $tmpWritePath);
+                } finally {
+                    $imLogo->clear();
+                    $imLogo->destroy();
+                }
+            };
+        }
+
+        $tmpWritePath = null;
+        try {
+            $tmpWritePath = $tempPng . '.' . bin2hex(random_bytes(8)) . '.tmp';
+            $written = $rasterizer($logoPath, $tmpWritePath);
+            clearstatcache(true, $tmpWritePath);
+            $tmpSize = is_file($tmpWritePath) ? @filesize($tmpWritePath) : false;
+            if ($written !== false && $tmpSize !== false && $tmpSize > 0) {
+                if (@rename($tmpWritePath, $tempPng)) {
+                    clearstatcache(true, $tempPng);
+                    $finalSize = is_file($tempPng) ? @filesize($tempPng) : false;
+                    if ($finalSize !== false && $finalSize > 0) {
+                        return $tempPng;
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // Fall through to cleanup and null return so the caller throws RuntimeException.
+        } finally {
+            if ($tmpWritePath !== null && is_file($tmpWritePath)) {
+                @unlink($tmpWritePath);
+            }
+        }
+
+        return null;
     }
 
     /**
