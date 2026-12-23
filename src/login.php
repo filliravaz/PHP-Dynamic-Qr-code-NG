@@ -100,6 +100,7 @@ $loginFlash = consumeFlashMessages(['login_failure']);
 $loginFailureMessage = $loginFlash['login_failure'] ?? null;
 releaseSessionLock();
 $pageTitle = 'Login';
+$pageAssets = ['auth-pages'];
 ?>
 
 <!DOCTYPE html>

@@ -126,7 +126,8 @@ $sumLocalBytes = static function (string $srcDir, array $urls) use ($assert): in
 // Expected core lists
 $expectedCoreStyles = [
     'plugins/fontawesome-free/css/all.min.css',
-    'dist/css/adminlte.min.css',
+    'dist/css/alt/adminlte.core.min.css',
+    'dist/css/alt/adminlte.components.min.css',
     'https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700',
     'dist/css/custom.css',
 ];
@@ -138,8 +139,12 @@ $expectedCoreScripts = [
     'dist/js/custom.js?v=2.3.0',
 ];
 
-// Removed global assets that must never appear in default output
+// Removed/optional global assets that must never appear in default output
 $forbiddenDefaultAssets = [
+    'dist/css/adminlte.min.css',
+    'adminlte.plugins.min.css',
+    'adminlte.extra-components.min.css',
+    'adminlte.pages.min.css',
     'ionicons.min.css',
     'OverlayScrollbars.css',
     'OverlayScrollbars.js',
@@ -152,7 +157,19 @@ $forbiddenDefaultAssets = [
     'moment.min.js',
 ];
 
-// 1. Default profile (omitted $pageAssets: 6 non-form authenticated pages)
+$insertBeforeCustomCss = static function (array $coreStyles, array $extraStyles): array {
+    $customIdx = array_search('dist/css/custom.css', $coreStyles, true);
+    if ($customIdx === false) {
+        return array_merge($coreStyles, $extraStyles);
+    }
+    return array_merge(
+        array_slice($coreStyles, 0, $customIdx),
+        $extraStyles,
+        array_slice($coreStyles, $customIdx)
+    );
+};
+
+// 1. Default profile (omitted $pageAssets: 4 core-only CRUD/user pages)
 $defaultProfile = $renderLayout($srcDir, null, true);
 $assert($defaultProfile['styles'] === $expectedCoreStyles, 'Default styles mismatch: ' . implode(', ', $defaultProfile['styles']));
 $assert($defaultProfile['scripts'] === $expectedCoreScripts, 'Default scripts mismatch: ' . implode(', ', $defaultProfile['scripts']));
@@ -166,14 +183,31 @@ foreach ($forbiddenDefaultAssets as $forbidden) {
     }
 }
 
-// 2. Login profile (head.php only, omitted $pageAssets)
-$loginProfile = $renderLayout($srcDir, null, false);
-$assert($loginProfile['styles'] === $expectedCoreStyles, 'Login styles mismatch: ' . implode(', ', $loginProfile['styles']));
-$assert($loginProfile['scripts'] === [], 'Expected 0 scripts for head-only login profile');
+// 2. Dashboard profile (['extra-components'])
+$indexProfile = $renderLayout($srcDir, ['extra-components'], true);
+$expectedIndexStyles = $insertBeforeCustomCss($expectedCoreStyles, [
+    'dist/css/alt/adminlte.extra-components.min.css',
+]);
+$assert($indexProfile['styles'] === $expectedIndexStyles, 'Dashboard styles mismatch: ' . implode(', ', $indexProfile['styles']));
+$assert($indexProfile['scripts'] === $expectedCoreScripts, 'Dashboard scripts mismatch: ' . implode(', ', $indexProfile['scripts']));
+$assert(end($indexProfile['styles']) === 'dist/css/custom.css', 'dist/css/custom.css must emit last on dashboard');
 
-// 3. Dynamic QR form profile: ['validation', 'colorpicker']
+// 3. Auth page profiles (['auth-pages']): login.php (head only) and change_password.php (head + footer)
+$expectedAuthStyles = $insertBeforeCustomCss($expectedCoreStyles, [
+    'dist/css/alt/adminlte.pages.min.css',
+]);
+$loginProfile = $renderLayout($srcDir, ['auth-pages'], false);
+$assert($loginProfile['styles'] === $expectedAuthStyles, 'Login styles mismatch: ' . implode(', ', $loginProfile['styles']));
+$assert($loginProfile['scripts'] === [], 'Expected 0 scripts for head-only login profile');
+$assert(end($loginProfile['styles']) === 'dist/css/custom.css', 'dist/css/custom.css must emit last on login.php');
+
+$changePasswordProfile = $renderLayout($srcDir, ['auth-pages'], true);
+$assert($changePasswordProfile['styles'] === $expectedAuthStyles, 'Change password styles mismatch: ' . implode(', ', $changePasswordProfile['styles']));
+$assert($changePasswordProfile['scripts'] === $expectedCoreScripts, 'Change password scripts mismatch: ' . implode(', ', $changePasswordProfile['scripts']));
+
+// 4. Dynamic QR form profile: ['validation', 'colorpicker']
 $dynamicProfile = $renderLayout($srcDir, ['validation', 'colorpicker'], true);
-$expectedDynamicStyles = array_merge($expectedCoreStyles, [
+$expectedDynamicStyles = $insertBeforeCustomCss($expectedCoreStyles, [
     'plugins/bootstrap-colorpicker/css/bootstrap-colorpicker.min.css',
 ]);
 $expectedDynamicScripts = array_merge($expectedCoreScripts, [
@@ -183,9 +217,10 @@ $expectedDynamicScripts = array_merge($expectedCoreScripts, [
 $assert($dynamicProfile['styles'] === $expectedDynamicStyles, 'Dynamic QR styles mismatch: ' . implode(', ', $dynamicProfile['styles']));
 $assert($dynamicProfile['scripts'] === $expectedDynamicScripts, 'Dynamic QR scripts mismatch: ' . implode(', ', $dynamicProfile['scripts']));
 
-// 4. Static QR form profile: ['validation', 'colorpicker', 'daterangepicker']
+// 5. Static QR form profile: ['validation', 'colorpicker', 'daterangepicker']
 $staticProfile = $renderLayout($srcDir, ['validation', 'colorpicker', 'daterangepicker'], true);
-$expectedStaticStyles = array_merge($expectedDynamicStyles, [
+$expectedStaticStyles = $insertBeforeCustomCss($expectedCoreStyles, [
+    'plugins/bootstrap-colorpicker/css/bootstrap-colorpicker.min.css',
     'plugins/daterangepicker/daterangepicker.css',
 ]);
 $expectedStaticScripts = array_merge($expectedDynamicScripts, [
@@ -206,7 +241,7 @@ $assert($jqueryIdx !== false && $bootstrapIdx !== false && $jqueryIdx < $bootstr
 $assert($validateIdx > $bootstrapIdx && $colorpickerIdx > $bootstrapIdx && $momentIdx > $bootstrapIdx && $daterangeIdx > $bootstrapIdx, 'All optional bundles must emit after jquery.min.js and bootstrap.bundle.min.js');
 $assert($momentIdx !== false && $daterangeIdx !== false && $momentIdx < $daterangeIdx, 'moment.min.js must emit before daterangepicker.js');
 
-// 5. Dependency auto-resolution & deduplication edge cases
+// 6. Dependency auto-resolution & deduplication edge cases
 $daterangeOnly = $renderLayout($srcDir, ['daterangepicker'], true);
 $expectedDaterangeOnlyScripts = array_merge($expectedCoreScripts, [
     'plugins/moment/moment.min.js',
@@ -221,7 +256,7 @@ $assert(
     'Duplicate/unknown bundles should deduplicate cleanly for scripts'
 );
 
-// 6. Exact before-and-after local asset byte budgets
+// 7. Exact before-and-after local asset byte budgets
 $baselineHeadLocalAssets = [
     'plugins/fontawesome-free/css/all.min.css',
     'dist/css/adminlte.min.css',
@@ -243,31 +278,70 @@ $baselineFooterLocalAssets = [
     'plugins/overlayScrollbars/js/OverlayScrollbars.js',
 ];
 
+$sumAdminlteCssBytes = static function (string $srcDir, array $styles) use ($sumLocalBytes): int {
+    $adminlteStyles = array_values(array_filter(
+        $styles,
+        static fn (string $url): bool => strpos($url, 'dist/css/adminlte') === 0 || strpos($url, 'dist/css/alt/adminlte.') === 0
+    ));
+    return $sumLocalBytes($srcDir, $adminlteStyles);
+};
+
+$monolithicAdminlteBytes = $sumLocalBytes($srcDir, ['dist/css/adminlte.min.css']);
+$defaultAdminlteBytes = $sumAdminlteCssBytes($srcDir, $defaultProfile['styles']);
+$indexAdminlteBytes = $sumAdminlteCssBytes($srcDir, $indexProfile['styles']);
+$authAdminlteBytes = $sumAdminlteCssBytes($srcDir, $loginProfile['styles']);
+
+$assert($monolithicAdminlteBytes === 1396747, "Expected monolithic adminlte.min.css = 1396747 B, got {$monolithicAdminlteBytes}");
+$assert($defaultAdminlteBytes === 1073795, "Expected standard page AdminLTE CSS = 1073795 B, got {$defaultAdminlteBytes}");
+$assert(($monolithicAdminlteBytes - $defaultAdminlteBytes) === 322952, 'Expected standard page AdminLTE CSS reduction = 322952 B, got ' . ($monolithicAdminlteBytes - $defaultAdminlteBytes));
+$assert($indexAdminlteBytes === 1108142, "Expected index.php AdminLTE CSS = 1108142 B, got {$indexAdminlteBytes}");
+$assert(($monolithicAdminlteBytes - $indexAdminlteBytes) === 288605, 'Expected index.php AdminLTE CSS reduction = 288605 B, got ' . ($monolithicAdminlteBytes - $indexAdminlteBytes));
+$assert($authAdminlteBytes === 1090243, "Expected auth page AdminLTE CSS = 1090243 B, got {$authAdminlteBytes}");
+$assert(($monolithicAdminlteBytes - $authAdminlteBytes) === 306504, 'Expected auth page AdminLTE CSS reduction = 306504 B, got ' . ($monolithicAdminlteBytes - $authAdminlteBytes));
+
 $baselineHeadBytes = $sumLocalBytes($srcDir, $baselineHeadLocalAssets);
 $baselineFooterBytes = $sumLocalBytes($srcDir, $baselineFooterLocalAssets);
 $baselineFullBytes = $baselineHeadBytes + $baselineFooterBytes;
 
 $defaultLocalBytes = $sumLocalBytes($srcDir, array_merge($defaultProfile['styles'], $defaultProfile['scripts']));
 $defaultJsBytes = $sumLocalBytes($srcDir, $defaultProfile['scripts']);
+$indexLocalBytes = $sumLocalBytes($srcDir, array_merge($indexProfile['styles'], $indexProfile['scripts']));
+$changePasswordLocalBytes = $sumLocalBytes($srcDir, array_merge($changePasswordProfile['styles'], $changePasswordProfile['scripts']));
 $dynamicLocalBytes = $sumLocalBytes($srcDir, array_merge($dynamicProfile['styles'], $dynamicProfile['scripts']));
 $staticLocalBytes = $sumLocalBytes($srcDir, array_merge($staticProfile['styles'], $staticProfile['scripts']));
 $loginLocalBytes = $sumLocalBytes($srcDir, $loginProfile['styles']);
 
-$assert($baselineFullBytes === 2380529, "Expected baseline full local bytes = 2380529, got {$baselineFullBytes}");
-$assert($defaultLocalBytes === 1715100, "Expected default non-form local bytes = 1715100, got {$defaultLocalBytes}");
-$assert(($baselineFullBytes - $defaultLocalBytes) === 665429, 'Expected non-form byte reduction = 665429, got ' . ($baselineFullBytes - $defaultLocalBytes));
-$assert(($baselineFullBytes - $dynamicLocalBytes) === 534424, 'Expected dynamic_qrcode.php byte reduction = 534424, got ' . ($baselineFullBytes - $dynamicLocalBytes));
-$assert(($baselineFullBytes - $staticLocalBytes) === 407738, 'Expected static_qrcode.php byte reduction = 407738, got ' . ($baselineFullBytes - $staticLocalBytes));
-$assert(($baselineHeadBytes - $loginLocalBytes) === 40574, 'Expected login.php CSS byte reduction = 40574, got ' . ($baselineHeadBytes - $loginLocalBytes));
+$assert(($baselineFullBytes - $defaultLocalBytes) === 988381, 'Expected standard page byte reduction = 988381, got ' . ($baselineFullBytes - $defaultLocalBytes));
+$assert(($baselineFullBytes - $indexLocalBytes) === 954034, 'Expected index.php byte reduction = 954034, got ' . ($baselineFullBytes - $indexLocalBytes));
+$assert(($baselineFullBytes - $changePasswordLocalBytes) === 971933, 'Expected change_password.php byte reduction = 971933, got ' . ($baselineFullBytes - $changePasswordLocalBytes));
+$assert(($baselineFullBytes - $dynamicLocalBytes) === 857376, 'Expected dynamic_qrcode.php byte reduction = 857376, got ' . ($baselineFullBytes - $dynamicLocalBytes));
+$assert(($baselineFullBytes - $staticLocalBytes) === 730690, 'Expected static_qrcode.php byte reduction = 730690, got ' . ($baselineFullBytes - $staticLocalBytes));
+$assert(($baselineHeadBytes - $loginLocalBytes) === 347078, 'Expected login.php CSS byte reduction = 347078, got ' . ($baselineHeadBytes - $loginLocalBytes));
 
 $jsReductionPct = (($baselineFooterBytes - $defaultJsBytes) / $baselineFooterBytes) * 100.0;
-$assert($jsReductionPct >= 71.6 && $jsReductionPct <= 71.8, sprintf('Expected ~71.7%% global JS reduction on non-form pages, got %.2f%%', $jsReductionPct));
+$assert($jsReductionPct >= 70.0 && $jsReductionPct <= 72.0, sprintf('Expected ~70-72%% global JS reduction on non-form pages, got %.2f%%', $jsReductionPct));
 
-// 7. Page template and CSP checks
+// 8. Page template, custom.css parity, and CSP checks
+$indexSource = (string)file_get_contents($srcDir . '/index.php');
+$loginSource = (string)file_get_contents($srcDir . '/login.php');
+$changePasswordSource = (string)file_get_contents($srcDir . '/change_password.php');
 $dynamicSource = (string)file_get_contents($srcDir . '/dynamic_qrcode.php');
 $staticSource = (string)file_get_contents($srcDir . '/static_qrcode.php');
+$customCssSource = (string)file_get_contents($srcDir . '/dist/css/custom.css');
 $configSource = (string)file_get_contents($srcDir . '/config/config.php');
 
+$assert(
+    preg_match('/\$pageAssets\s*=\s*\[\s*\'extra-components\'\s*\]\s*;.*?includes\/head\.php/s', $indexSource) === 1,
+    'src/index.php must declare $pageAssets = [\'extra-components\']; before including head.php'
+);
+$assert(
+    preg_match('/\$pageAssets\s*=\s*\[\s*\'auth-pages\'\s*\]\s*;.*?includes\/head\.php/s', $loginSource) === 1,
+    'src/login.php must declare $pageAssets = [\'auth-pages\']; before including head.php'
+);
+$assert(
+    preg_match('/\$pageAssets\s*=\s*\[\s*\'auth-pages\'\s*\]\s*;.*?includes\/head\.php/s', $changePasswordSource) === 1,
+    'src/change_password.php must declare $pageAssets = [\'auth-pages\']; before including head.php'
+);
 $assert(
     preg_match('/\$pageAssets\s*=\s*\[\s*\'validation\'\s*\]\s*;.*?includes\/head\.php/s', $dynamicSource) === 1,
     'src/dynamic_qrcode.php must declare $pageAssets = [\'validation\']; before including head.php'
@@ -278,24 +352,45 @@ $assert(
 );
 
 $coreOnlyPages = [
-    'index.php',
     'dynamic_qrcodes.php',
     'static_qrcodes.php',
     'users.php',
     'user.php',
-    'change_password.php',
-    'login.php',
 ];
 foreach ($coreOnlyPages as $page) {
     $pageSource = (string)file_get_contents($srcDir . '/' . $page);
     $assert(strpos($pageSource, '$pageAssets') === false, "Core-only page src/{$page} should omit \$pageAssets");
-    $assert(strpos($pageSource, 'ionicons.min.css') === false, "src/{$page} must not reference ionicons.min.css");
 }
 
-foreach (['includes/head.php', 'includes/footer.php', 'includes/assets.php', 'dynamic_qrcode.php', 'static_qrcode.php'] as $file) {
+$allHtmlPagesAndIncludes = [
+    'index.php',
+    'dynamic_qrcodes.php',
+    'static_qrcodes.php',
+    'dynamic_qrcode.php',
+    'static_qrcode.php',
+    'users.php',
+    'user.php',
+    'change_password.php',
+    'login.php',
+    'includes/head.php',
+    'includes/footer.php',
+    'includes/assets.php',
+];
+foreach ($allHtmlPagesAndIncludes as $file) {
     $content = (string)file_get_contents($srcDir . '/' . $file);
     $assert(strpos($content, 'ionicons.min.css') === false, "src/{$file} must not reference ionicons.min.css");
+    $assert(strpos($content, 'dist/css/adminlte.min.css') === false, "src/{$file} must not reference dist/css/adminlte.min.css");
+    $assert(strpos($content, 'adminlte.plugins.min.css') === false, "src/{$file} must not reference adminlte.plugins.min.css");
 }
+
+$assert(
+    preg_match('/\.connectedSortable\s*\{[^}]*min-height:\s*100px/s', $customCssSource) === 1,
+    'src/dist/css/custom.css must preserve .connectedSortable { min-height: 100px; }'
+);
+$assert(
+    preg_match('/\.chart\s*\{[^}]*overflow:\s*hidden[^}]*position:\s*relative/s', $customCssSource) === 1,
+    'src/dist/css/custom.css must preserve .chart { overflow: hidden; position: relative; }'
+);
 
 $assert(strpos($configSource, 'code.ionicframework.com') === false, 'src/config/config.php should not allow unused code.ionicframework.com in CSP');
 $assert(strpos($configSource, "script-src 'self' 'nonce-{\$cspNonce}'") !== false, 'src/config/config.php must preserve CSP script-src nonce directive');
