@@ -5,11 +5,12 @@
 
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <?php echo renderFormInput('vcard', 'full_name', 'Full name *', [
+            <?php echo renderFormInput('vcard', 'full_name', 'Full name', [
                 'type' => 'text',
                 'value' => '',
                 'placeholder' => '',
                 'autocomplete' => 'name',
+                'required' => true,
             ]); ?>
         </div>
     </div>
@@ -56,11 +57,12 @@
 
     <div class="col-6 col-md-3">
         <div class="form-group">
-            <?php echo renderFormInput('vcard', 'phone', 'Phone *', [
+            <?php echo renderFormInput('vcard', 'phone', 'Phone', [
                 'type' => 'tel',
                 'value' => '',
                 'placeholder' => '',
                 'autocomplete' => 'tel',
+                'required' => true,
             ]); ?>
         </div>
     </div>

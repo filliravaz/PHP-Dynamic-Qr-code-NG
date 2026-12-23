@@ -184,6 +184,12 @@ class RecordingMysqliDb extends MysqliDb {
 function getDbInstance() {
     return new RecordingMysqliDb();
 }
+
+if (!function_exists('withSessionWrite')) {
+    function withSessionWrite(callable $callback) {
+        return $callback();
+    }
+}
 PHP
 );
 

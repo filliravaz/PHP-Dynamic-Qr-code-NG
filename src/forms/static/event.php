@@ -2,8 +2,8 @@
 <div class="col-sm-4">
 	<div class="form-group">
 		<?php $fieldId = formScopedId('event', 'title'); ?>
-		<?php echo renderFormLabel($fieldId, 'Title: *'); ?>
-		<input type="text" id="<?php echo $fieldId; ?>" name="title" value="" placeholder="" class="form-control">
+		<?php echo renderFormLabel($fieldId, 'Title:', '', false, true); ?>
+		<input type="text" id="<?php echo $fieldId; ?>" name="title" value="" placeholder="" class="form-control" required aria-required="true">
 	</div>
 </div>
 
@@ -12,12 +12,12 @@
    
         <div class="col-6 col-md-4">
             <div class="form-group">
-                <?php echo renderFormLabel('start', 'Date start: *'); ?>
+                <?php echo renderFormLabel('start', 'Date start:', '', false, true); ?>
                 <div class="input-group">
                     <div class="input-group-prepend">
                       <span class="input-group-text"><i class="far fa-clock" aria-hidden="true"></i></span>
                     </div>
-                    <input type="datetime-local" name="start" value="" class="form-control" id="start" aria-describedby="start_hint">
+                    <input type="datetime-local" name="start" value="" class="form-control" id="start" aria-describedby="start_hint" required aria-required="true">
                 </div><!-- /.input group -->
                 <small id="start_hint" class="form-text text-muted">Select or enter start date and time (YYYY-MM-DD HH:mm).</small>
             </div>
@@ -25,12 +25,12 @@
         
         <div class="col-6 col-md-4">
             <div class="form-group">
-                <?php echo renderFormLabel('end', 'Date end: *'); ?>
+                <?php echo renderFormLabel('end', 'Date end:', '', false, true); ?>
                 <div class="input-group">
                     <div class="input-group-prepend">
                       <span class="input-group-text"><i class="far fa-clock" aria-hidden="true"></i></span>
                     </div>
-                    <input type="datetime-local" name="end" value="" class="form-control" id="end" aria-describedby="end_hint">
+                    <input type="datetime-local" name="end" value="" class="form-control" id="end" aria-describedby="end_hint" required aria-required="true">
                 </div><!-- /.input group -->
                 <small id="end_hint" class="form-text text-muted">Select or enter end date and time (YYYY-MM-DD HH:mm).</small>
             </div>
@@ -39,8 +39,8 @@
 		<div class="col-6 col-md-3">
 			<div class="form-group">
 				<?php $fieldId = formScopedId('event', 'timezone'); ?>
-				<?php echo renderFormLabel($fieldId, 'Time zone *'); ?>
-				<select id="<?php echo $fieldId; ?>" name="timezone" class="form-control">
+				<?php echo renderFormLabel($fieldId, 'Time zone', '', false, true); ?>
+				<select id="<?php echo $fieldId; ?>" name="timezone" class="form-control" required aria-required="true">
 				<?php include BASE_PATH . '/forms/static/timezones.html'; ?> 
 				</select>
 			</div>

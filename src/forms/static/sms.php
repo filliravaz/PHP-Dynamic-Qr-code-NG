@@ -8,7 +8,7 @@
 <div class="col-sm-6">
         <div class="form-group">
             <?php $fieldId = formScopedId('sms', 'message'); ?>
-            <?php echo renderFormLabel($fieldId, 'Message *'); ?>
-            <textarea id="<?php echo $fieldId; ?>" class="form-control" name="message" rows="5" placeholder=""></textarea>
+            <?php echo renderFormLabel($fieldId, 'Message', '', false, true); ?>
+            <textarea id="<?php echo $fieldId; ?>" class="form-control" name="message" rows="5" placeholder="" required aria-required="true"></textarea>
         </div>
     </div>

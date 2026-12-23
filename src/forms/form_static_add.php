@@ -78,6 +78,7 @@ if (!function_exists('formScopedId')) {
               <div class="card-body">
                 <form class="form" action="static_qrcode.php?type=text" method="post" id="static_form" enctype="multipart/form-data">
                     <input type="hidden" name="csrf_token" value="<?php echo getCsrfToken(); ?>"/>
+                    <?php echo renderRequiredFieldsLegend(); ?>
                     <?php echo renderLiveAlertContainer('static-form-error-summary', 'alert', 'form-validation-summary mb-3'); ?>
                     <div class="tab-content">
                         <div class="tab-pane fade show active" id="text" role="tabpanel" aria-labelledby="tab-text" data-loaded="true">

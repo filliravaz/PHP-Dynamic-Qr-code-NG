@@ -11,5 +11,21 @@
         "optimize-autoloader": true,
         "preferred-install": "dist",
         "sort-packages": true
+    },
+    "scripts": {
+        "lint:php": "find src tests -path 'src/vendor' -prune -o -type f -name '*.php' -print0 | xargs -0 -n1 -P4 php -l",
+        "lint:js": [
+            "node --check src/dist/js/custom.js",
+            "node --check src/dist/js/qr-preview.js",
+            "node --check tests/QrPreviewCacheTest.js"
+        ],
+        "lint": [
+            "@lint:php",
+            "@lint:js"
+        ],
+        "test:unit": "bash scripts/run-tests.sh unit",
+        "test:js": "bash scripts/run-tests.sh js",
+        "test:db": "bash scripts/run-tests.sh db",
+        "test:all": "bash scripts/run-tests.sh all"
     }
 }

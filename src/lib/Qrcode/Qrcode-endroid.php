@@ -11,12 +11,14 @@ use Endroid\QrCode\Writer\PngWriter;
 use Endroid\QrCode\Writer\SvgWriter;
 use Endroid\QrCode\Writer\WebPWriter;
 
-if (file_exists(__DIR__ . '/../../vendor/autoload.php')) {
-    require_once __DIR__ . '/../../vendor/autoload.php';
-} elseif (defined('BASE_PATH') && file_exists(BASE_PATH . '/vendor/autoload.php')) {
-    require_once BASE_PATH . '/vendor/autoload.php';
-} elseif (defined('BASE_PATH') && file_exists(dirname(BASE_PATH) . '/vendor/autoload.php')) {
-    require_once dirname(BASE_PATH) . '/vendor/autoload.php';
+if (!class_exists(EndroidQrCode::class)) {
+    if (file_exists(__DIR__ . '/../../vendor/autoload.php')) {
+        require_once __DIR__ . '/../../vendor/autoload.php';
+    } elseif (defined('BASE_PATH') && file_exists(BASE_PATH . '/vendor/autoload.php')) {
+        require_once BASE_PATH . '/vendor/autoload.php';
+    } elseif (defined('BASE_PATH') && file_exists(dirname(BASE_PATH) . '/vendor/autoload.php')) {
+        require_once dirname(BASE_PATH) . '/vendor/autoload.php';
+    }
 }
 
 class Qrcode {

@@ -1134,8 +1134,11 @@ function renderFormInput(string $scope, string $field, string $labelText, array 
         $attrs[] = 'maxlength="' . htmlspecialchars((string)$options['maxlength'], ENT_QUOTES, 'UTF-8') . '"';
     }
 
-    if (!empty($options['required'])) {
+    $isRequired = !empty($options['required']);
+    if ($isRequired) {
         $attrs[] = 'required="required"';
+        $attrs[] = 'aria-required="true"';
+        $labelText = preg_replace('/\s*\*$/', '', $labelText);
     }
 
     if (isset($options['pattern']) && $options['pattern'] !== '') {
@@ -1176,7 +1179,7 @@ function renderFormInput(string $scope, string $field, string $labelText, array 
         $controlHtml = $inputHtml;
     }
 
-    return renderFormLabel($id, $labelText, $labelClass, $labelAllowHtml) . "\n" . $controlHtml;
+    return renderFormLabel($id, $labelText, $labelClass, $labelAllowHtml, $isRequired) . "\n" . $controlHtml;
 }
 
 /**
@@ -1200,11 +1203,11 @@ function renderPhoneFieldPair(string $scope, array $options = []): string {
         ? (string)$options['col_class']
         : 'col-6 col-md-3';
     $countryLabel = isset($options['country_label']) && $options['country_label'] !== ''
-        ? (string)$options['country_label']
-        : 'Country Code *';
+        ? preg_replace('/\s*\*$/', '', (string)$options['country_label'])
+        : 'Country Code';
     $phoneLabel = isset($options['phone_label']) && $options['phone_label'] !== ''
-        ? (string)$options['phone_label']
-        : 'Phone number *';
+        ? preg_replace('/\s*\*$/', '', (string)$options['phone_label'])
+        : 'Phone number';
 
     $escapedColClass = htmlspecialchars($colClass, ENT_QUOTES, 'UTF-8');
     $countryCodeId = formScopedId($scope, 'country_code');
@@ -1212,8 +1215,8 @@ function renderPhoneFieldPair(string $scope, array $options = []): string {
 
     $countryColumn = '<div class="' . $escapedColClass . '">' . "\n"
         . '    <div class="form-group">' . "\n"
-        . '        ' . renderFormLabel($countryCodeId, $countryLabel) . "\n"
-        . '        <select id="' . htmlspecialchars($countryCodeId, ENT_QUOTES, 'UTF-8') . '" name="country_code" class="form-control" data-country-code-select="1" autocomplete="' . htmlspecialchars($countryAutocomplete, ENT_QUOTES, 'UTF-8') . '"></select>' . "\n"
+        . '        ' . renderFormLabel($countryCodeId, $countryLabel, '', false, true) . "\n"
+        . '        <select id="' . htmlspecialchars($countryCodeId, ENT_QUOTES, 'UTF-8') . '" name="country_code" class="form-control" data-country-code-select="1" autocomplete="' . htmlspecialchars($countryAutocomplete, ENT_QUOTES, 'UTF-8') . '" required="required" aria-required="true"></select>' . "\n"
         . '    </div>' . "\n"
         . '</div>';
 
@@ -1222,6 +1225,7 @@ function renderPhoneFieldPair(string $scope, array $options = []): string {
         'value' => '',
         'placeholder' => '',
         'autocomplete' => 'tel-national',
+        'required' => true,
     ]);
 
     $phoneColumn = '<div class="' . $escapedColClass . '">' . "\n"
