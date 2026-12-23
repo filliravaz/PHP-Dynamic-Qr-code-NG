@@ -2662,8 +2662,8 @@ class MysqliDb
         $totalPages = (int)ceil($totalCount / $pageLimit);
 
         // Step 2: Short-circuit page fetch when there are no rows for the requested page
+        // Note: get() / rawQueryOne() above already called reset(); avoid calling reset() again to prevent duplicate trace entries.
         if ($totalCount === 0 || $offset >= $totalCount) {
-            $this->reset();
             $this->count = 0;
             $this->totalCount = $totalCount;
             $this->totalPages = $totalPages;
