@@ -13,7 +13,7 @@
         "sort-packages": true
     },
     "scripts": {
-        "lint:php": "find src tests -type f -name '*.php' -print0 | xargs -0 -n1 -P4 php -l",
+        "lint:php": "find src tests -path 'src/vendor' -prune -o -type f -name '*.php' -print0 | xargs -0 -n1 -P4 php -l",
         "lint:js": [
             "node --check src/dist/js/custom.js",
             "node --check src/dist/js/qr-preview.js",
