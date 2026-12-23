@@ -85,6 +85,7 @@ class DynamicQrcode extends AbstractQrcodeModel {
      */
     public function editQrcode($input_data) {
         $data_to_db = $this->prepareEditData($input_data);
+        $intId = (int)$input_data['id'];
 
         $editRedirect = 'dynamic_qrcode.php?' . http_build_query([
             'id' => (int)$intId,
@@ -123,6 +124,28 @@ class DynamicQrcode extends AbstractQrcodeModel {
         if (defined('TYPE') && in_array(strtolower(TYPE), ['dev', 'development', 'debug'], true)) {
             echo '<pre>' . htmlspecialchars(var_export($data, true), ENT_QUOTES, 'UTF-8') . '</pre>';
         }
+        exit();
+    }
+
+    /**
+     * Flash PRG form recovery payload and redirect back to the originating dynamic QR form.
+     *
+     * @param string                $formKey     Logical form key ('dynamic_add' or 'dynamic_edit').
+     * @param string                $redirectUrl Target form URL.
+     * @param array<string, mixed>  $oldInput    Submitted form input to preserve.
+     * @param array<string, string> $fieldErrors Field-level validation errors.
+     * @param string|null           $generalError Optional general error message.
+     * @return never
+     */
+    private function failureToForm(
+        string $formKey,
+        string $redirectUrl,
+        array $oldInput,
+        array $fieldErrors = [],
+        ?string $generalError = null
+    ): void {
+        flashFormRecovery($formKey, $oldInput, $fieldErrors, null, $generalError);
+        header('Location: ' . $redirectUrl);
         exit();
     }
 }

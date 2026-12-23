@@ -255,7 +255,7 @@ PHP
 );
 
 assertSame(0, $res3['exitCode'], 'Subprocess exited cleanly');
-assertSame('Failed to create QR code.', $res3['payload']['session']['failure'] ?? null, 'Failure flash message set on DB insert error');
+assertSame('Failed to create QR code.', $res3['payload']['session']['form_recovery_dynamic_add']['general_error'] ?? null, 'Failure flash message set on DB insert error');
 assertSame(['tenant_probe.png'], $res3['payload']['files'] ?? [], 'Newly written file unlinked; only pre-existing file remains');
 removeDirectoryRecursive($tmpDir3);
 
@@ -310,7 +310,7 @@ PHP
 );
 
 assertSame(0, $res5['exitCode'], 'Subprocess exited cleanly');
-assertSame('Failed to save QR code image.', $res5['payload']['session']['failure'] ?? null, 'Explicit failure when file_put_contents returns false');
+assertSame('Failed to save QR code image.', $res5['payload']['session']['form_recovery_dynamic_add']['general_error'] ?? null, 'Explicit failure when file_put_contents returns false');
 assertSame(0, count($res5['payload']['inserts'] ?? []), 'No DB insert attempted when file write fails');
 removeDirectoryRecursive($tmpDir5);
 

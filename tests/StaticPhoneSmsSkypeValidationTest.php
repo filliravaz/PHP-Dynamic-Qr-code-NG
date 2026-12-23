@@ -70,6 +70,7 @@ function runStaticQrcodeCase(string $method, array $args): array {
     mkdir($stubRoot . '/lib/ICS', 0755, true);
     mkdir($stubRoot . '/lib/vCard', 0755, true);
     mkdir($stubRoot . '/lib/Qrcode', 0755, true);
+    file_put_contents($stubRoot . '/lib/Qrcode/AbstractQrcodeModel.php', '<?php require_once ' . var_export(dirname(__DIR__) . '/src/lib/Qrcode/AbstractQrcodeModel.php', true) . ';');
 
     $stubConfig = <<<'PHP'
 <?php
@@ -99,6 +100,7 @@ class Qrcode {
     public function sanitizeFilename(string $filename): string {
         return $filename !== '' ? $filename : 'test';
     }
+    public function setFormRecoveryContext(...$args): void {}
     public function addQrcode(array $input_data, array $data_to_db, string $data_to_qrcode): void {
         self::$captured[] = [
             'type' => $data_to_db['type'] ?? null,
@@ -248,9 +250,9 @@ echo "\n=== Valid Skype QR payloads ===\n";
 $validSkypeCases = [
     ['alice', 'skype:alice?call', 'simple handle'],
     ['alice.smith_1-2', 'skype:alice.smith_1-2?call', 'handle with dot, underscore, hyphen'],
-    ['live:.cid.1234567890abcdef', 'skype:live%3A.cid.1234567890abcdef?call', 'live: prefixed handle encoded'],
-    ['live:alice_123', 'skype:live%3Aalice_123?call', 'live: prefixed username encoded'],
-    ['alice@example.com', 'skype:alice%40example.com?call', 'email-style Skype handle encoded'],
+    ['live:.cid.1234567890abcdef', 'skype:live:.cid.1234567890abcdef?call', 'live: prefixed handle kept literal'],
+    ['live:alice_123', 'skype:live:alice_123?call', 'live: prefixed username kept literal'],
+    ['alice@example.com', 'skype:alice@example.com?call', 'email-style Skype handle kept literal'],
 ];
 foreach ($validSkypeCases as [$username, $expectedPayload, $label]) {
     $res = runStaticQrcodeCase('skypeQrcode', [$username]);

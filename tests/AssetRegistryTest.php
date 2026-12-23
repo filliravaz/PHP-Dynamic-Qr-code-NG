@@ -282,20 +282,6 @@ assertTrue(strpos($configSource, "script-src 'self' 'nonce-{\$cspNonce}'") !== f
 $phpErrors = stopPhpErrorCapture();
 assertTrue(count($phpErrors) === 0, 'Expected 0 PHP warnings/notices, got: ' . implode('; ', $phpErrors));
 
-if (count($failures) > 0) {
-    fwrite(STDERR, "FAILED (" . count($failures) . " assertion failures):\n");
-    foreach ($failures as $failure) {
-        fwrite(STDERR, "  - {$failure}\n");
-    }
-    exit(1);
-}
-
-echo sprintf(
-    "PASS: All asset registry regression assertions passed (core: %d B, validation: %d B, login CSS: %d B).\n",
-    $defaultLocalBytes,
-    $validationLocalBytes,
-    $loginLocalBytes
-);
 // 8. Direct local script versioning in login.php and index.php
 $loginSource = (string)file_get_contents($srcDir . '/login.php');
 $indexSource = (string)file_get_contents($srcDir . '/index.php');
@@ -324,12 +310,12 @@ foreach ($defaultProfile['styles'] as $styleUrl) {
         assertTrue(strpos($styleUrl, '?v=2.3.0') !== false, "Local stylesheet URL must include ?v=2.3.0: {$styleUrl}");
     }
 }
-foreach ($staticProfile['scripts'] as $scriptUrl) {
+foreach ($validationProfile['scripts'] as $scriptUrl) {
     assertTrue(strpos($scriptUrl, '?v=2.3.0') !== false, "Local script URL must include ?v=2.3.0: {$scriptUrl}");
 }
 
 // 9. Apache mod_deflate, mod_expires, and Cache-Control configuration checks
-$dockerfileSource = (string)file_get_contents($repoRoot . '/Dockerfile');
+$dockerfileSource = (string)file_get_contents(dirname($srcDir) . '/Dockerfile');
 $htaccessSource = (string)file_get_contents($srcDir . '/.htaccess');
 $savedQrHtaccessSource = (string)file_get_contents($srcDir . '/saved_qrcode/.htaccess');
 
@@ -385,3 +371,9 @@ if (function_exists('gzencode')) {
     );
 }
 
+finishDeferredTests(sprintf(
+    "PASS: All asset registry regression assertions passed (core: %d B, validation: %d B, login CSS: %d B).\n",
+    $defaultLocalBytes,
+    $validationLocalBytes,
+    $loginLocalBytes
+));

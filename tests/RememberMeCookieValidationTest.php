@@ -190,6 +190,7 @@ mkdir($sessionDir, 0755, true);
 copy($repoRoot . '/src/logout.php', $docRoot . '/logout.php');
 copy($repoRoot . '/src/login.php', $docRoot . '/login.php');
 copy($repoRoot . '/src/helpers/helpers.php', $docRoot . '/helpers/helpers.php');
+copy($repoRoot . '/src/helpers/auth_helpers.php', $docRoot . '/helpers/auth_helpers.php');
 copy($repoRoot . '/src/lib/MysqliDb/MysqliDb.php', $docRoot . '/lib/MysqliDb/MysqliDb.php');
 
 $validUserSeries = '0a1b2c3d4e5f67890a1b2c3d4e5f6789';
@@ -230,6 +231,7 @@ define('DATABASE_PREFIX', 'qr_');
 define('BASE_PATH', dirname(__DIR__));
 define('BASE_URL', 'http://127.0.0.1');
 require_once BASE_PATH . '/helpers/helpers.php';
+require_once BASE_PATH . '/helpers/auth_helpers.php';
 require_once BASE_PATH . '/lib/MysqliDb/MysqliDb.php';
 
 class RecordingMysqliDb extends MysqliDb {

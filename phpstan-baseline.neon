@@ -1,22 +1,10 @@
 parameters:
 	ignoreErrors:
 		-
-			message: '#^Call to function getCsrfToken\(\) on a separate line has no effect\.$#'
-			identifier: function.resultUnused
-			count: 1
-			path: src/bulk_action.php
-
-		-
 			message: '#^Constant BASE_PATH not found\.$#'
 			identifier: constant.notFound
 			count: 3
 			path: src/bulk_action.php
-
-		-
-			message: '#^Call to function getCsrfToken\(\) on a separate line has no effect\.$#'
-			identifier: function.resultUnused
-			count: 1
-			path: src/change_password.php
 
 		-
 			message: '#^Constant BASE_PATH not found\.$#'
@@ -31,28 +19,28 @@ parameters:
 			path: src/config/config.php
 
 		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 1
+			path: src/config/config.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between non\-falsy\-string and '''' will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: src/config/config.php
+
+		-
 			message: '#^Constant BASE_PATH not found\.$#'
 			identifier: constant.notFound
 			count: 1
 			path: src/download.php
 
 		-
-			message: '#^Call to function getCsrfToken\(\) on a separate line has no effect\.$#'
-			identifier: function.resultUnused
-			count: 1
-			path: src/dynamic_qrcode.php
-
-		-
 			message: '#^Constant BASE_PATH not found\.$#'
 			identifier: constant.notFound
 			count: 6
 			path: src/dynamic_qrcode.php
-
-		-
-			message: '#^Call to function getCsrfToken\(\) on a separate line has no effect\.$#'
-			identifier: function.resultUnused
-			count: 1
-			path: src/dynamic_qrcodes.php
 
 		-
 			message: '#^Constant BASE_PATH not found\.$#'
@@ -133,6 +121,12 @@ parameters:
 			path: src/forms/form_static_edit.php
 
 		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: src/forms/form_users.php
+
+		-
 			message: '#^Variable \$edit might not be defined\.$#'
 			identifier: variable.undefined
 			count: 1
@@ -151,6 +145,12 @@ parameters:
 			path: src/forms/qrcode_options.php
 
 		-
+			message: '#^Parameter \#1 \$options of function renderOwnerSelect expects array\{id\?\: string, selected\?\: int\|null, empty_label\?\: string, users\?\: array\<int, array\<string, mixed\>\>\|null, col_class\?\: string, label\?\: string, required\?\: bool, is_super\?\: bool, \.\.\.\}, array\{id\: non\-falsy\-string, selected\: string, empty_label\: ''All'', users\: mixed, col_class\: ''col\-sm\-3 col\-6'', preserve_unavailable\: false\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/forms/qrcode_options.php
+
+		-
 			message: '#^Constant BASE_PATH not found\.$#'
 			identifier: constant.notFound
 			count: 1
@@ -159,7 +159,7 @@ parameters:
 		-
 			message: '#^Constant BASE_PATH not found\.$#'
 			identifier: constant.notFound
-			count: 3
+			count: 4
 			path: src/forms/table_dynamic.php
 
 		-
@@ -183,7 +183,7 @@ parameters:
 		-
 			message: '#^Constant BASE_PATH not found\.$#'
 			identifier: constant.notFound
-			count: 3
+			count: 4
 			path: src/forms/table_static.php
 
 		-
@@ -325,6 +325,12 @@ parameters:
 			path: src/helpers/helpers.php
 
 		-
+			message: '#^Strict comparison using \=\=\= between array and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: src/helpers/helpers.php
+
+		-
 			message: '#^Strict comparison using \=\=\= between int\<1, max\> and 0 will always evaluate to false\.$#'
 			identifier: identical.alwaysFalse
 			count: 1
@@ -379,6 +385,12 @@ parameters:
 			path: src/includes/footer.php
 
 		-
+			message: '#^Offset ''tag'' on array\{channel\: string, is_nightly\: bool, version\: string, commit\: string, tag\: string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/includes/head.php
+
+		-
 			message: '#^Variable \$db might not be defined\.$#'
 			identifier: variable.undefined
 			count: 3
@@ -389,12 +401,6 @@ parameters:
 			identifier: constant.notFound
 			count: 4
 			path: src/includes/sidebar.php
-
-		-
-			message: '#^Call to function getCsrfToken\(\) on a separate line has no effect\.$#'
-			identifier: function.resultUnused
-			count: 1
-			path: src/index.php
 
 		-
 			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
@@ -415,31 +421,13 @@ parameters:
 			path: src/lib/Database/MigrationManager.php
 
 		-
-			message: '#^Call to function is_bool\(\) with int\|string will always evaluate to false\.$#'
-			identifier: function.impossibleType
-			count: 2
-			path: src/lib/DynamicQrcode/DynamicQrcode.php
-
-		-
 			message: '#^Constant BASE_PATH not found\.$#'
 			identifier: constant.notFound
-			count: 2
+			count: 1
 			path: src/lib/DynamicQrcode/DynamicQrcode.php
 
 		-
 			message: '#^Method DynamicQrcode\:\:debug\(\) is unused\.$#'
-			identifier: method.unused
-			count: 1
-			path: src/lib/DynamicQrcode/DynamicQrcode.php
-
-		-
-			message: '#^Method DynamicQrcode\:\:info\(\) is unused\.$#'
-			identifier: method.unused
-			count: 1
-			path: src/lib/DynamicQrcode/DynamicQrcode.php
-
-		-
-			message: '#^Method DynamicQrcode\:\:success\(\) is unused\.$#'
 			identifier: method.unused
 			count: 1
 			path: src/lib/DynamicQrcode/DynamicQrcode.php
@@ -733,6 +721,18 @@ parameters:
 			path: src/lib/MysqliDb/MysqliDb.php
 
 		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: src/lib/Qrcode/AbstractQrcodeModel.php
+
+		-
+			message: '#^Path in require_once\(\) "config/config\.php" is not a file or it does not exist\.$#'
+			identifier: requireOnce.fileNotFound
+			count: 1
+			path: src/lib/Qrcode/AbstractQrcodeModel.php
+
+		-
 			message: '#^Call to function is_bool\(\) with int\|string will always evaluate to false\.$#'
 			identifier: function.impossibleType
 			count: 2
@@ -759,6 +759,18 @@ parameters:
 		-
 			message: '#^Unreachable statement \- code above always terminates\.$#'
 			identifier: deadCode.unreachable
+			count: 1
+			path: src/lib/Qrcode/Qrcode-endroid.php
+
+		-
+			message: '#^Variable \$_POST on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: src/lib/Qrcode/Qrcode-endroid.php
+
+		-
+			message: '#^Variable \$useMatches in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
 			count: 1
 			path: src/lib/Qrcode/Qrcode-endroid.php
 
@@ -793,15 +805,15 @@ parameters:
 			path: src/lib/Qrcode/Qrcode.php
 
 		-
-			message: '#^Call to function is_bool\(\) with int\|string will always evaluate to false\.$#'
-			identifier: function.impossibleType
-			count: 2
-			path: src/lib/StaticQrcode/StaticQrcode.php
+			message: '#^Variable \$_POST on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: src/lib/Qrcode/Qrcode.php
 
 		-
 			message: '#^Constant BASE_PATH not found\.$#'
 			identifier: constant.notFound
-			count: 4
+			count: 3
 			path: src/lib/StaticQrcode/StaticQrcode.php
 
 		-
@@ -811,13 +823,7 @@ parameters:
 			path: src/lib/StaticQrcode/StaticQrcode.php
 
 		-
-			message: '#^Method StaticQrcode\:\:info\(\) is unused\.$#'
-			identifier: method.unused
-			count: 1
-			path: src/lib/StaticQrcode/StaticQrcode.php
-
-		-
-			message: '#^Method StaticQrcode\:\:success\(\) is unused\.$#'
+			message: '#^Method StaticQrcode\:\:requiredFieldsError\(\) is unused\.$#'
 			identifier: method.unused
 			count: 1
 			path: src/lib/StaticQrcode/StaticQrcode.php
@@ -835,6 +841,12 @@ parameters:
 			path: src/lib/StaticQrcode/StaticQrcode.php
 
 		-
+			message: '#^Variable \$data might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/lib/StaticQrcode/StaticQrcode.php
+
+		-
 			message: '#^Variable \$displayEnd might not be defined\.$#'
 			identifier: variable.undefined
 			count: 1
@@ -844,12 +856,6 @@ parameters:
 			message: '#^Variable \$displayStart might not be defined\.$#'
 			identifier: variable.undefined
 			count: 1
-			path: src/lib/StaticQrcode/StaticQrcode.php
-
-		-
-			message: '#^Variable \$meeting_id in empty\(\) always exists and is not falsy\.$#'
-			identifier: empty.variable
-			count: 3
 			path: src/lib/StaticQrcode/StaticQrcode.php
 
 		-
@@ -871,7 +877,7 @@ parameters:
 			path: src/lib/Users/Users.php
 
 		-
-			message: '#^Offset ''session_version'' on array\{username\: non\-falsy\-string, type\: ''admin''\|''super''\} in empty\(\) does not exist\.$#'
+			message: '#^Offset ''session_version'' on array\{username\: string, type\: ''admin''\|''super''\} in empty\(\) does not exist\.$#'
 			identifier: empty.offset
 			count: 1
 			path: src/lib/Users/Users.php
@@ -883,14 +889,26 @@ parameters:
 			path: src/lib/Users/Users.php
 
 		-
-			message: '#^Call to function getCsrfToken\(\) on a separate line has no effect\.$#'
-			identifier: function.resultUnused
+			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
 			count: 1
-			path: src/login.php
+			path: src/logout.php
 
 		-
-			message: '#^Call to function getCsrfToken\(\) on a separate line has no effect\.$#'
-			identifier: function.resultUnused
+			message: '#^Parameter \#2 \$columns of method MysqliDb\:\:getOne\(\) expects string, array\<int, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/logout.php
+
+		-
+			message: '#^Parameter \#2 \$columns of method MysqliDb\:\:getOne\(\) expects string, array\<int, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/read.php
+
+		-
+			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
 			count: 1
 			path: src/static_qrcode.php
 
@@ -901,12 +919,6 @@ parameters:
 			path: src/static_qrcode.php
 
 		-
-			message: '#^Call to function getCsrfToken\(\) on a separate line has no effect\.$#'
-			identifier: function.resultUnused
-			count: 1
-			path: src/static_qrcodes.php
-
-		-
 			message: '#^Constant BASE_PATH not found\.$#'
 			identifier: constant.notFound
 			count: 6
@@ -917,18 +929,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: src/static_qrcodes.php
-
-		-
-			message: '#^Call to function getCsrfToken\(\) on a separate line has no effect\.$#'
-			identifier: function.resultUnused
-			count: 1
-			path: src/upgrade/upgrade.php
-
-		-
-			message: '#^Call to function getCsrfToken\(\) on a separate line has no effect\.$#'
-			identifier: function.resultUnused
-			count: 1
-			path: src/user.php
 
 		-
 			message: '#^Constant BASE_PATH not found\.$#'
@@ -937,12 +937,6 @@ parameters:
 			path: src/user.php
 
 		-
-			message: '#^Call to function getCsrfToken\(\) on a separate line has no effect\.$#'
-			identifier: function.resultUnused
-			count: 1
-			path: src/users.php
-
-		-
 			message: '#^Constant BASE_PATH not found\.$#'
 			identifier: constant.notFound
 			count: 6
@@ -953,6 +947,12 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: src/users.php
+
+		-
+			message: '#^Comparison operation "\>" between 0 and 0 is always false\.$#'
+			identifier: greater.alwaysFalse
+			count: 1
+			path: tests/AbstractQrcodeModelRbacTest.php
 
 		-
 			message: '#^Call to an undefined method DOMNameSpaceNode\|DOMNode\:\:getAttribute\(\)\.$#'
@@ -970,12 +970,24 @@ parameters:
 			message: '#^Comparison operation "\>" between 0 and 0 is always false\.$#'
 			identifier: greater.alwaysFalse
 			count: 1
-			path: tests/ExternalQrcodeDiskIdTest.php
+			path: tests/AuthHelpersTest.php
+
+		-
+			message: '#^Comparison operation "\>" between 0 and 0 is always false\.$#'
+			identifier: greater.alwaysFalse
+			count: 1
+			path: tests/BulkActionFeedbackTest.php
+
+		-
+			message: '#^Comparison operation "\>" between 0 and 0 is always false\.$#'
+			identifier: greater.alwaysFalse
+			count: 1
+			path: tests/ErrorPagesTest.php
 
 		-
 			message: '#^Call to an undefined method DOMNameSpaceNode\|DOMNode\:\:getAttribute\(\)\.$#'
 			identifier: method.notFound
-			count: 6
+			count: 5
 			path: tests/FormAccessibilityTest.php
 
 		-
@@ -985,28 +997,40 @@ parameters:
 			path: tests/FormAccessibilityTest.php
 
 		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 7
+			path: tests/FormAccessibilityTest.php
+
+		-
+			message: '#^Call to an undefined method DOMNameSpaceNode\|DOMNode\:\:getAttribute\(\)\.$#'
+			identifier: method.notFound
+			count: 5
+			path: tests/FormRecoveryPrgTest.php
+
+		-
+			message: '#^Comparison operation "\>" between 0 and 0 is always false\.$#'
+			identifier: greater.alwaysFalse
+			count: 1
+			path: tests/FormRecoveryPrgTest.php
+
+		-
 			message: '#^Call to an undefined method DOMNameSpaceNode\|DOMNode\:\:getAttribute\(\)\.$#'
 			identifier: method.notFound
 			count: 12
 			path: tests/ListingAccessibilityRenderTest.php
 
 		-
-			message: '#^Comparison operation "\>" between 0 and 0 is always false\.$#'
-			identifier: greater.alwaysFalse
-			count: 1
-			path: tests/MigrationManagerCacheTest.php
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 5
+			path: tests/ListingAccessibilityRenderTest.php
 
 		-
-			message: '#^Offset ''code'' does not exist on array\{exitCode\: int, stdout\: string, stderr\: string\}\.$#'
-			identifier: offsetAccess.notFound
-			count: 3
-			path: tests/QrcodeIdAndMysqliDbOperatorTest.php
-
-		-
-			message: '#^Comparison operation "\>" between 0 and 0 is always false\.$#'
-			identifier: greater.alwaysFalse
-			count: 1
-			path: tests/RasterQrStylingTest.php
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 6
+			path: tests/NativePickerControlsTest.php
 
 		-
 			message: '#^Comparison operation "\>" between int\<1, max\> and 0 is always true\.$#'
@@ -1018,7 +1042,19 @@ parameters:
 			message: '#^Comparison operation "\>" between 0 and 0 is always false\.$#'
 			identifier: greater.alwaysFalse
 			count: 1
-			path: tests/SessionLockReleaseTest.php
+			path: tests/ReadRedirectFlushTest.php
+
+		-
+			message: '#^Comparison operation "\>" between 0 and 0 is always false\.$#'
+			identifier: greater.alwaysFalse
+			count: 1
+			path: tests/RememberMeCookieValidationTest.php
+
+		-
+			message: '#^Variable \$http_response_header on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: tests/RememberMeCookieValidationTest.php
 
 		-
 			message: '#^Call to an undefined method DOMNameSpaceNode\|DOMNode\:\:getAttribute\(\)\.$#'
@@ -1039,6 +1075,12 @@ parameters:
 			path: tests/StaticFormRenderTest.php
 
 		-
+			message: '#^Constant BASE_PATH not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: tests/StaticFormRenderTest.php
+
+		-
 			message: '#^Offset 1 on array\{list\<string\>, list\<non\-empty\-string\>\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
 			count: 1
@@ -1051,6 +1093,12 @@ parameters:
 			path: tests/StaticFormRenderTest.php
 
 		-
+			message: '#^Comparison operation "\>" between 0 and 0 is always false\.$#'
+			identifier: greater.alwaysFalse
+			count: 1
+			path: tests/StaticPhoneSmsSkypeValidationTest.php
+
+		-
 			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 2
@@ -1061,6 +1109,18 @@ parameters:
 			identifier: function.alreadyNarrowedType
 			count: 2
 			path: tests/dashboard_queries_test.php
+
+		-
+			message: '#^Call to function in_array\(\) with arguments ''counter''\|''deferred''\|''fail_fast'', array\{''fail_fast'', ''counter'', ''deferred''\} and true will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: tests/helpers/test_harness.php
+
+		-
+			message: '#^Inner named functions are not supported by PHPStan\. Consider refactoring to an anonymous function, class method, or a top\-level\-defined function\. See issue \#165 \(https\://github\.com/phpstan/phpstan/issues/165\) for more details\.$#'
+			identifier: function.inner
+			count: 1
+			path: tests/helpers/test_harness.php
 
 		-
 			message: '#^Empty array passed to foreach\.$#'
@@ -1085,3 +1145,9 @@ parameters:
 			identifier: argument.type
 			count: 2
 			path: tests/pagination_test.php
+
+		-
+			message: '#^Comparison operation "\>" between 0 and 0 is always false\.$#'
+			identifier: greater.alwaysFalse
+			count: 1
+			path: tests/svg_emblem_cache_test.php

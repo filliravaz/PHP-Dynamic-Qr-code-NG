@@ -301,11 +301,11 @@ assertContains('error_log(', $qrcodeSource, 'Qrcode.php logs raw exceptions to s
 
 echo "\n=== Part 6: Listing-Page Error Redirects Preserved ===\n";
 $staticLibSource = file_get_contents(BASE_PATH . '/lib/StaticQrcode/StaticQrcode.php');
-assertContains("header('Location: static_qrcodes.php');", $staticLibSource, 'StaticQrcode.php keeps listing-page redirects for delete/auth errors');
+assertContains("return 'static_qrcodes.php';", $staticLibSource, 'StaticQrcode.php keeps listing-page redirects for delete/auth errors');
 assertContains('failureToForm(', $staticLibSource, 'StaticQrcode.php routes validation failures through failureToForm()');
 
 $dynamicLibSource = file_get_contents(BASE_PATH . '/lib/DynamicQrcode/DynamicQrcode.php');
-assertContains("header('Location: dynamic_qrcodes.php');", $dynamicLibSource, 'DynamicQrcode.php keeps listing-page redirects for delete/auth errors');
+assertContains("return 'dynamic_qrcodes.php';", $dynamicLibSource, 'DynamicQrcode.php keeps listing-page redirects for delete/auth errors');
 assertContains('failureToForm(', $dynamicLibSource, 'DynamicQrcode.php routes validation failures through failureToForm()');
 
 $usersLibSource = file_get_contents(BASE_PATH . '/lib/Users/Users.php');

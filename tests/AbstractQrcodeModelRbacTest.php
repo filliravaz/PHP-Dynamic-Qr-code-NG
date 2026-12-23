@@ -128,6 +128,7 @@ class Qrcode {
         ];
     }
 
+    public function setFormRecoveryContext(...$args) {}
     public function editQrcode($input_data, $data_to_db) {
         self::$calls[] = [
             'method' => 'editQrcode',

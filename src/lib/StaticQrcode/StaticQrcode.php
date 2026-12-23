@@ -215,7 +215,7 @@ class StaticQrcode extends AbstractQrcodeModel {
             if (!preg_match('/^(?:live:)?[a-zA-Z0-9._,@-]+$/D', $cleanUsername)) {
                 $this->failure('Invalid Skype username.');
             }
-            $this->sData = 'skype:' . rawurlencode($cleanUsername) . '?call';
+            $this->sData = 'skype:' . $cleanUsername . '?call';
             $this->sContent = '<strong>Skype username:</strong> ' . htmlspecialchars($cleanUsername, ENT_QUOTES, 'UTF-8');
 
             $this->addQrcode("skype");
@@ -1487,6 +1487,7 @@ class StaticQrcode extends AbstractQrcodeModel {
      */
     public function editQrcode($input_data) {
         $data_to_db = $this->prepareEditData($input_data);
+        $intId = (int)$input_data['id'];
 
         $editRedirect = 'static_qrcode.php?edit=true&id=' . (int)$intId;
         if (trim((string)($input_data['filename'] ?? '')) === '') {
@@ -1520,6 +1521,20 @@ class StaticQrcode extends AbstractQrcodeModel {
             echo '<pre>' . htmlspecialchars(var_export($data, true), ENT_QUOTES, 'UTF-8') . '</pre>';
             exit();
         }
+    }
+
+    /**
+     * Flash one-time PRG form recovery state and redirect back to the static add form.
+     *
+     * @param string      $type         Active static QR type tab.
+     * @param array       $fieldErrors  Field-level error map (field name => message).
+     * @param string|null $generalError Optional non-field general error message.
+     * @return void
+     */
+    private function failureToForm(string $type, array $fieldErrors = [], ?string $generalError = null): void {
+        flashFormRecovery('static_add', $_POST, $fieldErrors, $type, $generalError);
+        header('Location: static_qrcode.php?type=' . rawurlencode($type));
+        exit();
     }
 }
 ?>

@@ -141,7 +141,7 @@ file_put_contents($tmpSrc . '/lib/MysqliDb/MysqliDb.php', <<<'PHP'
 class MysqliDb {
     private array $where = [];
     public function __construct($params = null) {}
-    public function mysqli() { return new stdClass(); }
+    public function mysqli() { return (object)['connect_errno' => 0, 'errno' => 0]; }
     public function where($prop, $value = 'DBNULL', $operator = '=', $cond = 'AND') {
         $this->where[$prop] = $value;
         return $this;

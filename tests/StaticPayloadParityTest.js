@@ -646,6 +646,7 @@ function createPreviewHarness(options = {}) {
         fs.mkdirSync(path.join(stubDir, 'lib', 'ICS'), { recursive: true });
         fs.mkdirSync(path.join(stubDir, 'lib', 'vCard'), { recursive: true });
         fs.mkdirSync(path.join(stubDir, 'lib', 'Qrcode'), { recursive: true });
+        fs.writeFileSync(path.join(stubDir, 'lib', 'Qrcode', 'AbstractQrcodeModel.php'), `<?php require_once ${JSON.stringify(path.join(repoRoot, 'src/lib/Qrcode/AbstractQrcodeModel.php'))};`);
 
         const srcDir = path.join(repoRoot, 'src');
         fs.writeFileSync(
@@ -667,6 +668,7 @@ class Qrcode {
     public static $lastData = null;
     public function __construct($type = 'static') {}
     public function sanitizeFilename($name) { return (string)$name; }
+    public function setFormRecoveryContext(...$args) {}
     public function addQrcode($input_data, $data_to_db, $data_to_qrcode) {
         self::$lastData = urldecode($data_to_qrcode);
     }

@@ -49,6 +49,7 @@ mkdir($stubDir . '/lib/Qrcode', 0700, true);
 
 file_put_contents($stubDir . '/lib/ICS/ICS.php', "<?php\n");
 file_put_contents($stubDir . '/lib/vCard/vCard.php', "<?php\n");
+file_put_contents($stubDir . '/lib/Qrcode/AbstractQrcodeModel.php', '<?php require_once ' . var_export(dirname(__DIR__) . '/src/lib/Qrcode/AbstractQrcodeModel.php', true) . ';');
 file_put_contents($stubDir . '/lib/Qrcode/Qrcode.php', <<<'PHP'
 <?php
 class Qrcode {
@@ -60,6 +61,7 @@ class Qrcode {
         return (string)$name;
     }
 
+    public function setFormRecoveryContext(...$args): void {}
     public function addQrcode($input_data, $data_to_db, $data_to_qrcode) {
         self::$recordedCalls[] = [
             'input_data' => $input_data,
@@ -93,6 +95,7 @@ register_shutdown_function(function () use ($stubDir) {
     @unlink($stubDir . '/lib/ICS/ICS.php');
     @unlink($stubDir . '/lib/vCard/vCard.php');
     @unlink($stubDir . '/lib/Qrcode/Qrcode.php');
+    @unlink($stubDir . '/lib/Qrcode/AbstractQrcodeModel.php');
     @rmdir($stubDir . '/config');
     @rmdir($stubDir . '/lib/ICS');
     @rmdir($stubDir . '/lib/vCard');
