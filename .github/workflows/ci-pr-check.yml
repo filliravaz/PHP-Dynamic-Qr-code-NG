@@ -51,13 +51,13 @@ jobs:
           cp -r vendor src/vendor
 
       - name: Lint all PHP files (php -l)
-        run: |
-          find src -type f -name "*.php" -print0 | xargs -0 -n1 -P4 php -l
+        run: composer lint:php
 
       - name: Check custom JavaScript syntax (node --check)
-        run: |
-          node --check src/dist/js/custom.js
-          node --check src/dist/js/qr-preview.js
+        run: composer lint:js
+
+      - name: Run PHPStan static analysis
+        run: composer analyse
 
       - name: Run Database Migration & QR Generator Smoke Test
         env:
