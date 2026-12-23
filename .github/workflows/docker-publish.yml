@@ -11,12 +11,21 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
+  ci-checks:
+    name: CI Verification
+    uses: ./.github/workflows/ci-pr-check.yml
+    with:
+      run_docker_build: false
+
   build:
     name: Build (${{ matrix.arch }})
+    needs: ci-checks
     runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
@@ -106,6 +115,9 @@ jobs:
     name: Merge Multi-Arch Manifest
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
 
     steps:
       - name: Lowercase repository name for GHCR
