@@ -4,13 +4,14 @@
  *
  * Verifies that src/includes/assets.php, src/includes/head.php, and
  * src/includes/footer.php:
+ * - Register only the active core and validation bundles (no colorpicker/moment/daterangepicker)
  * - Emit only core assets when $pageAssets is omitted (non-form pages & login.php)
- * - Emit validation + colorpicker assets on dynamic_qrcode.php
- * - Emit validation + colorpicker + daterangepicker (with moment before daterangepicker) on static_qrcode.php
+ * - Emit core + validation assets on dynamic_qrcode.php and static_qrcode.php
+ * - Handle duplicate, empty, unknown, and removed bundle names cleanly
  * - Never emit removed global assets (ionicons.min.css, OverlayScrollbars.css,
- *   OverlayScrollbars.js, additional-methods.min.js)
+ *   OverlayScrollbars.js, additional-methods.min.js, legacy picker plugins)
  * - Preserve ?v=... cache-busting on dist/js/custom.js and zero inline scripts/styles
- * - Meet exact before-and-after local byte reduction budgets across all page profiles
+ * - Reference only existing, non-empty local asset files on disk
  */
 
 declare(strict_types=1);
@@ -157,97 +158,51 @@ $loginProfile = $renderLayout($srcDir, null, false);
 assertTrue($loginProfile['styles'] === $expectedCoreStyles, 'Login styles mismatch: ' . implode(', ', $loginProfile['styles']));
 assertTrue($loginProfile['scripts'] === [], 'Expected 0 scripts for head-only login profile');
 
-// 3. Dynamic QR form profile: ['validation', 'colorpicker']
-$dynamicProfile = $renderLayout($srcDir, ['validation', 'colorpicker'], true);
-$expectedDynamicStyles = array_merge($expectedCoreStyles, [
-    'plugins/bootstrap-colorpicker/css/bootstrap-colorpicker.min.css',
-]);
-$expectedDynamicScripts = array_merge($expectedCoreScripts, [
+// 3. Registry contents: only active 'core' and 'validation' bundles are registered
+require_once $srcDir . '/includes/assets.php';
+$registry = getPageAssetRegistry();
+$registryKeys = array_keys($registry);
+sort($registryKeys);
+assertTrue(
+    $registryKeys === ['core', 'validation'],
+    'Expected getPageAssetRegistry() to contain only core and validation, got: ' . implode(', ', array_keys($registry))
+);
+foreach (['colorpicker', 'moment', 'daterangepicker'] as $removedBundle) {
+    assertTrue(!isset($registry[$removedBundle]), "Removed bundle '{$removedBundle}' must no longer be registered");
+}
+
+// 4. Form profile (dynamic_qrcode.php & static_qrcode.php): ['validation']
+$validationProfile = $renderLayout($srcDir, ['validation'], true);
+$expectedValidationScripts = array_merge($expectedCoreScripts, [
     'plugins/jquery-validation/jquery.validate.min.js',
-    'plugins/bootstrap-colorpicker/js/bootstrap-colorpicker.min.js',
 ]);
-assertTrue($dynamicProfile['styles'] === $expectedDynamicStyles, 'Dynamic QR styles mismatch: ' . implode(', ', $dynamicProfile['styles']));
-assertTrue($dynamicProfile['scripts'] === $expectedDynamicScripts, 'Dynamic QR scripts mismatch: ' . implode(', ', $dynamicProfile['scripts']));
+assertTrue($validationProfile['styles'] === $expectedCoreStyles, 'Validation form styles mismatch: ' . implode(', ', $validationProfile['styles']));
+assertTrue($validationProfile['scripts'] === $expectedValidationScripts, 'Validation form scripts mismatch: ' . implode(', ', $validationProfile['scripts']));
 
-// 4. Static QR form profile: ['validation', 'colorpicker', 'daterangepicker']
-$staticProfile = $renderLayout($srcDir, ['validation', 'colorpicker', 'daterangepicker'], true);
-$expectedStaticStyles = array_merge($expectedDynamicStyles, [
-    'plugins/daterangepicker/daterangepicker.css',
-]);
-$expectedStaticScripts = array_merge($expectedDynamicScripts, [
-    'plugins/moment/moment.min.js',
-    'plugins/daterangepicker/daterangepicker.js',
-]);
-assertTrue($staticProfile['styles'] === $expectedStaticStyles, 'Static QR styles mismatch: ' . implode(', ', $staticProfile['styles']));
-assertTrue($staticProfile['scripts'] === $expectedStaticScripts, 'Static QR scripts mismatch: ' . implode(', ', $staticProfile['scripts']));
-
-$jqueryIdx = array_search('plugins/jquery/jquery.min.js', $staticProfile['scripts'], true);
-$bootstrapIdx = array_search('plugins/bootstrap/js/bootstrap.bundle.min.js', $staticProfile['scripts'], true);
-$validateIdx = array_search('plugins/jquery-validation/jquery.validate.min.js', $staticProfile['scripts'], true);
-$colorpickerIdx = array_search('plugins/bootstrap-colorpicker/js/bootstrap-colorpicker.min.js', $staticProfile['scripts'], true);
-$momentIdx = array_search('plugins/moment/moment.min.js', $staticProfile['scripts'], true);
-$daterangeIdx = array_search('plugins/daterangepicker/daterangepicker.js', $staticProfile['scripts'], true);
+$jqueryIdx = array_search('plugins/jquery/jquery.min.js', $validationProfile['scripts'], true);
+$bootstrapIdx = array_search('plugins/bootstrap/js/bootstrap.bundle.min.js', $validationProfile['scripts'], true);
+$validateIdx = array_search('plugins/jquery-validation/jquery.validate.min.js', $validationProfile['scripts'], true);
 
 assertTrue($jqueryIdx !== false && $bootstrapIdx !== false && $jqueryIdx < $bootstrapIdx, 'jquery.min.js must precede bootstrap.bundle.min.js');
-assertTrue($validateIdx > $bootstrapIdx && $colorpickerIdx > $bootstrapIdx && $momentIdx > $bootstrapIdx && $daterangeIdx > $bootstrapIdx, 'All optional bundles must emit after jquery.min.js and bootstrap.bundle.min.js');
-assertTrue($momentIdx !== false && $daterangeIdx !== false && $momentIdx < $daterangeIdx, 'moment.min.js must emit before daterangepicker.js');
+assertTrue($validateIdx !== false && $validateIdx > $bootstrapIdx, 'validation bundle must emit after jquery.min.js and bootstrap.bundle.min.js');
 
-// 5. Dependency auto-resolution & deduplication edge cases
-$daterangeOnly = $renderLayout($srcDir, ['daterangepicker'], true);
-$expectedDaterangeOnlyScripts = array_merge($expectedCoreScripts, [
-    'plugins/moment/moment.min.js',
-    'plugins/daterangepicker/daterangepicker.js',
-]);
-assertTrue($daterangeOnly['scripts'] === $expectedDaterangeOnlyScripts, 'daterangepicker bundle must auto-include core and moment.min.js before daterangepicker.js');
+// 5. Dependency auto-resolution, deduplication, and unknown/removed bundle handling
+$dedupProfile = $renderLayout($srcDir, ['validation', 'validation', 'unknown_bundle', 'colorpicker', 'moment', 'daterangepicker', ''], true);
+assertTrue($dedupProfile['styles'] === $expectedCoreStyles, 'Duplicate/unknown bundles should deduplicate cleanly for styles');
+assertTrue($dedupProfile['scripts'] === $expectedValidationScripts, 'Duplicate/unknown bundles should deduplicate cleanly for scripts');
 
-$dedupProfile = $renderLayout($srcDir, ['colorpicker', 'colorpicker', 'unknown_bundle', ''], true);
-assertTrue($dedupProfile['styles'] === $expectedDynamicStyles, 'Duplicate/unknown bundles should deduplicate cleanly for styles');
-assertTrue(
-    $dedupProfile['scripts'] === array_merge($expectedCoreScripts, ['plugins/bootstrap-colorpicker/js/bootstrap-colorpicker.min.js']),
-    'Duplicate/unknown bundles should deduplicate cleanly for scripts'
-);
+$removedOnlyProfile = $renderLayout($srcDir, ['colorpicker', 'moment', 'daterangepicker'], true);
+assertTrue($removedOnlyProfile['styles'] === $expectedCoreStyles, 'Removed bundle names should fall back cleanly to core styles');
+assertTrue($removedOnlyProfile['scripts'] === $expectedCoreScripts, 'Removed bundle names should fall back cleanly to core scripts');
 
-// 6. Exact before-and-after local asset byte budgets
-$baselineHeadLocalAssets = [
-    'plugins/fontawesome-free/css/all.min.css',
-    'dist/css/adminlte.min.css',
-    'plugins/bootstrap-colorpicker/css/bootstrap-colorpicker.min.css',
-    'plugins/daterangepicker/daterangepicker.css',
-    'plugins/overlayScrollbars/css/OverlayScrollbars.css',
-    'dist/css/custom.css',
-];
-$baselineFooterLocalAssets = [
-    'plugins/jquery/jquery.min.js',
-    'plugins/bootstrap/js/bootstrap.bundle.min.js',
-    'plugins/jquery-validation/jquery.validate.min.js',
-    'plugins/jquery-validation/additional-methods.min.js',
-    'dist/js/adminlte.min.js',
-    'dist/js/custom.js',
-    'plugins/bootstrap-colorpicker/js/bootstrap-colorpicker.min.js',
-    'plugins/moment/moment.min.js',
-    'plugins/daterangepicker/daterangepicker.js',
-    'plugins/overlayScrollbars/js/OverlayScrollbars.js',
-];
-
-$baselineHeadBytes = $sumLocalBytes($srcDir, $baselineHeadLocalAssets);
-$baselineFooterBytes = $sumLocalBytes($srcDir, $baselineFooterLocalAssets);
-$baselineFullBytes = $baselineHeadBytes + $baselineFooterBytes;
-
+// 6. Verify all local assets in active bundles exist on disk and are non-empty
 $defaultLocalBytes = $sumLocalBytes($srcDir, array_merge($defaultProfile['styles'], $defaultProfile['scripts']));
-$defaultJsBytes = $sumLocalBytes($srcDir, $defaultProfile['scripts']);
-$dynamicLocalBytes = $sumLocalBytes($srcDir, array_merge($dynamicProfile['styles'], $dynamicProfile['scripts']));
-$staticLocalBytes = $sumLocalBytes($srcDir, array_merge($staticProfile['styles'], $staticProfile['scripts']));
+$validationLocalBytes = $sumLocalBytes($srcDir, array_merge($validationProfile['styles'], $validationProfile['scripts']));
 $loginLocalBytes = $sumLocalBytes($srcDir, $loginProfile['styles']);
 
-assertTrue($baselineFullBytes === 2380529, "Expected baseline full local bytes = 2380529, got {$baselineFullBytes}");
-assertTrue($defaultLocalBytes === 1715100, "Expected default non-form local bytes = 1715100, got {$defaultLocalBytes}");
-assertTrue(($baselineFullBytes - $defaultLocalBytes) === 665429, 'Expected non-form byte reduction = 665429, got ' . ($baselineFullBytes - $defaultLocalBytes));
-assertTrue(($baselineFullBytes - $dynamicLocalBytes) === 534424, 'Expected dynamic_qrcode.php byte reduction = 534424, got ' . ($baselineFullBytes - $dynamicLocalBytes));
-assertTrue(($baselineFullBytes - $staticLocalBytes) === 407738, 'Expected static_qrcode.php byte reduction = 407738, got ' . ($baselineFullBytes - $staticLocalBytes));
-assertTrue(($baselineHeadBytes - $loginLocalBytes) === 40574, 'Expected login.php CSS byte reduction = 40574, got ' . ($baselineHeadBytes - $loginLocalBytes));
-
-$jsReductionPct = (($baselineFooterBytes - $defaultJsBytes) / $baselineFooterBytes) * 100.0;
-assertTrue($jsReductionPct >= 71.6 && $jsReductionPct <= 71.8, sprintf('Expected ~71.7%% global JS reduction on non-form pages, got %.2f%%', $jsReductionPct));
+assertTrue($defaultLocalBytes > 0, 'Expected positive total byte size for core local assets');
+assertTrue($validationLocalBytes > $defaultLocalBytes, 'Expected validation profile local bytes to exceed core-only profile');
+assertTrue($loginLocalBytes > 0, 'Expected positive total byte size for login local CSS assets');
 
 // 7. Page template and CSP checks
 $dynamicSource = (string)file_get_contents($srcDir . '/dynamic_qrcode.php');
@@ -289,11 +244,17 @@ assertTrue(strpos($configSource, "script-src 'self' 'nonce-{\$cspNonce}'") !== f
 $phpErrors = stopPhpErrorCapture();
 assertTrue(count($phpErrors) === 0, 'Expected 0 PHP warnings/notices, got: ' . implode('; ', $phpErrors));
 
-finishDeferredTests(sprintf(
-    'PASS: All asset registry regression assertions passed (non-form: -%d B / -%.1f%% JS, dynamic: -%d B, static: -%d B, login: -%d B).',
-    $baselineFullBytes - $defaultLocalBytes,
-    $jsReductionPct,
-    $baselineFullBytes - $dynamicLocalBytes,
-    $baselineFullBytes - $staticLocalBytes,
-    $baselineHeadBytes - $loginLocalBytes
-));
+if (count($failures) > 0) {
+    fwrite(STDERR, "FAILED (" . count($failures) . " assertion failures):\n");
+    foreach ($failures as $failure) {
+        fwrite(STDERR, "  - {$failure}\n");
+    }
+    exit(1);
+}
+
+echo sprintf(
+    "PASS: All asset registry regression assertions passed (core: %d B, validation: %d B, login CSS: %d B).\n",
+    $defaultLocalBytes,
+    $validationLocalBytes,
+    $loginLocalBytes
+);

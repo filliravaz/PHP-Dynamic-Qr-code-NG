@@ -1,14 +1,14 @@
 'use strict';
 
 /**
- * Regression test for live QR preview caching, input filtering, and colorpicker deduplication.
+ * Regression test for live QR preview caching, input filtering, and handler deduplication.
  *
  * Verifies:
  * 1. QRCodeModel.make() matrix cache hits across style updates and invalidation on payload or effective ECC changes
  * 2. Cached error state for oversized payloads redraws with updated colors and clears cleanly on valid payloads
  * 3. Logo Image cache reuse, stale onload sequence guard, onerror eviction, and custom data: URL cleanup
  * 4. Input listener scoping to #dynamic_form, #static_form and filtering of non-preview fields
- * 5. Single .my-colorpicker2 initialization without destroy/re-init, and no duplicate PHP colorpicker handlers
+ * 5. Zero legacy .colorpicker() calls, single gradient visibility binding, and no duplicate PHP picker handlers
  */
 
 const assert = require('assert');
@@ -58,17 +58,7 @@ function createHarness(options) {
         fillRectCalls: [],
         fillTextCalls: [],
         createdImages: [],
-        colorpickerInitCalls: 0,
-        colorpickerDestroyCalls: 0,
     };
-
-    const colorpickerNodes = [
-        { id: 'cp-fg', group: 'base', dataMap: {} },
-        { id: 'cp-bg', group: 'base', dataMap: {} },
-        { id: 'cp-grad', group: 'gradient', dataMap: {} },
-        { id: 'cp-eye-outer', group: 'eyes', dataMap: {} },
-        { id: 'cp-eye-inner', group: 'eyes', dataMap: {} },
-    ];
 
     const canvasCtx = {
         fillStyle: '',
@@ -130,17 +120,6 @@ function createHarness(options) {
                 el.dataMap[key] = val;
                 return this;
             },
-            colorpicker(cmd) {
-                if (cmd === 'destroy') {
-                    metrics.colorpickerDestroyCalls++;
-                    if (el.dataMap) delete el.dataMap.colorpicker;
-                } else if (!cmd) {
-                    metrics.colorpickerInitCalls++;
-                    el.dataMap = el.dataMap || {};
-                    el.dataMap.colorpicker = { initialized: true };
-                }
-                return this;
-            },
             hasClass(cls) {
                 return Boolean(el.classes && el.classes.indexOf(cls) !== -1);
             },
@@ -184,13 +163,7 @@ function createHarness(options) {
 
         const isDoc = selector === sandbox.document;
         const nodes = [];
-        if (selector === '.my-colorpicker2') {
-            nodes.push(...colorpickerNodes);
-        } else if (selector === '.gradient-color-group .my-colorpicker2') {
-            nodes.push(...colorpickerNodes.filter((n) => n.group === 'gradient'));
-        } else if (selector === '.custom-eyes-group .my-colorpicker2') {
-            nodes.push(...colorpickerNodes.filter((n) => n.group === 'eyes'));
-        } else if (selector === '.select-gradient-type') {
+        if (selector === '.select-gradient-type') {
             nodes.push({ value: state.gradientType });
         } else if (selector === '.toggle-custom-eyes') {
             nodes.push({ checked: state.customEyesEnabled });
@@ -285,9 +258,7 @@ function createHarness(options) {
     const jQuery = function (sel) {
         return makeJQ(sel);
     };
-    jQuery.fn = {
-        colorpicker: function () {},
-    };
+    jQuery.fn = {};
 
     function MockImage() {
         this.crossOrigin = '';
@@ -648,16 +619,30 @@ function createHarness(options) {
 })();
 
 // ---------------------------------------------------------------------------
-// Test 5: Single colorpicker initialization and deduplicated handlers
+// Test 5: Zero legacy colorpicker calls and deduplicated handlers
 // ---------------------------------------------------------------------------
-(function testSingleColorpickerInitAndNoDuplicateHandlers() {
+(function testZeroLegacyColorpickerCallsAndDeduplicatedHandlers() {
     const h = createHarness();
     h.flushRender();
 
-    assert.strictEqual(h.metrics.colorpickerInitCalls, 5, 'All 5 .my-colorpicker2 widgets should be initialized once on ready');
-    assert.strictEqual(h.metrics.colorpickerDestroyCalls, 0, 'colorpicker("destroy") must never be called');
+    const qrPreviewSource = fs.readFileSync(qrPreviewPath, 'utf8');
+    assert.strictEqual(
+        qrPreviewSource.includes('.colorpicker('),
+        false,
+        'src/dist/js/qr-preview.js must not contain legacy .colorpicker() calls'
+    );
+    assert.strictEqual(
+        qrPreviewSource.includes('initColorpickers'),
+        false,
+        'src/dist/js/qr-preview.js must not contain dead initColorpickers references'
+    );
+    assert.strictEqual(
+        h.sandbox.jQuery.fn.colorpicker,
+        undefined,
+        'jQuery.fn.colorpicker must not be required for QR preview initialization'
+    );
 
-    // Repeated visibility toggles must not destroy or re-init colorpickers
+    // Repeated visibility toggles must succeed without any legacy colorpicker plugin
     h.state.gradientType = 'linear';
     h.state.customEyesEnabled = true;
     h.sandbox.window.updateQrGradientVisibility();
@@ -668,9 +653,6 @@ function createHarness(options) {
     h.state.gradientType = 'none';
     h.state.customEyesEnabled = false;
     h.sandbox.window.updateQrGradientVisibility();
-
-    assert.strictEqual(h.metrics.colorpickerInitCalls, 5, 'Colorpickers must not be re-initialized on visibility toggles');
-    assert.strictEqual(h.metrics.colorpickerDestroyCalls, 0, 'Colorpickers must not be destroyed on visibility toggles');
 
     // Exactly one .select-gradient-type, .toggle-custom-eyes binding
     const gradientBindings = h.documentHandlers.filter(
@@ -687,7 +669,7 @@ function createHarness(options) {
         );
     });
 
-    console.log('PASS: Test 5 - Single colorpicker initialization and deduplicated handlers');
+    console.log('PASS: Test 5 - Zero legacy colorpicker calls and deduplicated handlers');
 })();
 
 console.log('ALL TESTS PASSED: QrPreviewCacheTest.js');

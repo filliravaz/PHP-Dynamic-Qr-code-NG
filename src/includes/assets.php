@@ -42,31 +42,6 @@ if (!function_exists('getPageAssetRegistry')) {
                     'plugins/jquery-validation/jquery.validate.min.js',
                 ],
             ],
-            'colorpicker' => [
-                'depends' => ['core'],
-                'styles' => [
-                    'plugins/bootstrap-colorpicker/css/bootstrap-colorpicker.min.css',
-                ],
-                'scripts' => [
-                    'plugins/bootstrap-colorpicker/js/bootstrap-colorpicker.min.js',
-                ],
-            ],
-            'moment' => [
-                'depends' => ['core'],
-                'styles' => [],
-                'scripts' => [
-                    'plugins/moment/moment.min.js',
-                ],
-            ],
-            'daterangepicker' => [
-                'depends' => ['core', 'moment'],
-                'styles' => [
-                    'plugins/daterangepicker/daterangepicker.css',
-                ],
-                'scripts' => [
-                    'plugins/daterangepicker/daterangepicker.js',
-                ],
-            ],
         ];
     }
 }
