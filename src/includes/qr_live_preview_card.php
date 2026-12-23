@@ -5,7 +5,11 @@ $isDynamic = !empty($isDynamicQr) || (isset($_SERVER['PHP_SELF']) && basename($_
     <div class="card-header py-2">
         <h2 class="card-title text-sm font-weight-bold"><i class="fas fa-eye mr-2" aria-hidden="true"></i>Live QR Preview</h2>
         <div class="card-tools">
-            <span class="badge badge-success" id="qr-preview-badge"><i class="fas fa-check-circle mr-1"></i> Interactive</span>
+            <?php if ($isDynamic): ?>
+            <span class="badge badge-warning text-dark" id="qr-preview-badge"><i class="fas fa-info-circle mr-1" aria-hidden="true"></i> Dynamic Target Preview</span>
+            <?php else: ?>
+            <span class="badge badge-warning text-dark" id="qr-preview-badge"><i class="fas fa-exclamation-circle mr-1" aria-hidden="true"></i> Incomplete Static Preview</span>
+            <?php endif; ?>
         </div>
     </div>
     <div class="card-body text-center p-3">
@@ -15,24 +19,27 @@ $isDynamic = !empty($isDynamicQr) || (isset($_SERVER['PHP_SELF']) && basename($_
         <div id="qr-preview-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
         <div id="qr-preview-error" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
-        <?php if ($isDynamic): ?>
-        <div class="alert alert-warning qr-preview-disclaimer py-2 px-3 text-left small mb-3 border-0">
+        <div id="qr-preview-notice" class="alert alert-warning qr-preview-disclaimer py-2 px-3 text-left small mb-3 border-0">
+            <?php if ($isDynamic): ?>
             <i class="fas fa-exclamation-triangle mr-1" aria-hidden="true"></i>
-            <strong>Disclaimer:</strong> This preview may differ from the final QR code (the final code encodes an auto-generated slug for the integrated shortener).
+            <strong>Dynamic QR Preview:</strong> This preview encodes your destination URL. The saved QR code will encode an auto-generated shortener slug; use <strong>Submit</strong> to generate the final file.
+            <?php else: ?>
+            <i class="fas fa-info-circle mr-1" aria-hidden="true"></i>
+            <strong>Incomplete Fields:</strong> Fill in all required fields (*) with valid values to generate an exact static QR preview and enable preview PNG download.
+            <?php endif; ?>
         </div>
-        <?php endif; ?>
 
         <div class="preview-details text-left text-muted small border-top pt-2">
             <div class="d-flex justify-content-between mb-1">
-                <span><i class="fas fa-expand mr-1"></i> Target Resolution:</span>
+                <span><i class="fas fa-expand mr-1" aria-hidden="true"></i> Target Resolution:</span>
                 <strong id="preview-size-label" class="text-dark">300 x 300 px</strong>
             </div>
             <div class="d-flex justify-content-between mb-1">
-                <span><i class="fas fa-shield-alt mr-1"></i> Precision / ECC:</span>
-                <strong id="preview-ecc-label" class="text-dark">Medium (15%)</strong>
+                <span><i class="fas fa-shield-alt mr-1" aria-hidden="true"></i> Precision / ECC:</span>
+                <strong id="preview-ecc-label" class="text-dark text-right">Medium (15%)</strong>
             </div>
             <div class="d-flex justify-content-between mb-1">
-                <span><i class="fas fa-palette mr-1"></i> Colors:</span>
+                <span><i class="fas fa-palette mr-1" aria-hidden="true"></i> Colors:</span>
                 <span>
                     <span id="preview-fg-swatch" style="display:inline-block; width:12px; height:12px; background:#000000; border-radius:2px; vertical-align:middle; border:1px solid #ccc;"></span>
                     <span id="preview-fg-hex" class="text-dark">#000000</span> /
@@ -41,19 +48,26 @@ $isDynamic = !empty($isDynamicQr) || (isset($_SERVER['PHP_SELF']) && basename($_
                 </span>
             </div>
             <div class="d-flex justify-content-between mb-1">
-                <span><i class="fas fa-icons mr-1"></i> Center Emblem:</span>
+                <span><i class="fas fa-icons mr-1" aria-hidden="true"></i> Center Emblem:</span>
                 <strong id="preview-logo-label" class="text-dark">None</strong>
             </div>
             <div class="d-flex justify-content-between mb-2">
-                <span><i class="fas fa-shapes mr-1"></i> Block Mode:</span>
-                <strong id="preview-block-label" class="text-dark">Margin</strong>
+                <span><i class="fas fa-shapes mr-1" aria-hidden="true"></i> Block Mode:</span>
+                <strong id="preview-block-label" class="text-dark">Square (Standard)</strong>
             </div>
             <div class="text-truncate mb-3 p-2 bg-light rounded" style="font-family: monospace; font-size: 11px;">
-                <i class="fas fa-qrcode mr-1 text-primary"></i> <span id="preview-data-label">https://example.com</span>
+                <i class="fas fa-qrcode mr-1 text-primary" aria-hidden="true"></i> <span id="preview-data-label">https://example.com</span>
             </div>
-            <button type="button" class="btn btn-sm btn-outline-primary btn-block" id="btn-download-preview">
-                <i class="fas fa-download mr-1"></i> Download Preview Image
+            <button type="button" class="btn btn-sm btn-outline-primary btn-block" id="btn-download-preview" aria-describedby="preview-download-help" disabled>
+                <i class="fas fa-download mr-1" aria-hidden="true"></i> Download Preview PNG (240px)
             </button>
+            <small id="preview-download-help" class="form-text text-muted text-center mt-1">
+                <?php if ($isDynamic): ?>
+                Preview download is disabled for dynamic QR codes. Use <strong>Submit</strong> to save the final shortener QR code.
+                <?php else: ?>
+                Quick 240px preview image. Use <strong>Submit</strong> to save full-resolution exports.
+                <?php endif; ?>
+            </small>
         </div>
     </div>
 </div>
