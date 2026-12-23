@@ -1,9 +1,20 @@
 <?php
 require_once 'config/config.php';
 
-if ($_SERVER["REQUEST_METHOD"] !== "GET" || !isset($_GET['id'])) {
-    http_response_code(400);
-    exit("Method not allowed. Check id parameter");
+if (($_SERVER["REQUEST_METHOD"] ?? '') !== "GET" || !isset($_GET['id'])) {
+    renderErrorPage(
+        400,
+        'Missing QR code link',
+        'This link is incomplete or could not be opened. Please scan the QR code again.',
+        [
+            'icon' => 'alert',
+            'variant' => 'danger',
+            'status_text' => 'Missing QR code ID',
+            'action_label' => 'Try Again',
+            'action_url' => 'read.php',
+            'include_support_link' => true,
+        ]
+    );
 }
 
 // Validation and sanitization of the input
@@ -12,9 +23,22 @@ $id = is_string($rawId) ? trim(strip_tags($rawId)) : '';
 
 // SEC-07: Validate identifier format (max 32 alphanumeric/dash/underscore chars)
 if ($id === '' || !preg_match('/^[a-zA-Z0-9_\-]{1,32}$/', $id)) {
-    http_response_code(400);
-    exit("Invalid ID parameter");
+    renderErrorPage(
+        400,
+        'Invalid QR code link',
+        'The QR code link you opened is not formatted correctly. Please scan the QR code again or ask the sender for a fresh link.',
+        [
+            'icon' => 'alert',
+            'variant' => 'danger',
+            'status_text' => 'Invalid QR code ID',
+            'action_label' => 'Try Again',
+            'action_url' => 'read.php',
+            'include_support_link' => true,
+        ]
+    );
 }
+
+$retryUrl = 'read.php?id=' . rawurlencode($id);
 
 $db = getDbInstance();
 
@@ -23,8 +47,19 @@ $db->where("identifier", $id);
 $qrcode = $db->getOne("dynamic_qrcodes");
 
 if (!$qrcode) {
-    http_response_code(404);
-    exit("QR code not found");
+    renderErrorPage(
+        404,
+        'QR code not found',
+        'This QR code no longer exists or may have been removed by its owner.',
+        [
+            'icon' => 'not_found',
+            'variant' => 'info',
+            'status_text' => 'QR code not found',
+            'action_label' => 'Try Again',
+            'action_url' => $retryUrl,
+            'include_support_link' => true,
+        ]
+    );
 }
 
 // BUG-05: Check state before incrementing scan counter
@@ -42,12 +77,32 @@ if (($qrcode['state'] ?? '') === 'enable') {
         header("Location: " . $rawLink, true, 302);
         exit;
     } else {
-        http_response_code(400);
-        echo 'Invalid URL';
-        exit;
+        renderErrorPage(
+            400,
+            'Destination link unavailable',
+            'This QR code points to an invalid or unsupported web address. Please contact the organizer for an updated QR code.',
+            [
+                'icon' => 'alert',
+                'variant' => 'danger',
+                'status_text' => 'Invalid destination URL',
+                'action_label' => 'Try Again',
+                'action_url' => $retryUrl,
+                'include_support_link' => true,
+            ]
+        );
     }
 } else {
-    http_response_code(403);
-    echo 'Disabled link';
-    exit;
+    renderErrorPage(
+        403,
+        'This QR link is currently disabled',
+        'The owner of this QR code has temporarily paused its destination link. Please check back later or contact the organizer.',
+        [
+            'icon' => 'link_off',
+            'variant' => 'warning',
+            'status_text' => 'Disabled link',
+            'action_label' => 'Try Again',
+            'action_url' => $retryUrl,
+            'include_support_link' => true,
+        ]
+    );
 }

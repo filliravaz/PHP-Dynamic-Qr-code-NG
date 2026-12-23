@@ -1738,3 +1738,206 @@ function getBulkZipCompressionMethod(string $extension): int {
 
     return ZipArchive::CM_DEFLATE;
 }
+
+/**
+ * Resolve the optional site-wide home or support link configured via ERROR_SUPPORT_URL
+ * and ERROR_SUPPORT_LABEL for public QR scan error pages.
+ *
+ * Accepts only safe http/https URLs (validated via isSafeRedirectUrl()) or valid mailto: addresses.
+ *
+ * @param string|null $urlOverride   Optional URL override (useful for testing).
+ * @param string|null $labelOverride Optional label override (useful for testing).
+ * @return array{url: string, label: string, external: bool}|null
+ */
+if (!function_exists('getErrorSupportLink')) {
+function getErrorSupportLink(?string $urlOverride = null, ?string $labelOverride = null): ?array {
+    if ($urlOverride !== null) {
+        $rawUrl = trim($urlOverride);
+    } elseif (defined('ERROR_SUPPORT_URL') && is_string(ERROR_SUPPORT_URL) && trim(ERROR_SUPPORT_URL) !== '') {
+        $rawUrl = trim(ERROR_SUPPORT_URL);
+    } else {
+        $envUrl = getenv('ERROR_SUPPORT_URL');
+        $rawUrl = is_string($envUrl) ? trim($envUrl) : '';
+    }
+
+    if ($rawUrl === '') {
+        return null;
+    }
+
+    $isExternal = false;
+    if (isSafeRedirectUrl($rawUrl)) {
+        $isExternal = true;
+    } elseif (preg_match('/^mailto:/i', $rawUrl) && !preg_match('/[\x00-\x20\x7f]/', $rawUrl)) {
+        $afterScheme = substr($rawUrl, 7);
+        $emailPart = explode('?', $afterScheme, 2)[0];
+        if (!filter_var($emailPart, FILTER_VALIDATE_EMAIL)) {
+            return null;
+        }
+    } else {
+        return null;
+    }
+
+    if ($labelOverride !== null) {
+        $rawLabel = trim($labelOverride);
+    } elseif (defined('ERROR_SUPPORT_LABEL') && is_string(ERROR_SUPPORT_LABEL) && trim(ERROR_SUPPORT_LABEL) !== '') {
+        $rawLabel = trim(ERROR_SUPPORT_LABEL);
+    } else {
+        $envLabel = getenv('ERROR_SUPPORT_LABEL');
+        $rawLabel = is_string($envLabel) ? trim($envLabel) : '';
+    }
+
+    $label = $rawLabel !== ''
+        ? $rawLabel
+        : (stripos($rawUrl, 'mailto:') === 0 ? 'Contact Support' : 'Visit Website');
+
+    return [
+        'url' => $rawUrl,
+        'label' => $label,
+        'external' => $isExternal,
+    ];
+}
+}
+
+/**
+ * Return a safe relative URL for reloading the current request on a "Try Again" button.
+ *
+ * Rejects absolute URLs, protocol-relative URLs, backslashes, and control characters.
+ *
+ * @param string $fallback Relative fallback URL when REQUEST_URI is unavailable or unsafe.
+ * @return string Safe relative URL.
+ */
+if (!function_exists('getSafeRetryUrl')) {
+function getSafeRetryUrl(string $fallback = 'read.php'): string {
+    $uri = $_SERVER['REQUEST_URI'] ?? '';
+    if (!is_string($uri) || $uri === '' || preg_match('/[\x00-\x1f\x7f\\\\]/', $uri)) {
+        return $fallback;
+    }
+    if (!str_starts_with($uri, '/') || str_starts_with($uri, '//')) {
+        return $fallback;
+    }
+
+    $parts = parse_url($uri);
+    if ($parts === false || isset($parts['scheme']) || isset($parts['host']) || empty($parts['path'])) {
+        return $fallback;
+    }
+    if (!str_starts_with($parts['path'], '/') || str_starts_with($parts['path'], '//')) {
+        return $fallback;
+    }
+
+    $safe = $parts['path'];
+    if (isset($parts['query']) && $parts['query'] !== '') {
+        $safe .= '?' . $parts['query'];
+    }
+
+    return $safe;
+}
+}
+
+/**
+ * Render the standalone responsive HTML5 error page markup without sending headers or exiting.
+ *
+ * @param int                 $statusCode HTTP status code (e.g. 400, 403, 404, 405).
+ * @param string              $title      Plain-language heading.
+ * @param string              $message    Short, user-friendly explanation.
+ * @param array<string,mixed> $options    Optional template settings:
+ *                                        - icon: 'link_off'|'not_found'|'alert'
+ *                                        - variant: 'warning'|'danger'|'info'
+ *                                        - status_text: short caption suffix (e.g. 'Disabled link')
+ *                                        - page_title: custom HTML <title>
+ *                                        - action_label: primary button text
+ *                                        - action_url: primary button href
+ *                                        - secondary_label: secondary button text
+ *                                        - secondary_url: secondary button href
+ *                                        - secondary_external: bool
+ *                                        - include_support_link: bool (append configured ERROR_SUPPORT_URL)
+ * @return string Complete HTML5 document.
+ */
+if (!function_exists('renderErrorPageHtml')) {
+function renderErrorPageHtml(int $statusCode, string $title, string $message, array $options = []): string {
+    $icon = isset($options['icon']) && in_array($options['icon'], ['link_off', 'not_found', 'alert'], true)
+        ? (string)$options['icon']
+        : 'alert';
+
+    $defaultVariant = $icon === 'link_off' ? 'warning' : ($icon === 'not_found' ? 'info' : 'danger');
+    $variant = isset($options['variant']) && in_array($options['variant'], ['warning', 'danger', 'info'], true)
+        ? (string)$options['variant']
+        : $defaultVariant;
+
+    $badgeMap = [
+        'warning' => 'error-badge--warning',
+        'danger'  => 'error-badge--danger',
+        'info'    => 'error-badge--info',
+    ];
+
+    $errorStatusCode = $statusCode;
+    $errorTitle = $title;
+    $errorMessage = $message;
+    $statusText = isset($options['status_text']) ? trim((string)$options['status_text']) : '';
+    $errorStatusCaption = $statusText !== ''
+        ? sprintf('Status %d · %s', $statusCode, $statusText)
+        : sprintf('Status %d', $statusCode);
+    $errorBadgeClass = $badgeMap[$variant];
+    $errorIcon = $icon;
+    $errorActionLabel = isset($options['action_label']) ? trim((string)$options['action_label']) : '';
+    $errorActionUrl = isset($options['action_url']) ? trim((string)$options['action_url']) : '';
+
+    $errorSecondaryLabel = isset($options['secondary_label']) ? trim((string)$options['secondary_label']) : null;
+    $errorSecondaryUrl = isset($options['secondary_url']) ? trim((string)$options['secondary_url']) : null;
+    $errorSecondaryExternal = !empty($options['secondary_external']);
+
+    if (($errorSecondaryUrl === null || $errorSecondaryUrl === '') && !empty($options['include_support_link'])) {
+        $supportLink = getErrorSupportLink();
+        if ($supportLink !== null) {
+            $errorSecondaryLabel = $supportLink['label'];
+            $errorSecondaryUrl = $supportLink['url'];
+            $errorSecondaryExternal = $supportLink['external'];
+        }
+    }
+
+    $errorPageTitle = isset($options['page_title']) && trim((string)$options['page_title']) !== ''
+        ? trim((string)$options['page_title'])
+        : 'QR Code Generator — ' . ($statusText !== '' ? $statusText : $title);
+    $errorCssHref = 'dist/css/error-page.css';
+
+    $templatePath = (defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__)) . '/includes/error_page.php';
+
+    ob_start();
+    include $templatePath;
+    return (string)ob_get_clean();
+}
+}
+
+/**
+ * Send HTTP error status headers, render the shared responsive HTML5 error page, and exit.
+ *
+ * @param int                 $statusCode HTTP status code (e.g. 400, 403, 404, 405).
+ * @param string              $title      Plain-language heading.
+ * @param string              $message    Short, user-friendly explanation.
+ * @param array<string,mixed> $options    Options passed to renderErrorPageHtml(), plus:
+ *                                        - headers: list<string> extra HTTP headers to send
+ *                                        - exit: bool (default true) whether to terminate execution
+ * @return void
+ */
+if (!function_exists('renderErrorPage')) {
+function renderErrorPage(int $statusCode, string $title, string $message, array $options = []): void {
+    http_response_code($statusCode);
+
+    if (!headers_sent()) {
+        header('Content-Type: text/html; charset=UTF-8');
+        header('Cache-Control: no-store, private');
+        if (!empty($options['headers']) && is_array($options['headers'])) {
+            foreach ($options['headers'] as $headerLine) {
+                if (is_string($headerLine) && trim($headerLine) !== '') {
+                    header($headerLine);
+                }
+            }
+        }
+    }
+
+    echo renderErrorPageHtml($statusCode, $title, $message, $options);
+
+    if (!array_key_exists('exit', $options) || $options['exit'] !== false) {
+        exit;
+    }
+}
+}

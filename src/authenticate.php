@@ -67,7 +67,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST')
 		failLoginWithDelay('Invalid username or password');
 	}
 }
+elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET')
+{
+	releaseSessionLock();
+	header('Location: login.php', true, 302);
+	exit;
+}
 else
 {
-	die('Method Not allowed');
+	releaseSessionLock();
+	renderErrorPage(
+		405,
+		'Method not allowed',
+		'This sign-in endpoint only accepts form submissions. Please return to the login page to sign in.',
+		[
+			'icon' => 'alert',
+			'variant' => 'danger',
+			'status_text' => 'Method not allowed',
+			'action_label' => 'Go to Sign In',
+			'action_url' => 'login.php',
+			'headers' => ['Allow: POST'],
+		]
+	);
 }
