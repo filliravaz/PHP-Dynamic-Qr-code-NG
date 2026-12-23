@@ -7,8 +7,20 @@ require_once BASE_PATH . '/includes/auth_validate.php';
 if (isset($_GET['zip'])) {
     $zipId = (string)$_GET['zip'];
     if (!preg_match('/^[a-f0-9]{32}$/i', $zipId)) {
-        http_response_code(400);
-        exit('Invalid zip identifier format.');
+        renderErrorPage(
+            400,
+            'Invalid download link',
+            'This bulk archive link is not valid. Return to your QR codes list to generate a new download.',
+            [
+                'icon' => 'alert',
+                'variant' => 'danger',
+                'status_text' => 'Invalid archive link',
+                'action_label' => 'Back to QR Codes',
+                'action_url' => 'dynamic_qrcodes.php',
+                'secondary_label' => 'Go to Dashboard',
+                'secondary_url' => 'index.php',
+            ]
+        );
     }
 
     // Cleanup zip files older than 1 hour in saved_qrcode/zip/
@@ -31,15 +43,39 @@ if (isset($_GET['zip'])) {
 
     $zipPath = $zipDir . '/qrcodes_' . $zipId . '.zip';
     if (!file_exists($zipPath) || !is_file($zipPath)) {
-        http_response_code(404);
-        exit('Zip archive not found or expired.');
+        renderErrorPage(
+            404,
+            'Archive expired or not found',
+            'Bulk download archives expire after one download or one hour. Return to your QR codes list to create a new archive.',
+            [
+                'icon' => 'not_found',
+                'variant' => 'info',
+                'status_text' => 'Archive unavailable',
+                'action_label' => 'Back to QR Codes',
+                'action_url' => 'dynamic_qrcodes.php',
+                'secondary_label' => 'Go to Dashboard',
+                'secondary_url' => 'index.php',
+            ]
+        );
     }
 
     $realZipDir = realpath($zipDir);
     $realZipPath = realpath($zipPath);
     if ($realZipDir === false || $realZipPath === false || !str_starts_with($realZipPath, $realZipDir . DIRECTORY_SEPARATOR)) {
-        http_response_code(403);
-        exit('Access denied.');
+        renderErrorPage(
+            403,
+            'Access denied',
+            'You do not have permission to download this archive.',
+            [
+                'icon' => 'alert',
+                'variant' => 'danger',
+                'status_text' => 'Access denied',
+                'action_label' => 'Back to QR Codes',
+                'action_url' => 'dynamic_qrcodes.php',
+                'secondary_label' => 'Go to Dashboard',
+                'secondary_url' => 'index.php',
+            ]
+        );
     }
 
     header('Content-Description: File Transfer');
@@ -61,12 +97,59 @@ if (isset($_GET['zip'])) {
 }
 
 // 2. Individual QR code viewing or downloading
+$isView = isset($_GET['view']);
 $type = isset($_GET['type']) ? strtolower(trim((string)$_GET['type'])) : '';
 $id   = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 
+$returnUrl = ($type === 'static') ? 'static_qrcodes.php' : 'dynamic_qrcodes.php';
+$returnLabel = ($type === 'static')
+    ? 'Back to Static QR Codes'
+    : (($type === 'dynamic') ? 'Back to Dynamic QR Codes' : 'Back to QR Codes');
+
+$respondDownloadError = static function (
+    int $statusCode,
+    string $plainText,
+    string $title,
+    string $message,
+    string $statusText,
+    string $icon = 'alert',
+    string $variant = 'danger'
+) use ($isView, $returnLabel, $returnUrl): void {
+    if ($isView) {
+        http_response_code($statusCode);
+        if (!headers_sent()) {
+            header('Content-Type: text/plain; charset=UTF-8');
+            header('Cache-Control: no-store, private');
+        }
+        exit($plainText);
+    }
+
+    renderErrorPage(
+        $statusCode,
+        $title,
+        $message,
+        [
+            'icon' => $icon,
+            'variant' => $variant,
+            'status_text' => $statusText,
+            'action_label' => $returnLabel,
+            'action_url' => $returnUrl,
+            'secondary_label' => 'Go to Dashboard',
+            'secondary_url' => 'index.php',
+        ]
+    );
+};
+
 if (!in_array($type, ['dynamic', 'static'], true) || !$id) {
-    http_response_code(400);
-    exit('Invalid or missing request parameters.');
+    $respondDownloadError(
+        400,
+        'Invalid or missing request parameters.',
+        'Invalid download request',
+        'The download link is missing required QR code details. Return to your QR codes list and try downloading again.',
+        'Invalid parameters',
+        'alert',
+        'danger'
+    );
 }
 
 $db = getDbInstance();
@@ -77,23 +160,44 @@ if ($_SESSION['type'] !== 'super') {
 
 $row = $db->getOne("{$type}_qrcodes");
 if (!$row || empty($row['qrcode'])) {
-    http_response_code(404);
-    exit('QR code not found or access denied.');
+    $respondDownloadError(
+        404,
+        'QR code not found or access denied.',
+        'QR code not found',
+        'This QR code could not be found or you do not have permission to download it.',
+        'QR code not found',
+        'not_found',
+        'info'
+    );
 }
 
 $safeFilename = basename($row['qrcode']);
 $filePath = SAVED_QRCODE_DIRECTORY . $safeFilename;
 
 if (!file_exists($filePath) || !is_file($filePath)) {
-    http_response_code(404);
-    exit('QR code file not found.');
+    $respondDownloadError(
+        404,
+        'QR code file not found.',
+        'QR code file missing',
+        'The image file for this QR code is no longer available on the server. Return to your QR codes list to regenerate or manage it.',
+        'File not found',
+        'not_found',
+        'info'
+    );
 }
 
 $realStorageDir = realpath(SAVED_QRCODE_DIRECTORY);
 $realFilePath   = realpath($filePath);
 if ($realStorageDir === false || $realFilePath === false || !str_starts_with($realFilePath, $realStorageDir . DIRECTORY_SEPARATOR)) {
-    http_response_code(403);
-    exit('Access denied.');
+    $respondDownloadError(
+        403,
+        'Access denied.',
+        'Access denied',
+        'You do not have permission to access this QR code file.',
+        'Access denied',
+        'alert',
+        'danger'
+    );
 }
 
 $ext = strtolower(pathinfo($safeFilename, PATHINFO_EXTENSION));
@@ -108,7 +212,6 @@ $mimes = [
 ];
 $mime = $mimes[$ext] ?? 'application/octet-stream';
 
-$isView = isset($_GET['view']);
 $disposition = $isView ? 'inline' : 'attachment';
 $downloadFilename = (!empty($row['filename']) ? basename($row['filename']) : 'qrcode') . '.' . $ext;
 $fileSize = filesize($realFilePath);

@@ -20,3 +20,6 @@ define('BASE_URL', getenv('BASE_URL') ?: 'http://localhost');
 define('FORCE_HTTPS', filter_var(getenv('FORCE_HTTPS'), FILTER_VALIDATE_BOOLEAN));
 define('TRUSTED_PROXIES', getenv('TRUSTED_PROXIES') !== false ? getenv('TRUSTED_PROXIES') : '');
 define('QRCODE_GENERATOR', getenv('QRCODE_GENERATOR') ?: 'internal-endroid.qrcode'); // options: internal-endroid.qrcode (default, with Endroid) or external-api.qrserver.com
+// Optional site-wide home or support link shown on public QR scan error pages (http://, https://, or mailto:)
+define('ERROR_SUPPORT_URL', getenv('ERROR_SUPPORT_URL') !== false ? trim((string)getenv('ERROR_SUPPORT_URL')) : '');
+define('ERROR_SUPPORT_LABEL', getenv('ERROR_SUPPORT_LABEL') !== false ? trim((string)getenv('ERROR_SUPPORT_LABEL')) : '');
