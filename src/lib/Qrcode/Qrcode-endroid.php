@@ -706,30 +706,7 @@ class Qrcode {
 
         // Punchout Shape and Emblem Compositing
         if ($logoPath !== null && file_exists($logoPath)) {
-            $logoPixelSize = (int)round($width * $options['logoScale']);
-            $logoX = (int)round(($width - $logoPixelSize) / 2.0);
-            $logoY = (int)round(($height - $logoPixelSize) / 2.0);
-            $punchoutPadding = max(4, (int)round($moduleSize * 0.8));
-            $bgAlloc = imagecolorallocate($im, $bg['r'], $bg['g'], $bg['b']);
-
-            // 1. Draw Punchout Background
-            if ($options['logoShape'] === 'circle') {
-                $radius = ($logoPixelSize / 2.0) + $punchoutPadding;
-                $diam = (int)round($radius * 2.0);
-                imagefilledellipse($im, (int)round($cx), (int)round($cy), $diam, $diam, $bgAlloc);
-            } elseif ($options['logoShape'] === 'square') {
-                $px = $logoX - $punchoutPadding;
-                $py = $logoY - $punchoutPadding;
-                $pdim = $logoPixelSize + ($punchoutPadding * 2);
-                imagefilledrectangle($im, $px, $py, $px + $pdim, $py + $pdim, $bgAlloc);
-            } elseif ($options['logoShape'] === 'rounded') {
-                $px = $logoX - $punchoutPadding;
-                $py = $logoY - $punchoutPadding;
-                $pdim = $logoPixelSize + ($punchoutPadding * 2);
-                $this->drawFilledRoundRect($im, $px, $py, $pdim, $pdim, 8, $bgAlloc);
-            }
-
-            // 2. Load and draw emblem
+            // 1. Resolve, load, validate dimensions (<= 2000px), and decode logo BEFORE drawing punchout
             $effectiveLogoPath = $logoPath;
             $isSvg = strtolower(pathinfo($logoPath, PATHINFO_EXTENSION)) === 'svg';
             if ($isSvg) {
@@ -757,34 +734,170 @@ class Qrcode {
             }
 
             $logoData = @file_get_contents($effectiveLogoPath);
-            if ($logoData !== false) {
-                $imgInfo = @getimagesizefromstring($logoData);
-                if ($imgInfo !== false && !empty($imgInfo[0]) && !empty($imgInfo[1])) {
-                    if ((int)$imgInfo[0] <= 2000 && (int)$imgInfo[1] <= 2000) {
-                        $logoGd = @imagecreatefromstring($logoData);
-                        if ($logoGd !== false) {
-                            imagealphablending($im, true);
-                            imagesavealpha($im, true);
-                            imagecopyresampled(
-                                $im,
-                                $logoGd,
-                                $logoX,
-                                $logoY,
-                                0,
-                                0,
-                                $logoPixelSize,
-                                $logoPixelSize,
-                                imagesx($logoGd),
-                                imagesy($logoGd)
-                            );
-                            imagedestroy($logoGd);
-                        }
-                    }
-                }
+            if ($logoData === false || $logoData === '') {
+                throw new \RuntimeException('Failed to read logo image file.');
             }
+
+            $imgInfo = @getimagesizefromstring($logoData);
+            if ($imgInfo === false || empty($imgInfo[0]) || empty($imgInfo[1])) {
+                throw new \RuntimeException('Logo image is invalid or unreadable.');
+            }
+
+            $maxLogoDim = 2000;
+            if ((int)$imgInfo[0] > $maxLogoDim || (int)$imgInfo[1] > $maxLogoDim) {
+                throw new \RuntimeException('Logo image dimensions exceed the maximum allowed limit of ' . $maxLogoDim . 'x' . $maxLogoDim . ' pixels.');
+            }
+
+            $logoGd = @imagecreatefromstring($logoData);
+            if ($logoGd === false) {
+                throw new \RuntimeException('Failed to decode logo image for raster output.');
+            }
+
+            $logoPixelSize = (int)round($width * $options['logoScale']);
+            $logoX = (int)round(($width - $logoPixelSize) / 2.0);
+            $logoY = (int)round(($height - $logoPixelSize) / 2.0);
+            $punchoutPadding = max(4, (int)round($moduleSize * 0.8));
+            $bgAlloc = imagecolorallocate($im, $bg['r'], $bg['g'], $bg['b']);
+
+            // 2. Draw Punchout Background only after logo validation & decoding succeed
+            if ($options['logoShape'] === 'circle') {
+                $radius = ($logoPixelSize / 2.0) + $punchoutPadding;
+                $diam = (int)round($radius * 2.0);
+                imagefilledellipse($im, (int)round($cx), (int)round($cy), $diam, $diam, $bgAlloc);
+            } elseif ($options['logoShape'] === 'square') {
+                $px = $logoX - $punchoutPadding;
+                $py = $logoY - $punchoutPadding;
+                $pdim = $logoPixelSize + ($punchoutPadding * 2);
+                imagefilledrectangle($im, $px, $py, $px + $pdim, $py + $pdim, $bgAlloc);
+            } elseif ($options['logoShape'] === 'rounded') {
+                $px = $logoX - $punchoutPadding;
+                $py = $logoY - $punchoutPadding;
+                $pdim = $logoPixelSize + ($punchoutPadding * 2);
+                $this->drawFilledRoundRect($im, $px, $py, $pdim, $pdim, 8, $bgAlloc);
+            }
+
+            // 3. Composite decoded emblem onto QR canvas
+            imagealphablending($im, true);
+            imagesavealpha($im, true);
+            imagecopyresampled(
+                $im,
+                $logoGd,
+                $logoX,
+                $logoY,
+                0,
+                0,
+                $logoPixelSize,
+                $logoPixelSize,
+                imagesx($logoGd),
+                imagesy($logoGd)
+            );
+            imagedestroy($logoGd);
         }
 
         return $im;
+    }
+
+    /**
+     * Applies custom outer and inner finder-pattern eye colors to non-compact SVG QR output.
+     *
+     * Expects SvgWriter output generated with ['compact' => false] so individual modules are
+     * represented as <use x="..." y="..." xlink:href="#block"/> elements referencing <rect id="block"/>.
+     *
+     * @param string $svgContent Rendered SVG markup.
+     * @param array $options Normalized QR rendering options containing eyeOuter and/or eyeInner.
+     * @return string SVG markup with custom eye block definitions and finder-pattern references.
+     */
+    private function applySvgCustomEyes(string $svgContent, array $options): string {
+        $eyeOuter = !empty($options['eyeOuter']) ? '#' . ltrim((string)$options['eyeOuter'], '#') : '';
+        $eyeInner = !empty($options['eyeInner']) ? '#' . ltrim((string)$options['eyeInner'], '#') : '';
+        if ($eyeOuter === '' && $eyeInner === '') {
+            return $svgContent;
+        }
+
+        if (!preg_match('/<rect\b[^>]*\bid=["\']block["\'][^>]*\/?>/i', $svgContent, $blockMatch)) {
+            return $svgContent;
+        }
+        $blockTag = $blockMatch[0];
+        if (!preg_match('/\bwidth=["\']\s*([\d.]+)\s*["\']/i', $blockTag, $wMatch)) {
+            return $svgContent;
+        }
+        $blockSize = (float)$wMatch[1];
+        if ($blockSize <= 0.0) {
+            return $svgContent;
+        }
+
+        if (!preg_match_all(
+            '/<use\b[^>]*\bx=["\']\s*([-+]?\d+(?:\.\d+)?)\s*["\'][^>]*\by=["\']\s*([-+]?\d+(?:\.\d+)?)\s*["\'][^>]*\b(?:xlink:)?href=["\']#block["\'][^>]*\/?>/i',
+            $svgContent,
+            $useMatches,
+            PREG_SET_ORDER
+        ) || empty($useMatches)) {
+            return $svgContent;
+        }
+
+        $minX = INF;
+        $maxX = -INF;
+        $minY = INF;
+        $maxY = -INF;
+        foreach ($useMatches as $m) {
+            $x = (float)$m[1];
+            $y = (float)$m[2];
+            if ($x < $minX) $minX = $x;
+            if ($x > $maxX) $maxX = $x;
+            if ($y < $minY) $minY = $y;
+            if ($y > $maxY) $maxY = $y;
+        }
+
+        $N = max(21, (int)round(($maxX - $minX) / $blockSize) + 1);
+
+        $extraDefs = '';
+        $cloneBlockDef = function (string $newId, string $fillColor) use ($blockTag): string {
+            $cloned = preg_replace('/\bid=["\']block["\']/i', 'id="' . $newId . '"', $blockTag, 1);
+            if (preg_match('/\bfill=["\'][^"\']*["\']/i', $cloned)) {
+                $cloned = preg_replace('/\bfill=["\'][^"\']*["\']/i', 'fill="' . $fillColor . '"', $cloned, 1);
+            } else {
+                $cloned = preg_replace('/(\/?>)$/', ' fill="' . $fillColor . '"$1', $cloned, 1);
+            }
+            return $cloned;
+        };
+
+        if ($eyeOuter !== '') {
+            $extraDefs .= $cloneBlockDef('block-eye-outer', $eyeOuter);
+        }
+        if ($eyeInner !== '') {
+            $extraDefs .= $cloneBlockDef('block-eye-inner', $eyeInner);
+        }
+
+        $svgContent = preg_replace(
+            '/(<rect\b[^>]*\bid=["\']block["\'][^>]*\/?>)/i',
+            '$1' . $extraDefs,
+            $svgContent,
+            1
+        );
+
+        return preg_replace_callback(
+            '/<use\b[^>]*\b(?:xlink:)?href=["\']#block["\'][^>]*\/?>/i',
+            function (array $match) use ($minX, $minY, $blockSize, $N, $eyeOuter, $eyeInner): string {
+                $tag = $match[0];
+                if (
+                    !preg_match('/\bx=["\']\s*([-+]?\d+(?:\.\d+)?)\s*["\']/i', $tag, $xm) ||
+                    !preg_match('/\by=["\']\s*([-+]?\d+(?:\.\d+)?)\s*["\']/i', $tag, $ym)
+                ) {
+                    return $tag;
+                }
+                $col = (int)round(((float)$xm[1] - $minX) / $blockSize);
+                $row = (int)round(((float)$ym[1] - $minY) / $blockSize);
+                $role = $this->getEyeRole($row, $col, $N);
+                if ($role === 'outer' && $eyeOuter !== '') {
+                    return preg_replace('/(\b(?:xlink:)?href=["\'])#block(["\'])/i', '$1#block-eye-outer$2', $tag, 1);
+                }
+                if ($role === 'inner' && $eyeInner !== '') {
+                    return preg_replace('/(\b(?:xlink:)?href=["\'])#block(["\'])/i', '$1#block-eye-inner$2', $tag, 1);
+                }
+                return $tag;
+            },
+            $svgContent
+        );
     }
 
     /**
@@ -834,16 +947,19 @@ class Qrcode {
             imagedestroy($rawIm);
         }
 
-        if (!$skipRasterStyling) {
-            $im = $this->applyRasterStyling($im, $options, $logoPath);
-        }
+        try {
+            if (!$skipRasterStyling) {
+                $im = $this->applyRasterStyling($im, $options, $logoPath);
+            }
 
-        $saved = match ($fileExt) {
-            'webp'        => function_exists('imagewebp') ? @imagewebp($im, $filename, 95) : @imagepng($im, $filename, 6),
-            'jpg', 'jpeg' => @imagejpeg($im, $filename, 95),
-            default       => @imagepng($im, $filename, 6)
-        };
-        imagedestroy($im);
+            $saved = match ($fileExt) {
+                'webp'        => function_exists('imagewebp') ? @imagewebp($im, $filename, 95) : @imagepng($im, $filename, 6),
+                'jpg', 'jpeg' => @imagejpeg($im, $filename, 95),
+                default       => @imagepng($im, $filename, 6)
+            };
+        } finally {
+            imagedestroy($im);
+        }
 
         if (!$saved) {
             throw new \RuntimeException("Failed to save final QR image to " . $filename);
@@ -919,8 +1035,7 @@ class Qrcode {
                 }
 
                 if ($fileExt === 'svg') {
-                    $options['eyeOuter'] = '';
-                    $options['eyeInner'] = '';
+                    $hasCustomEyes = !empty($options['eyeOuter']) || !empty($options['eyeInner']);
                     $writer = new SvgWriter();
                     $qrCode = new EndroidQrCode(
                         data: $payload,
@@ -945,7 +1060,7 @@ class Qrcode {
                     }
 
                     $writerOptions = [];
-                    if (in_array($options['roundBlock'], ['shrink', 'dots', 'rounded'], true)) {
+                    if (in_array($options['roundBlock'], ['shrink', 'dots', 'rounded'], true) || $hasCustomEyes) {
                         $writerOptions['compact'] = false;
                     }
                     $result = !empty($writerOptions) ? $writer->write($qrCode, $logo, options: $writerOptions) : $writer->write($qrCode, $logo);
@@ -1021,6 +1136,10 @@ class Qrcode {
                             },
                             $svgContent
                         );
+                    }
+
+                    if ($hasCustomEyes) {
+                        $svgContent = $this->applySvgCustomEyes($svgContent, $options);
                     }
 
                     if ($options['logoShape'] === 'circle') {

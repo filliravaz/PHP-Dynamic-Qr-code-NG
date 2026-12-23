@@ -632,6 +632,923 @@
         return $('form').first();
     }
 
+    // -------------------------------------------------------------
+    // Static QR Payload Builders (parity with StaticQrcode.php)
+    // -------------------------------------------------------------
+    function phpRawUrlEncode(str) {
+        return encodeURIComponent(String(str == null ? '' : str)).replace(/[!'()*]/g, function (c) {
+            return '%' + c.charCodeAt(0).toString(16).toUpperCase();
+        });
+    }
+
+    function phpUrlEncode(str) {
+        return phpRawUrlEncode(str).replace(/%20/g, '+').replace(/~/g, '%7E');
+    }
+
+    function phpHttpBuildQuery(obj) {
+        var parts = [];
+        var keys = Object.keys(obj);
+        for (var i = 0; i < keys.length; i++) {
+            var k = keys[i];
+            var v = obj[k];
+            if (v === undefined || v === null) continue;
+            parts.push(phpUrlEncode(k) + '=' + phpUrlEncode(v));
+        }
+        return parts.join('&');
+    }
+
+    function isValidEmail(email) {
+        var str = String(email || '').trim();
+        if (!str || str.length > 254) return false;
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str) && str.indexOf('..') === -1;
+    }
+
+    function isValidHttpUrl(url) {
+        var str = String(url || '').trim();
+        if (!str) return false;
+        if (typeof URL !== 'undefined') {
+            try {
+                var parsed = new URL(str);
+                return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && Boolean(parsed.hostname);
+            } catch (e) {
+                return false;
+            }
+        }
+        return /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(str);
+    }
+
+    function escapeEmailMatmsg(val) {
+        return String(val == null ? '' : val).replace(/([;:\\])/g, '\\$1');
+    }
+
+    function escapeWifi(val) {
+        return String(val == null ? '' : val).replace(/([;:"\\,])/g, '\\$1');
+    }
+
+    function escapeMecard(val, escapeComma) {
+        var str = String(val == null ? '' : val)
+            .replace(/\\/g, '\\\\')
+            .replace(/;/g, '\\;')
+            .replace(/:/g, '\\:');
+        if (escapeComma !== false) {
+            str = str.replace(/,/g, '\\,');
+        }
+        return str;
+    }
+
+    function cleanVcardProp(val) {
+        return String(val == null ? '' : val).replace(/[\r\n]/g, '');
+    }
+
+    function cleanVcardMultiline(val) {
+        return String(val == null ? '' : val)
+            .replace(/\\/g, '\\\\')
+            .replace(/\r\n|\r|\n/g, '\\n');
+    }
+
+    function escapeIcsString(val) {
+        return String(val == null ? '' : val)
+            .replace(/\\/g, '\\\\')
+            .replace(/([,;])/g, '\\$1')
+            .replace(/\r\n|\r|\n/g, '\\n');
+    }
+
+    function pad2(n) {
+        return n < 10 ? '0' + n : String(n);
+    }
+
+    function formatIcsUtcTimestamp(date) {
+        return String(date.getUTCFullYear()) +
+            pad2(date.getUTCMonth() + 1) +
+            pad2(date.getUTCDate()) + 'T' +
+            pad2(date.getUTCHours()) +
+            pad2(date.getUTCMinutes()) +
+            pad2(date.getUTCSeconds()) + 'Z';
+    }
+
+    function parseDateTimeInTimeZoneToUtc(input, timeZone) {
+        var str = String(input || '').trim();
+        if (!str) return null;
+        var tz = (timeZone && String(timeZone).trim()) ? String(timeZone).trim() : 'Europe/Berlin';
+        var m = str.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([AP]M))?$/i);
+        if (!m) {
+            var fallback = new Date(str);
+            return isNaN(fallback.getTime()) ? null : fallback;
+        }
+        var y = parseInt(m[1], 10);
+        var mo = parseInt(m[2], 10);
+        var d = parseInt(m[3], 10);
+        var h = parseInt(m[4], 10);
+        var mi = parseInt(m[5], 10);
+        var s = m[6] ? parseInt(m[6], 10) : 0;
+        if (m[7]) {
+            var ampm = m[7].toUpperCase();
+            if (ampm === 'PM' && h < 12) h += 12;
+            if (ampm === 'AM' && h === 12) h = 0;
+        }
+        var guessMs = Date.UTC(y, mo - 1, d, h, mi, s);
+        if (typeof Intl === 'undefined' || !Intl.DateTimeFormat) {
+            return new Date(guessMs);
+        }
+        try {
+            var dtf = new Intl.DateTimeFormat('en-US', {
+                timeZone: tz,
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hourCycle: 'h23'
+            });
+            var getOffsetMs = function (utcMs) {
+                var parts = dtf.formatToParts(new Date(utcMs));
+                var map = {};
+                for (var i = 0; i < parts.length; i++) {
+                    map[parts[i].type] = parts[i].value;
+                }
+                var asUtc = Date.UTC(
+                    parseInt(map.year, 10),
+                    parseInt(map.month, 10) - 1,
+                    parseInt(map.day, 10),
+                    parseInt(map.hour, 10) % 24,
+                    parseInt(map.minute, 10),
+                    parseInt(map.second, 10)
+                );
+                return asUtc - utcMs;
+            };
+            var offset1 = getOffsetMs(guessMs);
+            var utcMs = guessMs - offset1;
+            var offset2 = getOffsetMs(utcMs);
+            if (offset2 !== offset1) {
+                utcMs = guessMs - offset2;
+            }
+            return new Date(utcMs);
+        } catch (e) {
+            return null;
+        }
+    }
+
+    var IBAN_LENGTHS = {
+        AL: 28, AD: 24, AT: 20, AZ: 28, BH: 22,
+        BY: 28, BE: 16, BA: 20, BR: 29, BG: 22,
+        CR: 22, HR: 21, CY: 28, CZ: 24, DK: 18,
+        DO: 28, EE: 20, FO: 18, FI: 18, FR: 27,
+        GE: 22, DE: 22, GI: 23, GR: 27, GL: 18,
+        GT: 28, HU: 28, IS: 26, IE: 22, IL: 23,
+        IT: 27, JO: 30, KZ: 20, XK: 20, KW: 30,
+        LV: 21, LB: 28, LI: 21, LT: 20, LU: 20,
+        MK: 19, MT: 31, MR: 27, MU: 30, MD: 24,
+        MC: 27, ME: 22, NL: 18, NO: 15, PK: 24,
+        PS: 29, PL: 28, PT: 25, QA: 29, RO: 24,
+        LC: 32, SM: 27, ST: 25, SA: 24, RS: 22,
+        SC: 31, SK: 24, SI: 19, ES: 24, SE: 24,
+        CH: 21, TL: 23, TN: 24, TR: 26, UA: 29,
+        AE: 23, GB: 22, VA: 22, VG: 24,
+        AO: 25, BF: 28, BI: 27, BJ: 28, CF: 27,
+        CG: 27, CI: 28, CM: 27, CV: 25, DJ: 27,
+        DZ: 26, EG: 29, FK: 18, GA: 27, GQ: 27,
+        GW: 25, HN: 28, IQ: 23, IR: 26, KM: 27,
+        LY: 25, MA: 28, MG: 27, ML: 28, MN: 20,
+        MZ: 25, NE: 28, NI: 32, OM: 23, RU: 33,
+        SD: 18, SN: 28, SO: 23, SV: 28, TD: 27,
+        TG: 28
+    };
+
+    var SEPA_COUNTRIES = {
+        AD: true, AL: true, AT: true, BE: true, BG: true, CH: true, CY: true, CZ: true, DE: true, DK: true,
+        EE: true, ES: true, FI: true, FR: true, GB: true, GI: true, GR: true, HR: true, HU: true, IE: true,
+        IS: true, IT: true, LI: true, LT: true, LU: true, LV: true, MC: true, MD: true, ME: true, MK: true,
+        MT: true, NL: true, NO: true, PL: true, PT: true, RO: true, RS: true, SE: true, SI: true, SK: true,
+        SM: true, VA: true
+    };
+
+    var EEA_COUNTRIES = {
+        AT: true, BE: true, BG: true, CY: true, CZ: true, DE: true, DK: true, EE: true, ES: true, FI: true,
+        FR: true, GR: true, HR: true, HU: true, IE: true, IS: true, IT: true, LI: true, LT: true, LU: true,
+        LV: true, MT: true, NL: true, NO: true, PL: true, PT: true, RO: true, SE: true, SI: true, SK: true
+    };
+
+    function isValidIban(rawIban) {
+        var iban = String(rawIban || '').replace(/\s+/g, '').toUpperCase();
+        if (!/^[A-Z]{2}[0-9]{2}[A-Z0-9]+$/.test(iban)) return false;
+        var country = iban.substring(0, 2);
+        if (!IBAN_LENGTHS[country] || iban.length !== IBAN_LENGTHS[country]) return false;
+        var rearranged = iban.substring(4) + iban.substring(0, 4);
+        var numeric = '';
+        for (var i = 0; i < rearranged.length; i++) {
+            var ch = rearranged.charCodeAt(i);
+            if (ch >= 65 && ch <= 90) {
+                numeric += String(ch - 55);
+            } else {
+                numeric += rearranged.charAt(i);
+            }
+        }
+        var remainder = 0;
+        for (var j = 0; j < numeric.length; j += 7) {
+            var chunk = String(remainder) + numeric.substring(j, j + 7);
+            remainder = parseInt(chunk, 10) % 97;
+        }
+        return remainder === 1;
+    }
+
+    function isValidBic(rawBic) {
+        var bic = String(rawBic || '').trim().toUpperCase();
+        if (bic.length !== 8 && bic.length !== 11) return false;
+        return /^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(bic);
+    }
+
+    function isValidPixKey(rawKey) {
+        var key = String(rawKey || '').trim();
+        if (!key) return false;
+        if (/^\d{11}$/.test(key)) return true;
+        if (/^\d{14}$/.test(key)) return true;
+        if (key.length <= 77 && isValidEmail(key)) return true;
+        if (/^\+[1-9]\d{7,14}$/.test(key)) return true;
+        if (/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(key)) return true;
+        return false;
+    }
+
+    function transliterateToAscii(text) {
+        var str = String(text == null ? '' : text);
+        if (typeof str.normalize === 'function') {
+            str = str.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        }
+        return str
+            .replace(/ß/g, 'ss')
+            .replace(/Æ/g, 'AE').replace(/æ/g, 'ae')
+            .replace(/Ø/g, 'O').replace(/ø/g, 'o')
+            .replace(/Ł/g, 'L').replace(/ł/g, 'l')
+            .replace(/Ð/g, 'D').replace(/ð/g, 'd')
+            .replace(/Þ/g, 'TH').replace(/þ/g, 'th')
+            .replace(/Œ/g, 'OE').replace(/œ/g, 'oe');
+    }
+
+    function emvTlv(id, value) {
+        var strVal = String(value == null ? '' : value);
+        var byteLen = stringToUtf8Bytes(strVal).length;
+        var idPart = String(id).length < 2 ? '0' + String(id) : String(id);
+        var lenPart = byteLen < 10 ? '0' + String(byteLen) : String(byteLen);
+        return idPart + lenPart + strVal;
+    }
+
+    function computeCrc16(data) {
+        var bytes = stringToUtf8Bytes(String(data == null ? '' : data));
+        var crc = 0xFFFF;
+        for (var i = 0; i < bytes.length; i++) {
+            crc ^= (bytes[i] << 8);
+            for (var j = 0; j < 8; j++) {
+                if (crc & 0x8000) {
+                    crc = ((crc << 1) ^ 0x1021) & 0xFFFF;
+                } else {
+                    crc = (crc << 1) & 0xFFFF;
+                }
+            }
+        }
+        return crc.toString(16).toUpperCase().padStart(4, '0');
+    }
+
+    function sliceCodePoints(str, maxLen) {
+        return Array.from(String(str == null ? '' : str)).slice(0, maxLen).join('');
+    }
+
+    function buildStaticPayload(type, values, options) {
+        var v = values || {};
+        var opts = options || {};
+        var normalizedType = (type === 'twofa') ? '2fa' : String(type || '');
+        var val = function (key) {
+            return v[key] == null ? '' : String(v[key]);
+        };
+
+        if (normalizedType === 'text') {
+            var text = val('text');
+            if (!text) {
+                return { payload: 'Sample Text Preview', isComplete: false, reason: 'Enter text to generate an exact preview.' };
+            }
+            return { payload: text, isComplete: true, reason: '' };
+        }
+
+        if (normalizedType === 'email') {
+            var email = val('email');
+            var subject = val('subject');
+            var message = val('message');
+            var emailOk = Boolean(email) && isValidEmail(email);
+            var isComplete = emailOk && Boolean(message);
+            var previewEmail = email || 'user@example.com';
+            var payload = 'MATMSG:TO:' + escapeEmailMatmsg(previewEmail) + ';SUB:' + escapeEmailMatmsg(subject) + ';BODY:' + escapeEmailMatmsg(message) + ';;';
+            var reason = !email || !message ? 'Enter a valid email address and message.' : (!emailOk ? 'Enter a valid email address.' : '');
+            return { payload: payload, isComplete: isComplete, reason: reason };
+        }
+
+        if (normalizedType === 'phone') {
+            var cc = val('country_code');
+            var num = val('phone_number');
+            var isComplete = Boolean(num);
+            return {
+                payload: 'TEL:' + (cc || (isComplete ? '' : '+1')) + (num || '5550199'),
+                isComplete: isComplete,
+                reason: isComplete ? '' : 'Enter a phone number.'
+            };
+        }
+
+        if (normalizedType === 'sms') {
+            var cc = val('country_code');
+            var num = val('phone_number');
+            var msg = val('message');
+            var isComplete = Boolean(num) && Boolean(msg);
+            return {
+                payload: 'SMSTO:' + (cc || (num ? '' : '+1')) + (num || '5550199') + ':' + msg,
+                isComplete: isComplete,
+                reason: isComplete ? '' : 'Enter a phone number and SMS message.'
+            };
+        }
+
+        if (normalizedType === 'whatsapp') {
+            var cc = val('country_code');
+            var num = val('phone_number');
+            var msg = val('message');
+            var isComplete = Boolean(num);
+            var targetNum = (cc || (num ? '' : '+1')) + (num || '5550199');
+            return {
+                payload: 'https://wa.me/' + phpRawUrlEncode(targetNum) + '?text=' + phpRawUrlEncode(msg),
+                isComplete: isComplete,
+                reason: isComplete ? '' : 'Enter a WhatsApp phone number.'
+            };
+        }
+
+        if (normalizedType === 'skype') {
+            var skypeUser = val('skype_username');
+            var isComplete = Boolean(skypeUser);
+            return {
+                payload: 'skype:' + (skypeUser || 'skype_user') + '?call',
+                isComplete: isComplete,
+                reason: isComplete ? '' : 'Enter a Skype username.'
+            };
+        }
+
+        if (normalizedType === 'location') {
+            var rawLat = val('latitude').trim();
+            var rawLon = val('longitude').trim();
+            var latNum = rawLat !== '' ? Number(rawLat) : NaN;
+            var lonNum = rawLon !== '' ? Number(rawLon) : NaN;
+            var validLat = rawLat !== '' && !isNaN(latNum) && isFinite(latNum) && latNum >= -90 && latNum <= 90;
+            var validLon = rawLon !== '' && !isNaN(lonNum) && isFinite(lonNum) && lonNum >= -180 && lonNum <= 180;
+            var isComplete = validLat && validLon;
+            return {
+                payload: 'GEO:' + (validLat ? String(latNum) : '0') + ',' + (validLon ? String(lonNum) : '0') + ';',
+                isComplete: isComplete,
+                reason: isComplete ? '' : 'Enter valid latitude (-90 to 90) and longitude (-180 to 180).'
+            };
+        }
+
+        if (normalizedType === 'vcard') {
+            var fullName = val('full_name');
+            var phone = val('phone');
+            var isComplete = Boolean(fullName) && Boolean(phone);
+            var website = cleanVcardProp(val('website'));
+            var formattedUrl = website.substring(0, 4) !== 'http' ? 'http://' + website : website;
+            var lines = [
+                'BEGIN:VCARD',
+                'VERSION:4.0',
+                'N:' + cleanVcardProp(fullName || 'John Doe'),
+                'NICKNAME:' + cleanVcardProp(val('nickname')),
+                'EMAIL;TYPE=PREF,INTERNET:' + cleanVcardProp(val('email')),
+                'URL:' + formattedUrl,
+                'TEL:' + cleanVcardProp(phone || '+15550199'),
+                'TEL;;TYPE=home:' + cleanVcardProp(val('home_phone')),
+                'TEL;;TYPE=work:' + cleanVcardProp(val('work_phone')),
+                'ORG:' + cleanVcardProp(val('company')),
+                'ROLE:' + cleanVcardProp(val('role')),
+                'CATEGORIES:' + cleanVcardProp(val('categories')),
+                'NOTE:' + cleanVcardMultiline(val('note'))
+            ];
+            var photo = cleanVcardProp(val('photo'));
+            if (photo) {
+                var pathPart = photo.split(/[?#]/)[0];
+                var dotIdx = pathPart.lastIndexOf('.');
+                var ext = dotIdx !== -1 ? pathPart.substring(dotIdx + 1).toLowerCase() : '';
+                if (ext === 'jpeg' || ext === 'jpg' || ext === 'png' || ext === 'gif' || ext === 'webp') {
+                    var photoType = (ext === 'jpeg' || ext === 'jpg') ? 'JPEG' : ext.toUpperCase();
+                    lines.push('PHOTO;VALUE=URL;TYPE=' + photoType + ':' + photo);
+                }
+            }
+            lines.push(
+                'ADR:;;' + cleanVcardProp(val('address')) + ';' +
+                cleanVcardProp(val('city')) + ';' +
+                cleanVcardProp(val('post_code')) + ';' +
+                cleanVcardProp(val('state'))
+            );
+            lines.push('END:VCARD');
+            return {
+                payload: lines.join('\n'),
+                isComplete: isComplete,
+                reason: isComplete ? '' : 'Enter full name and phone number.'
+            };
+        }
+
+        if (normalizedType === 'event') {
+            var title = val('title');
+            var start = val('start');
+            var end = val('end');
+            var tz = val('timezone') || 'Europe/Berlin';
+            var startDate = start ? parseDateTimeInTimeZoneToUtc(start, tz) : null;
+            var endDate = end ? parseDateTimeInTimeZoneToUtc(end, tz) : null;
+            var isComplete = Boolean(title) && Boolean(startDate) && Boolean(endDate);
+            var dtStartStr = startDate ? formatIcsUtcTimestamp(startDate) : '20260101T090000Z';
+            var dtEndStr = endDate ? formatIcsUtcTimestamp(endDate) : '20260101T100000Z';
+            var dtStampStr = opts.dtstamp || formatIcsUtcTimestamp(new Date());
+            var uidStr = opts.uid || 'preview-event';
+            var icsLines = [
+                'BEGIN:VCALENDAR',
+                'VERSION:2.0',
+                'PRODID:-//hacksw/handcal//NONSGML v1.0//EN',
+                'CALSCALE:GREGORIAN',
+                'BEGIN:VEVENT',
+                'LOCATION:' + escapeIcsString(val('location')),
+                'DESCRIPTION:' + escapeIcsString(val('description')),
+                'DTSTART:' + dtStartStr,
+                'DTEND:' + dtEndStr,
+                'SUMMARY:' + escapeIcsString(title || 'Sample Event'),
+                'URL;VALUE=URI:' + escapeIcsString(val('url')),
+                'DTSTAMP:' + dtStampStr,
+                'UID:' + uidStr,
+                'END:VEVENT',
+                'END:VCALENDAR'
+            ];
+            return {
+                payload: icsLines.join('\r\n'),
+                isComplete: isComplete,
+                reason: isComplete ? '' : 'Enter event title, start date, end date, and valid timezone.'
+            };
+        }
+
+        if (normalizedType === 'bookmark') {
+            var bUrl = val('url');
+            var bTitle = val('title');
+            var isComplete = Boolean(bUrl);
+            return {
+                payload: 'MEBKM:TITLE:' + bTitle + ';URL:' + (bUrl || 'https://example.com') + ';',
+                isComplete: isComplete,
+                reason: isComplete ? '' : 'Enter a bookmark URL.'
+            };
+        }
+
+        if (normalizedType === 'wifi') {
+            var ssid = val('ssid');
+            var pwd = val('password');
+            var encUpper = val('encryption').trim().toUpperCase();
+            var allowedEnc = { WPA: true, WEP: true, WPA2: true, NOPASS: true, '': true };
+            if (!allowedEnc[encUpper]) encUpper = 'WPA';
+            var emittedType = (encUpper === 'NOPASS' || encUpper === '') ? 'nopass' : encUpper;
+            var isComplete = Boolean(ssid);
+            return {
+                payload: 'WIFI:T:' + emittedType + ';S:' + escapeWifi(ssid || 'MyNetwork') + ';P:' + escapeWifi(pwd) + ';;',
+                isComplete: isComplete,
+                reason: isComplete ? '' : 'Enter a Wi-Fi network SSID.'
+            };
+        }
+
+        if (normalizedType === 'paypal') {
+            var payType = val('payment_type') || '_click';
+            var payEmail = val('email');
+            var itemName = val('item_name');
+            var itemId = val('item_id');
+            var rawAmt = val('amount');
+            var currency = val('currency') || 'USD';
+            var rawShip = val('shipping');
+            var taxRate = val('tax_rate');
+
+            var currencyUpper = currency.trim().toUpperCase();
+            var maxDecimals = (currencyUpper === 'HUF' || currencyUpper === 'JPY' || currencyUpper === 'TWD') ? 0 : 2;
+            var cleanAmount = rawAmt.trim().replace(/,/g, '.');
+            var amtValid = Boolean(cleanAmount) && /^\d+(?:\.\d+)?$/.test(cleanAmount) && parseFloat(cleanAmount) >= 0;
+            if (amtValid && cleanAmount.indexOf('.') !== -1) {
+                var frac = cleanAmount.substring(cleanAmount.indexOf('.') + 1).replace(/0+$/, '');
+                if (frac.length > maxDecimals) amtValid = false;
+            }
+
+            var cleanShipping = rawShip.trim() !== '' ? rawShip.trim().replace(/,/g, '.') : '';
+            var shipValid = true;
+            if (cleanShipping !== '') {
+                shipValid = /^\d+(?:\.\d+)?$/.test(cleanShipping) && parseFloat(cleanShipping) >= 0;
+                if (shipValid && cleanShipping.indexOf('.') !== -1) {
+                    var sFrac = cleanShipping.substring(cleanShipping.indexOf('.') + 1).replace(/0+$/, '');
+                    if (sFrac.length > maxDecimals) shipValid = false;
+                }
+            }
+
+            var isComplete = Boolean(payEmail) && Boolean(itemName) && Boolean(rawAmt) && amtValid && shipValid;
+            var payload = 'https://www.paypal.com/webapps/xorouter?' + phpHttpBuildQuery({
+                cmd: payType,
+                business: payEmail || 'merchant@example.com',
+                item_name: itemName || 'Item',
+                item_number: itemId,
+                amount: amtValid ? cleanAmount : '0.00',
+                currency_code: currency,
+                shipping: cleanShipping !== '' ? cleanShipping : rawShip,
+                tax_rate: taxRate
+            });
+            return {
+                payload: payload,
+                isComplete: isComplete,
+                reason: isComplete ? '' : 'Enter PayPal email, item name, and valid amount.'
+            };
+        }
+
+        if (normalizedType === 'bitcoin') {
+            var btcAddr = val('address');
+            var rawBtcAmt = val('amount');
+            var btcLabel = val('label');
+            var btcMsg = val('message');
+            var cleanBtcAmt = rawBtcAmt.trim().replace(/,/g, '.');
+            var btcAmtValid = Boolean(cleanBtcAmt) && /^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(cleanBtcAmt) && parseFloat(cleanBtcAmt) >= 0.00000001;
+            if (btcAmtValid && cleanBtcAmt.indexOf('.') !== -1) {
+                if (cleanBtcAmt.substring(cleanBtcAmt.indexOf('.') + 1).length > 8) btcAmtValid = false;
+            }
+            var isComplete = Boolean(btcAddr) && btcAmtValid;
+            var btcParams = { amount: btcAmtValid ? cleanBtcAmt : '0.001' };
+            if (btcLabel !== '') btcParams.label = btcLabel;
+            if (btcMsg !== '') btcParams.message = btcMsg;
+            return {
+                payload: 'bitcoin:' + phpRawUrlEncode(btcAddr || '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa') + '?' + phpHttpBuildQuery(btcParams),
+                isComplete: isComplete,
+                reason: isComplete ? '' : 'Enter a Bitcoin address and valid amount (min 0.00000001 BTC).'
+            };
+        }
+
+        if (normalizedType === '2fa') {
+            var algo = val('algorithms').trim().toLowerCase() || 'totp';
+            var algoValid = (algo === 'totp' || algo === 'hotp');
+            var cleanSecret = val('secret').trim().toUpperCase().replace(/[^A-Z2-7=]/g, '');
+            var label = val('label');
+            var issuer = val('issuer');
+            var isComplete = algoValid && Boolean(cleanSecret) && Boolean(label);
+            var encodedLabel = phpRawUrlEncode(label || 'Example:user@example.com');
+            var encodedIssuer = phpRawUrlEncode(issuer);
+            var otpPayload = 'otpauth://' + (algoValid ? algo : 'totp') + '/' + encodedLabel + '?secret=' + (cleanSecret || 'JBSWY3DPEHPK3PXP');
+            if (encodedIssuer) {
+                otpPayload += '&issuer=' + encodedIssuer;
+            }
+            return {
+                payload: otpPayload,
+                isComplete: isComplete,
+                reason: isComplete ? '' : 'Enter algorithm, Base32 secret key, and account label.'
+            };
+        }
+
+        if (normalizedType === 'telegram') {
+            var tgUser = val('username').trim().replace(/^@+/, '');
+            var tgMsg = val('message');
+            var tgValid = Boolean(tgUser) && /^[A-Za-z0-9_]+$/.test(tgUser);
+            var tgUrl = 'https://t.me/' + (tgUser || 'telegram_user');
+            if (tgMsg) {
+                tgUrl += '?text=' + phpUrlEncode(tgMsg.trim());
+            }
+            return {
+                payload: tgUrl,
+                isComplete: tgValid,
+                reason: tgValid ? '' : 'Enter a valid Telegram username.'
+            };
+        }
+
+        if (normalizedType === 'social') {
+            var plat = val('platform').trim().toLowerCase() || 'instagram';
+            var rawUser = val('username').trim();
+            var customUrl = val('custom_url').trim();
+            var socialUrl = '';
+            var isComplete = false;
+            var reason = 'Enter a social username or valid custom URL.';
+
+            if (customUrl) {
+                if (isValidHttpUrl(customUrl)) {
+                    socialUrl = customUrl;
+                    isComplete = true;
+                    reason = '';
+                } else {
+                    socialUrl = customUrl;
+                    reason = 'Custom URL must be a valid HTTP or HTTPS URL.';
+                }
+            } else if (rawUser) {
+                var cleanUser = rawUser.replace(/^@+/, '');
+                var patterns = {
+                    youtube: /^[A-Za-z0-9_.\-]{3,30}$/,
+                    instagram: /^[A-Za-z0-9_.]{1,30}$/,
+                    linkedin: /^[A-Za-z0-9_\-]{3,100}$/,
+                    twitter: /^[A-Za-z0-9_]{1,15}$/,
+                    x: /^[A-Za-z0-9_]{1,15}$/,
+                    tiktok: /^[A-Za-z0-9_.]{2,24}$/
+                };
+                var pat = patterns[plat] || /^[A-Za-z0-9_.\-]+$/;
+                isComplete = pat.test(cleanUser);
+                if (plat === 'youtube') socialUrl = 'https://youtube.com/@' + cleanUser;
+                else if (plat === 'instagram') socialUrl = 'https://instagram.com/' + cleanUser;
+                else if (plat === 'linkedin') socialUrl = 'https://linkedin.com/in/' + cleanUser;
+                else if (plat === 'twitter' || plat === 'x') socialUrl = 'https://x.com/' + cleanUser;
+                else if (plat === 'tiktok') socialUrl = 'https://tiktok.com/@' + cleanUser;
+                else socialUrl = 'https://' + cleanUser;
+                reason = isComplete ? '' : 'Enter a valid username for the selected platform.';
+            } else {
+                socialUrl = 'https://instagram.com/username';
+            }
+
+            return { payload: socialUrl, isComplete: isComplete, reason: reason };
+        }
+
+        if (normalizedType === 'crypto') {
+            var cur = val('currency').trim().toLowerCase() || 'ethereum';
+            var addr = val('address').trim();
+            var cAmt = val('amount').trim();
+            var cMsg = val('message').trim();
+            var cAmtValid = true;
+            var params = {};
+            var cData = '';
+            var displayAddr = addr || '0x71C7656EC7ab88b098defB751B7401B5f6d8976F';
+
+            if (cur === 'ethereum' || cur === 'eth') {
+                cData = 'ethereum:' + displayAddr;
+                if (cAmt) {
+                    var cleanEth = cAmt.replace(/,/g, '.');
+                    if (!/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(cleanEth) || parseFloat(cleanEth) <= 0) {
+                        cAmtValid = false;
+                    } else {
+                        if (cleanEth.indexOf('.') !== -1) {
+                            cleanEth = cleanEth.replace(/0+$/, '').replace(/\.$/, '');
+                        }
+                        params.value = cleanEth + 'e18';
+                    }
+                }
+                if (cMsg) params.message = cMsg;
+            } else if (cur === 'solana' || cur === 'sol') {
+                cData = 'solana:' + displayAddr;
+                if (cAmt) {
+                    var cleanSol = cAmt.replace(/,/g, '.');
+                    if (!/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(cleanSol) || parseFloat(cleanSol) <= 0) {
+                        cAmtValid = false;
+                    } else {
+                        params.amount = cleanSol;
+                    }
+                }
+                if (cMsg) params.message = cMsg;
+            } else if (cur === 'monero' || cur === 'xmr') {
+                cData = 'monero:' + displayAddr;
+                if (cAmt) {
+                    var cleanXmr = cAmt.replace(/,/g, '.');
+                    if (!/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(cleanXmr) || parseFloat(cleanXmr) <= 0) {
+                        cAmtValid = false;
+                    } else {
+                        params.tx_amount = cleanXmr;
+                    }
+                }
+                if (cMsg) params.tx_description = cMsg;
+            } else {
+                cData = displayAddr;
+            }
+
+            var qs = phpHttpBuildQuery(params);
+            if (qs) cData += '?' + qs;
+            var isComplete = Boolean(addr) && cAmtValid;
+            return {
+                payload: cData,
+                isComplete: isComplete,
+                reason: !addr ? 'Enter a wallet address.' : (!cAmtValid ? 'Enter a valid positive amount.' : '')
+            };
+        }
+
+        if (normalizedType === 'sepa') {
+            var sepaName = val('name').trim();
+            var sepaIban = val('iban').trim().replace(/\s+/g, '').toUpperCase();
+            var sepaBic = val('bic').trim().toUpperCase();
+            var sepaAmt = val('amount').trim();
+            var sepaRem = val('remittance').trim();
+
+            var valid = true;
+            var reason = '';
+            if (!sepaName || !sepaIban) {
+                valid = false;
+                reason = 'Enter beneficiary name and valid SEPA IBAN.';
+            } else if (!isValidIban(sepaIban)) {
+                valid = false;
+                reason = 'Enter a valid IBAN.';
+            } else {
+                var country = sepaIban.substring(0, 2);
+                if (!SEPA_COUNTRIES[country]) {
+                    valid = false;
+                    reason = 'IBAN must belong to a SEPA country.';
+                } else if (sepaBic === '') {
+                    if (!EEA_COUNTRIES[country]) {
+                        valid = false;
+                        reason = 'BIC is required for non-EEA SEPA countries.';
+                    }
+                } else if (!isValidBic(sepaBic)) {
+                    valid = false;
+                    reason = 'Enter a valid 8- or 11-character BIC/SWIFT code.';
+                }
+            }
+
+            var formattedAmount = '';
+            if (sepaAmt !== '') {
+                var cleanSepaAmt = sepaAmt.replace(/,/g, '.');
+                if (/^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/.test(cleanSepaAmt)) {
+                    var sepaVal = parseFloat(cleanSepaAmt);
+                    if (sepaVal >= 0.01 && sepaVal <= 999999999.99) {
+                        formattedAmount = 'EUR' + sepaVal.toFixed(2);
+                    } else {
+                        valid = false;
+                        reason = reason || 'Enter a valid EUR amount between 0.01 and 999999999.99.';
+                    }
+                } else {
+                    valid = false;
+                    reason = reason || 'Enter a valid EUR amount (up to 2 decimal places).';
+                }
+            }
+
+            var sepaLines = [
+                'BCD',
+                '002',
+                '1',
+                'SCT',
+                sepaBic,
+                sliceCodePoints(sepaName || 'Beneficiary', 70),
+                sepaIban || 'DE89370400440532013000',
+                formattedAmount,
+                '',
+                '',
+                sliceCodePoints(sepaRem, 140),
+                ''
+            ];
+            return {
+                payload: sepaLines.join('\n').replace(/[\r\n]+$/, ''),
+                isComplete: valid,
+                reason: reason
+            };
+        }
+
+        if (normalizedType === 'pix') {
+            var pixKey = val('pix_key').trim();
+            var merchantName = val('merchant_name').trim();
+            var merchantCity = val('merchant_city').trim();
+            var pixAmt = val('amount').trim();
+            var rawTxid = val('txid').trim() || '***';
+
+            var valid = true;
+            var reason = '';
+            if (!pixKey || !merchantName || !merchantCity) {
+                valid = false;
+                reason = 'Enter Pix key, receiver name, and city.';
+            } else if (!isValidPixKey(pixKey)) {
+                valid = false;
+                reason = 'Enter a valid Pix key (CPF, CNPJ, email, E.164 phone, or UUID).';
+            }
+
+            var effKey = pixKey || 'pix@example.com';
+            var field26 = emvTlv('00', 'br.gov.bcb.pix') + emvTlv('01', effKey);
+            var pixPayload = emvTlv('00', '01') +
+                emvTlv('26', field26) +
+                emvTlv('52', '0000') +
+                emvTlv('53', '986');
+
+            if (pixAmt !== '') {
+                var cleanPixAmt = pixAmt.replace(/,/g, '.');
+                if (/^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/.test(cleanPixAmt) && parseFloat(cleanPixAmt) > 0) {
+                    pixPayload += emvTlv('54', parseFloat(cleanPixAmt).toFixed(2));
+                } else {
+                    valid = false;
+                    reason = reason || 'Enter a valid positive BRL amount.';
+                }
+            }
+
+            var cleanName = sliceCodePoints(transliterateToAscii(merchantName || 'RECEIVER').replace(/[^A-Za-z0-9 ]/g, ''), 25).trim() || 'NA';
+            var cleanCity = sliceCodePoints(transliterateToAscii(merchantCity || 'SAO PAULO').replace(/[^A-Za-z0-9 ]/g, ''), 15).trim() || 'NA';
+            pixPayload += emvTlv('58', 'BR') + emvTlv('59', cleanName) + emvTlv('60', cleanCity);
+
+            var cleanTxid = '***';
+            if (rawTxid !== '' && rawTxid !== '***') {
+                var sanitizedTxid = sliceCodePoints(transliterateToAscii(rawTxid).replace(/[^A-Za-z0-9]/g, ''), 25);
+                cleanTxid = sanitizedTxid !== '' ? sanitizedTxid : '***';
+            }
+            pixPayload += emvTlv('62', emvTlv('05', cleanTxid));
+            var payloadWithoutCrc = pixPayload + '6304';
+            return {
+                payload: payloadWithoutCrc + computeCrc16(payloadWithoutCrc),
+                isComplete: valid,
+                reason: reason
+            };
+        }
+
+        if (normalizedType === 'meeting') {
+            var mPlat = val('platform').trim().toLowerCase() || 'zoom';
+            var mId = val('meeting_id').trim();
+            var mPwd = val('password').trim();
+            var mUrl = val('url').trim();
+            var targetUrl = '';
+            var valid = false;
+            var reason = 'Enter a meeting ID or direct invitation URL.';
+
+            if (mUrl) {
+                if (isValidHttpUrl(mUrl)) {
+                    targetUrl = mUrl;
+                    valid = true;
+                    reason = '';
+                } else {
+                    targetUrl = mUrl;
+                    reason = 'Invitation URL must be a valid HTTP or HTTPS URL.';
+                }
+            } else if (mPlat === 'teams') {
+                targetUrl = 'https://teams.microsoft.com/';
+                reason = 'Microsoft Teams requires a direct invitation URL.';
+            } else if (mPlat === 'zoom' && mId) {
+                var cleanZoomId = mId.replace(/[^0-9]/g, '');
+                if (cleanZoomId) {
+                    targetUrl = 'https://zoom.us/j/' + cleanZoomId + (mPwd ? '?pwd=' + phpUrlEncode(mPwd) : '');
+                    valid = true;
+                    reason = '';
+                } else {
+                    targetUrl = 'https://zoom.us/j/123456789';
+                    reason = 'Enter a numeric Zoom meeting ID.';
+                }
+            } else if (mPlat === 'facetime' && mId) {
+                var cleanFt = mId.replace(/[^0-9+\-@.a-zA-Z]/g, '');
+                if (cleanFt) {
+                    targetUrl = 'facetime:' + cleanFt;
+                    valid = true;
+                    reason = '';
+                } else {
+                    targetUrl = 'facetime:user@example.com';
+                    reason = 'Enter a valid FaceTime ID.';
+                }
+            } else if (mId && mPlat !== 'teams') {
+                if (isValidHttpUrl(mId)) {
+                    targetUrl = mId;
+                    valid = true;
+                    reason = '';
+                } else {
+                    targetUrl = mId;
+                    reason = 'Meeting ID must be a valid HTTP/HTTPS URL for this platform.';
+                }
+            } else {
+                targetUrl = 'https://zoom.us/j/123456789';
+            }
+
+            return { payload: targetUrl, isComplete: valid, reason: reason };
+        }
+
+        if (normalizedType === 'mecard') {
+            var mcName = val('name').trim();
+            var isComplete = Boolean(mcName);
+            var fields = ['N:' + escapeMecard(mcName || 'Doe, John', false)];
+            var reading = val('reading');
+            var tel = val('tel');
+            var mcEmail = val('email');
+            var memo = val('memo');
+            var mcAddr = val('address');
+            var mcUrl = val('url');
+            if (reading) fields.push('SOUND:' + escapeMecard(reading.trim()));
+            if (tel) fields.push('TEL:' + escapeMecard(tel.trim()));
+            if (mcEmail) fields.push('EMAIL:' + escapeMecard(mcEmail.trim()));
+            if (memo) fields.push('NOTE:' + escapeMecard(memo.trim()));
+            if (mcAddr) fields.push('ADR:' + escapeMecard(mcAddr.trim()));
+            if (mcUrl) fields.push('URL:' + escapeMecard(mcUrl.trim()));
+            return {
+                payload: 'MECARD:' + fields.join(';') + ';;',
+                isComplete: isComplete,
+                reason: isComplete ? '' : 'Enter a contact name.'
+            };
+        }
+
+        if (normalizedType === 'medical') {
+            var medName = val('name').trim();
+            var isComplete = Boolean(medName);
+            var medText = '--- EMERGENCY MEDICAL ID ---\n';
+            medText += 'Name: ' + (medName || 'Emergency Contact') + '\n';
+            var bloodType = val('blood_type');
+            var allergies = val('allergies');
+            var medications = val('medications');
+            var emergencyContact = val('emergency_contact');
+            var notes = val('notes');
+            if (bloodType) medText += 'Blood Type: ' + bloodType.trim() + '\n';
+            if (allergies) medText += 'Allergies: ' + allergies.trim() + '\n';
+            if (medications) medText += 'Medications: ' + medications.trim() + '\n';
+            if (emergencyContact) medText += 'Emergency Contact: ' + emergencyContact.trim() + '\n';
+            if (notes) medText += 'Notes: ' + notes.trim() + '\n';
+            return {
+                payload: medText,
+                isComplete: isComplete,
+                reason: isComplete ? '' : 'Enter the patient name.'
+            };
+        }
+
+        return { payload: 'https://example.com', isComplete: false, reason: 'Complete the required fields.' };
+    }
+
+    window.QrPreviewBuilders = {
+        buildStaticPayload: buildStaticPayload,
+        computeCrc16: computeCrc16,
+        emvTlv: emvTlv,
+        isValidIban: isValidIban,
+        isValidBic: isValidBic,
+        isValidPixKey: isValidPixKey
+    };
+
     function extractFormData() {
         var $form = getActiveForm();
         var rawFg = $form.find('.input-foreground').val() || $form.find('input[name="foreground"]').val() || '#000000';
@@ -641,6 +1558,7 @@
 
         var level = $form.find('.select-level').val() || $form.find('select[name="level"]').val() || 'M';
         var size = parseInt($form.find('.select-size').val() || $form.find('select[name="size"]').val() || 300, 10);
+        var format = ($form.find('.select-format').val() || $form.find('select[name="format"]').val() || '').toUpperCase();
         var roundBlock = $form.find('.select-round-block').val() || $form.find('select[name="round_block"]').val() || 'margin';
         var scale = parseInt($form.find('.input-logo-scale').val() || $form.find('input[name="logo_scale"]').val() || 20, 10);
         var preset = $form.find('.input-preset-logo').val() || '';
@@ -657,86 +1575,145 @@
         var eyeOuter = customEyesEnabled ? toValidColor($form.find('.input-eye-outer').val(), fg) : '';
         var eyeInner = customEyesEnabled ? toValidColor($form.find('.input-eye-inner').val(), fg) : '';
 
-        // Extract QR payload based on form fields
+        var isDynamic = ($form.attr('id') === 'dynamic_form');
         var payload = 'https://example.com';
+        var isPayloadReady = false;
+        var payloadNotice = '';
+
         var $activePane = $('.tab-content .tab-pane.active');
-        var activeTab = $activePane.attr('id');
+        var activeTab = $activePane.attr('id') || '';
         var $payloadScope = $activePane.length ? $activePane : $form;
 
-        if ($form.attr('id') === 'dynamic_form') {
+        var readField = function (selector) {
+            var v = $payloadScope.find(selector).val();
+            return (v === undefined || v === null) ? '' : String(v);
+        };
+
+        if (isDynamic) {
             payload = $form.find('input[name="link"]').val() || 'https://example.com/dynamic-preview';
-        } else if (activeTab === 'text') {
-            payload = $payloadScope.find('textarea[name="text"]').val() || 'Sample Text Preview';
-        } else if (activeTab === 'email') {
-            var email = $payloadScope.find('input[name="email"]').val() || 'user@example.com';
-            var sub = $payloadScope.find('input[name="subject"]').val() || '';
-            var body = $payloadScope.find('textarea[name="message"]').val() || '';
-            payload = 'MATMSG:TO:' + email + ';SUB:' + sub + ';BODY:' + body + ';;';
-        } else if (activeTab === 'phone') {
-            var cc = $payloadScope.find('select[name="country_code"]').val() || '+1';
-            var num = $payloadScope.find('input[name="phone_number"]').val() || '5550199';
-            payload = 'TEL:' + cc + num;
-        } else if (activeTab === 'sms') {
-            var cc = $payloadScope.find('select[name="country_code"]').val() || '+1';
-            var num = $payloadScope.find('input[name="phone_number"]').val() || '5550199';
-            var msg = $payloadScope.find('textarea[name="message"]').val() || '';
-            payload = 'SMSTO:' + cc + num + ':' + msg;
-        } else if (activeTab === 'whatsapp') {
-            var cc = ($payloadScope.find('select[name="country_code"]').val() || '').replace('+', '');
-            var num = $payloadScope.find('input[name="phone_number"]').val() || '';
-            var msg = $payloadScope.find('textarea[name="message"]').val() || '';
-            payload = 'https://wa.me/' + cc + num + (msg ? '?text=' + encodeURIComponent(msg) : '');
-        } else if (activeTab === 'telegram') {
-            var user = ($payloadScope.find('input[name="username"]').val() || 'telegram_user').replace('@', '');
-            var msg = $payloadScope.find('textarea[name="message"]').val() || '';
-            payload = 'https://t.me/' + user + (msg ? '?text=' + encodeURIComponent(msg) : '');
-        } else if (activeTab === 'social') {
-            var plat = $payloadScope.find('select[name="platform"]').val() || 'instagram';
-            var usr = ($payloadScope.find('input[name="username"]').val() || 'username').replace('@', '');
-            var curl = $payloadScope.find('input[name="custom_url"]').val() || '';
-            if (curl) payload = curl;
-            else if (plat === 'youtube') payload = 'https://youtube.com/@' + usr;
-            else if (plat === 'instagram') payload = 'https://instagram.com/' + usr;
-            else if (plat === 'twitter') payload = 'https://x.com/' + usr;
-            else if (plat === 'linkedin') payload = 'https://linkedin.com/in/' + usr;
-            else if (plat === 'tiktok') payload = 'https://tiktok.com/@' + usr;
-        } else if (activeTab === 'wifi') {
-            var ssid = $payloadScope.find('input[name="ssid"]').val() || 'MyNetwork';
-            var pwd = $payloadScope.find('input[name="password"]').val() || '';
-            var enc = $payloadScope.find('select[name="encryption"]').val() || 'WPA';
-            var escapeWifi = function(s) { return String(s).replace(/([\\;:,\"])/g, '\\$1'); };
-            payload = 'WIFI:T:' + enc + ';S:' + escapeWifi(ssid) + ';P:' + escapeWifi(pwd) + ';;';
-        } else if (activeTab === 'crypto') {
-            var cur = $payloadScope.find('select[name="currency"]').val() || 'ethereum';
-            var addr = $payloadScope.find('input[name="address"]').val() || '0x71C...';
-            payload = cur + ':' + addr;
-        } else if (activeTab === 'sepa') {
-            var iban = ($payloadScope.find('input[name="iban"]').val() || 'DE89370400440532013000').replace(/\s+/g, '');
-            var name = $payloadScope.find('input[name="name"]').val() || 'Beneficiary';
-            payload = 'BCD\n002\n1\nSCT\n\n' + name + '\n' + iban + '\nEUR10.00\n\nInvoice';
-        } else if (activeTab === 'pix') {
-            var pixk = $payloadScope.find('input[name="pix_key"]').val() || 'pix@example.com';
-            payload = '00020126360014br.gov.bcb.pix0114' + pixk + '5204000053039865802BR5911RECEIVER6009SAOPAULO62070503***6304';
-        } else if (activeTab === 'meeting') {
-            var mid = $payloadScope.find('input[name="meeting_id"]').val() || '123456789';
-            var murl = $payloadScope.find('input[name="url"]').val() || '';
-            payload = murl || ('https://zoom.us/j/' + mid);
-        } else if (activeTab === 'mecard') {
-            var mname = $payloadScope.find('input[name="name"]').val() || 'Doe, John';
-            payload = 'MECARD:N:' + mname + ';;';
-        } else if (activeTab === 'medical') {
-            var medName = $payloadScope.find('input[name="name"]').val() || 'Emergency Contact';
-            payload = 'EMERGENCY MEDICAL ID\nName: ' + medName;
-        } else if (activeTab === 'bookmark') {
-            payload = $payloadScope.find('input[name="url"]').val() || 'https://example.com';
-        } else if (activeTab === 'bitcoin') {
-            var btcAddr = $payloadScope.find('input[name="address"]').val() || '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa';
-            payload = 'bitcoin:' + btcAddr;
+            isPayloadReady = false;
+            payloadNotice = 'This preview encodes your destination URL. The saved QR code will encode an auto-generated shortener slug; use Submit to generate the final file.';
         } else {
-            var firstInput = $payloadScope.find('input[type="text"]:visible, input[type="url"]:visible, textarea:visible').not('.input-foreground, .input-background, .input-filename, .input-gradient-color, .input-eye-outer, .input-eye-inner').first();
-            if (firstInput.length && firstInput.val()) {
-                payload = firstInput.val();
+            var fieldValues = {};
+            if (activeTab === 'text') {
+                fieldValues.text = readField('textarea[name="text"]');
+            } else if (activeTab === 'email') {
+                fieldValues.email = readField('input[name="email"]');
+                fieldValues.subject = readField('input[name="subject"]');
+                fieldValues.message = readField('textarea[name="message"]');
+            } else if (activeTab === 'phone') {
+                fieldValues.country_code = readField('select[name="country_code"]');
+                fieldValues.phone_number = readField('input[name="phone_number"]');
+            } else if (activeTab === 'sms' || activeTab === 'whatsapp') {
+                fieldValues.country_code = readField('select[name="country_code"]');
+                fieldValues.phone_number = readField('input[name="phone_number"]');
+                fieldValues.message = readField('textarea[name="message"]');
+            } else if (activeTab === 'skype') {
+                fieldValues.skype_username = readField('input[name="skype_username"]');
+            } else if (activeTab === 'location') {
+                fieldValues.latitude = readField('input[name="latitude"]');
+                fieldValues.longitude = readField('input[name="longitude"]');
+            } else if (activeTab === 'vcard') {
+                fieldValues.full_name = readField('input[name="full_name"]');
+                fieldValues.nickname = readField('input[name="nickname"]');
+                fieldValues.email = readField('input[name="email"]');
+                fieldValues.website = readField('input[name="website"]');
+                fieldValues.phone = readField('input[name="phone"]');
+                fieldValues.home_phone = readField('input[name="home_phone"]');
+                fieldValues.work_phone = readField('input[name="work_phone"]');
+                fieldValues.company = readField('input[name="company"]');
+                fieldValues.role = readField('input[name="role"]');
+                fieldValues.categories = readField('input[name="categories"]');
+                fieldValues.note = readField('input[name="note"]');
+                fieldValues.photo = readField('input[name="photo"]');
+                fieldValues.address = readField('input[name="address"]');
+                fieldValues.city = readField('input[name="city"]');
+                fieldValues.post_code = readField('input[name="post_code"]');
+                fieldValues.state = readField('input[name="state"]');
+            } else if (activeTab === 'event') {
+                fieldValues.title = readField('input[name="title"]');
+                fieldValues.start = readField('input[name="start"]');
+                fieldValues.end = readField('input[name="end"]');
+                fieldValues.timezone = readField('select[name="timezone"]');
+                fieldValues.location = readField('input[name="location"]');
+                fieldValues.description = readField('input[name="description"]');
+                fieldValues.url = readField('input[name="url"]');
+            } else if (activeTab === 'bookmark') {
+                fieldValues.url = readField('input[name="url"]');
+                fieldValues.title = readField('input[name="title"]');
+            } else if (activeTab === 'wifi') {
+                fieldValues.encryption = readField('select[name="encryption"]');
+                fieldValues.ssid = readField('input[name="ssid"]');
+                fieldValues.password = readField('input[name="password"]');
+            } else if (activeTab === 'paypal') {
+                fieldValues.payment_type = readField('select[name="payment_type"]');
+                fieldValues.email = readField('input[name="email"]');
+                fieldValues.item_name = readField('input[name="item_name"]');
+                fieldValues.item_id = readField('input[name="item_id"]');
+                fieldValues.amount = readField('input[name="amount"]');
+                fieldValues.currency = readField('select[name="currency"]');
+                fieldValues.shipping = readField('input[name="shipping"]');
+                fieldValues.tax_rate = readField('input[name="tax_rate"]');
+            } else if (activeTab === 'bitcoin') {
+                fieldValues.address = readField('input[name="address"]');
+                fieldValues.amount = readField('input[name="amount"]');
+                fieldValues.label = readField('input[name="label"]');
+                fieldValues.message = readField('input[name="message"]');
+            } else if (activeTab === 'twofa' || activeTab === '2fa') {
+                fieldValues.algorithms = readField('select[name="algorithms"]');
+                fieldValues.secret = readField('input[name="secret"]');
+                fieldValues.label = readField('input[name="label"]');
+                fieldValues.issuer = readField('input[name="issuer"]');
+            } else if (activeTab === 'telegram') {
+                fieldValues.username = readField('input[name="username"]');
+                fieldValues.message = readField('textarea[name="message"]');
+            } else if (activeTab === 'social') {
+                fieldValues.platform = readField('select[name="platform"]');
+                fieldValues.username = readField('input[name="username"]');
+                fieldValues.custom_url = readField('input[name="custom_url"]');
+            } else if (activeTab === 'crypto') {
+                fieldValues.currency = readField('select[name="currency"]');
+                fieldValues.address = readField('input[name="address"]');
+                fieldValues.amount = readField('input[name="amount"]');
+                fieldValues.message = readField('input[name="message"]');
+            } else if (activeTab === 'sepa') {
+                fieldValues.name = readField('input[name="name"]');
+                fieldValues.iban = readField('input[name="iban"]');
+                fieldValues.bic = readField('input[name="bic"]');
+                fieldValues.amount = readField('input[name="amount"]');
+                fieldValues.remittance = readField('input[name="remittance"]');
+            } else if (activeTab === 'pix') {
+                fieldValues.pix_key = readField('input[name="pix_key"]');
+                fieldValues.merchant_name = readField('input[name="merchant_name"]');
+                fieldValues.merchant_city = readField('input[name="merchant_city"]');
+                fieldValues.amount = readField('input[name="amount"]');
+                fieldValues.txid = readField('input[name="txid"]');
+            } else if (activeTab === 'meeting') {
+                fieldValues.platform = readField('select[name="platform"]');
+                fieldValues.meeting_id = readField('input[name="meeting_id"]');
+                fieldValues.password = readField('input[name="password"]');
+                fieldValues.url = readField('input[name="url"]');
+            } else if (activeTab === 'mecard') {
+                fieldValues.name = readField('input[name="name"]');
+                fieldValues.reading = readField('input[name="reading"]');
+                fieldValues.tel = readField('input[name="tel"]');
+                fieldValues.email = readField('input[name="email"]');
+                fieldValues.memo = readField('input[name="memo"]');
+                fieldValues.address = readField('input[name="address"]');
+                fieldValues.url = readField('input[name="url"]');
+            } else if (activeTab === 'medical') {
+                fieldValues.name = readField('input[name="name"]');
+                fieldValues.blood_type = readField('select[name="blood_type"]');
+                fieldValues.allergies = readField('input[name="allergies"]');
+                fieldValues.medications = readField('input[name="medications"]');
+                fieldValues.emergency_contact = readField('input[name="emergency_contact"]');
+                fieldValues.notes = readField('textarea[name="notes"]');
             }
+
+            var built = buildStaticPayload(activeTab, fieldValues);
+            payload = built.payload;
+            isPayloadReady = built.isComplete;
+            payloadNotice = built.reason;
         }
 
         return {
@@ -744,6 +1721,7 @@
             background: bg,
             level: level,
             size: size,
+            format: format,
             roundBlock: roundBlock,
             logoScale: scale,
             logoShape: logoShape,
@@ -756,6 +1734,9 @@
             customEyesEnabled: customEyesEnabled,
             eyeOuter: eyeOuter,
             eyeInner: eyeInner,
+            isDynamic: isDynamic,
+            isPayloadReady: isPayloadReady,
+            payloadNotice: payloadNotice,
             payload: payload
         };
     }
@@ -783,10 +1764,25 @@
         renderSequence++;
         var currentSequence = renderSequence;
 
-        // Update live info labels
-        $('#preview-size-label').text(data.size + ' x ' + data.size + ' px');
+        // Compute effective ECC level BEFORE updating labels, canvas aria-label, and status text
         var eccName = { L: 'Low (7%)', M: 'Medium (15%)', Q: 'High (25%)', H: 'Best (30%)' };
-        $('#preview-ecc-label').text(eccName[data.level] || data.level);
+        var eccMapping = {
+            L: QRErrorCorrectLevel.L,
+            M: QRErrorCorrectLevel.M,
+            Q: QRErrorCorrectLevel.Q,
+            H: QRErrorCorrectLevel.H
+        };
+        var hasEmblem = Boolean(customLogoDataUrl || presetLogoName);
+        var effectiveLevel = hasEmblem ? 'H' : data.level;
+        var eccAutoUpgraded = hasEmblem && data.level !== 'H';
+        var eccLabel = eccAutoUpgraded
+            ? 'Best (30%, auto-upgraded for emblem)'
+            : (eccName[effectiveLevel] || effectiveLevel);
+        var ecc = eccMapping[effectiveLevel] !== undefined ? eccMapping[effectiveLevel] : QRErrorCorrectLevel.M;
+
+        // Update live info labels
+        $('#preview-size-label').text(data.size + ' x ' + data.size + ' px' + (data.format ? ' (' + data.format + ')' : ''));
+        $('#preview-ecc-label').text(eccLabel);
 
         if (data.gradientType !== 'none') {
             $('#preview-fg-hex').text(data.foreground + ' → ' + data.gradientColor + ' (' + data.gradientAngle + '°, ' + data.gradientBalance + '%)');
@@ -808,7 +1804,7 @@
         };
         $('#preview-block-label').text(blockStyleNames[data.roundBlock] || 'Square (Standard)');
 
-        if ($('#dynamic_form').length) {
+        if (data.isDynamic) {
             $('#preview-data-label').html('<span class="badge badge-warning text-dark mr-1">Target</span> ' + $('<div>').text(data.payload).html());
         } else {
             $('#preview-data-label').text(data.payload);
@@ -822,18 +1818,6 @@
             emblemLabel = presetLogoName.charAt(0).toUpperCase() + presetLogoName.slice(1) + ' (' + shapeName + ', ' + data.logoScale + '%)';
         }
         $('#preview-logo-label').text(emblemLabel);
-
-        // Map ECC level (elevate if emblem is present)
-        var eccMapping = {
-            L: QRErrorCorrectLevel.L,
-            M: QRErrorCorrectLevel.M,
-            Q: QRErrorCorrectLevel.Q,
-            H: QRErrorCorrectLevel.H
-        };
-        var ecc = eccMapping[data.level] !== undefined ? eccMapping[data.level] : QRErrorCorrectLevel.M;
-        if (customLogoDataUrl || presetLogoName) {
-            ecc = QRErrorCorrectLevel.H;
-        }
 
         var canvasSize = 240; // High resolution display
         canvas.width = canvasSize;
@@ -867,13 +1851,22 @@
             }
         }
 
+        var $badge = $('#qr-preview-badge');
+        var $notice = $('#qr-preview-notice');
+        var $downloadHelp = $('#preview-download-help');
+
         if (matrixError) {
             // Oversized or unsupported payload: do not truncate data to avoid misleading QR preview
             var errorMessage = 'Payload exceeds preview size. Full QR generated on submit.';
             canvas.dataset.hasError = 'true';
+            canvas.dataset.downloadAllowed = 'false';
             canvas.setAttribute('aria-label', 'Live QR code preview unavailable: ' + errorMessage);
             setPreviewError(errorMessage);
             scheduleStatusUpdate('');
+            $badge.removeClass('badge-success badge-warning text-dark').addClass('badge-danger')
+                .html('<i class="fas fa-times-circle mr-1" aria-hidden="true"></i> Preview Unavailable');
+            $notice.hide();
+            $downloadHelp.text('Preview download unavailable. Use Submit to generate the full-resolution QR code.');
             ctx.fillStyle = data.background;
             ctx.fillRect(0, 0, canvasSize, canvasSize);
             ctx.fillStyle = data.foreground;
@@ -888,9 +1881,29 @@
         }
 
         delete canvas.dataset.hasError;
-        $('#btn-download-preview').prop('disabled', false);
+        var canDownloadPreview = !data.isDynamic && data.isPayloadReady;
+        canvas.dataset.downloadAllowed = canDownloadPreview ? 'true' : 'false';
+        $('#btn-download-preview').prop('disabled', !canDownloadPreview);
         setPreviewError('');
-        var eccLabel = eccName[data.level] || data.level;
+
+        if (data.isDynamic) {
+            $badge.removeClass('badge-success badge-danger').addClass('badge-warning text-dark')
+                .html('<i class="fas fa-info-circle mr-1" aria-hidden="true"></i> Dynamic Target Preview');
+            $notice.html('<i class="fas fa-exclamation-triangle mr-1" aria-hidden="true"></i> <strong>Dynamic QR Preview:</strong> This preview encodes your destination URL. The saved QR code will encode an auto-generated shortener slug; use <strong>Submit</strong> to generate the final file.').show();
+            $downloadHelp.html('Preview download is disabled for dynamic QR codes. Use <strong>Submit</strong> to save the final shortener QR code.');
+        } else if (!data.isPayloadReady) {
+            var escapedReason = $('<div>').text(data.payloadNotice || 'Fill in all required fields (*) with valid values to generate an exact static QR preview.').html();
+            $badge.removeClass('badge-success badge-danger').addClass('badge-warning text-dark')
+                .html('<i class="fas fa-exclamation-circle mr-1" aria-hidden="true"></i> Incomplete Static Preview');
+            $notice.html('<i class="fas fa-info-circle mr-1" aria-hidden="true"></i> <strong>Incomplete Fields:</strong> ' + escapedReason).show();
+            $downloadHelp.html('Complete all required fields to enable 240px preview PNG download, or use <strong>Submit</strong> for full-resolution exports.');
+        } else {
+            $badge.removeClass('badge-warning badge-danger text-dark').addClass('badge-success')
+                .html('<i class="fas fa-check-circle mr-1" aria-hidden="true"></i> Exact Static Preview');
+            $notice.hide();
+            $downloadHelp.html('Quick 240px preview image. Use <strong>Submit</strong> to save full-resolution' + (data.format ? ' ' + data.format : '') + ' exports.');
+        }
+
         var blockLabel = blockStyleNames[data.roundBlock] || 'Square (Standard)';
         var payloadSummary = data.payload.length > 80 ? data.payload.slice(0, 77) + '...' : data.payload;
         canvas.setAttribute(
@@ -1244,7 +2257,6 @@
                     presetLogoName = '';
                     syncTogglePressedState($('.btn-preset-logo'), $('.btn-preset-logo[data-preset=""]'));
                     $('.input-preset-logo').val('');
-                    $('.select-level').val('H');
                     scheduleRender();
                 };
                 reader.readAsDataURL(file);
@@ -1271,9 +2283,6 @@
             clearLogoFileError($logoInputs);
             $form.find('.custom-file-label').text('Choose image...');
 
-            if (preset) {
-                $form.find('.select-level').val('H');
-            }
             scheduleRender();
         });
 
@@ -1364,7 +2373,14 @@
         // Download Preview button
         $('#btn-download-preview').on('click', function () {
             var canvas = document.getElementById('qr-preview-canvas');
-            if (!canvas || canvas.dataset.hasError === 'true') return;
+            if (
+                $(this).prop('disabled') ||
+                !canvas ||
+                canvas.dataset.hasError === 'true' ||
+                canvas.dataset.downloadAllowed !== 'true'
+            ) {
+                return;
+            }
             var dataUrl = canvas.toDataURL('image/png');
             var link = document.createElement('a');
             var fn = ($('.input-filename').val() || 'qr_preview').trim().replace(/[^a-zA-Z0-9_\-]/g, '_');
